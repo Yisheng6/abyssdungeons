@@ -36,6 +36,7 @@ const SIDE_NAV: Array<{
   { path: '/inventory', label: '背包', icon: 'bag' },
   { path: '/blacksmith', label: '铁匠铺', icon: 'anvil' },
   { path: '/shop', label: '商店', icon: 'flask' },
+  { path: '/market', label: '生还者墟市', icon: 'bag' },
   { path: '/tasks', label: '任务', icon: 'quest' },
   { path: '/leaderboard', label: '排行', icon: 'trophy' },
   { path: '/chat', label: '聊天', icon: 'chat' },

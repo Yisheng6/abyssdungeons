@@ -9,6 +9,7 @@ import CharacterPanel from './pages/CharacterPanel'
 import Inventory from './pages/Inventory'
 import Blacksmith from './pages/Blacksmith'
 import Shop from './pages/Shop'
+import Market from './pages/Market'
 import Tasks from './pages/Tasks'
 import Leaderboard from './pages/Leaderboard'
 import Chat from './pages/Chat'
@@ -40,6 +41,7 @@ export default function App() {
         <Route path="/inventory" element={<Inventory />} />
         <Route path="/blacksmith" element={<Blacksmith />} />
         <Route path="/shop" element={<Shop />} />
+        <Route path="/market" element={<Market />} />
         <Route path="/tasks" element={<Tasks />} />
         <Route path="/talents" element={<Talents />} />
         <Route path="/leaderboard" element={<Leaderboard />} />
