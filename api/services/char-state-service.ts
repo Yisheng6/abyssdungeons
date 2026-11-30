@@ -22,6 +22,25 @@ export interface PersistedState {
 
 const key = (username: string) => `save:${username.toLowerCase()}`;
 
+/** 历史数据修复：新手武器早期 fallback 用了英文 id 作为名字，读档时自动纠正 */
+const STARTER_WEAPON_NAMES: Record<string, string> = {
+  sword_trainee: '训练用剑', wand_apprentice: '学徒法杖', dagger_trainee: '训练匕首',
+  bow_trainee: '训练短弓', mace_trainee: '祈祷之锤', orb_trainee: '灵魂之球',
+};
+
+function repairItemNames(state: PersistedState): void {
+  const fix = (item: any) => {
+    if (item && typeof item === 'object' && STARTER_WEAPON_NAMES[item.id] && item.name === item.id) {
+      item.name = STARTER_WEAPON_NAMES[item.id];
+    }
+  };
+  for (const i of state.inventory || []) fix(i);
+  for (const eq of Object.values(state.equipment || {})) fix(eq);
+  for (const cs of Object.values(state.classSaves || {})) {
+    for (const eq of Object.values(cs?.equipment || {})) fix(eq);
+  }
+}
+
 /** 读取存档内层 state（自动解开 zustand persist 包装） */
 export async function loadState(username: string): Promise<{ state: PersistedState; version: number } | null> {
   try {
@@ -29,7 +48,9 @@ export async function loadState(username: string): Promise<{ state: PersistedSta
     if (!raw) return null;
     const rec = JSON.parse(raw) as { v: number; data: string; t: number };
     const wrapped = JSON.parse(rec.data) as { state?: PersistedState } & PersistedState;
-    return { state: wrapped.state ?? wrapped, version: rec.v };
+    const state = wrapped.state ?? wrapped;
+    repairItemNames(state);
+    return { state, version: rec.v };
   } catch { return null; }
 }
 

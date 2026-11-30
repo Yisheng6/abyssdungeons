@@ -110,19 +110,19 @@ export function opCreatePlayer(s: PersistedState, classId: string, playerName: s
       effect: def?.effect, value: def?.value,
     });
   }
-  const weapons: Record<string, { id: string; stats: Record<string, number> }> = {
-    warrior: { id: 'sword_trainee', stats: { atk: 3 } },
-    mage: { id: 'wand_apprentice', stats: { mag: 3 } },
-    assassin: { id: 'dagger_trainee', stats: { atk: 3, agi: 1 } },
-    ranger: { id: 'bow_trainee', stats: { atk: 2, agi: 1 } },
-    priest: { id: 'mace_trainee', stats: { atk: 1, mag: 2 } },
-    warlock: { id: 'orb_trainee', stats: { mag: 3 } },
+  const weapons: Record<string, { id: string; name: string; desc: string; stats: Record<string, number> }> = {
+    warrior: { id: 'sword_trainee', name: '训练用剑', desc: '新兵训练用的铁剑', stats: { atk: 3 } },
+    mage: { id: 'wand_apprentice', name: '学徒法杖', desc: '法师学徒的基础法杖', stats: { mag: 3 } },
+    assassin: { id: 'dagger_trainee', name: '训练匕首', desc: '轻巧的训练匕首', stats: { atk: 3, agi: 1 } },
+    ranger: { id: 'bow_trainee', name: '训练短弓', desc: '基础训练短弓', stats: { atk: 2, agi: 1 } },
+    priest: { id: 'mace_trainee', name: '祈祷之锤', desc: '祭司训练用锤', stats: { atk: 1, mag: 2 } },
+    warlock: { id: 'orb_trainee', name: '灵魂之球', desc: '术士训练用法器', stats: { mag: 3 } },
   };
   const w = weapons[classId] || weapons.warrior;
   const wdef = getItemById(w.id);
   s.inventory = addItemToInventory(s.inventory, {
-    uid: serverUid('start'), id: w.id, name: wdef?.name || w.id, type: 'equipment', slot: 'weapon',
-    quality: 'common', quantity: 1, desc: wdef?.desc || '', stats: w.stats, value: wdef?.value,
+    uid: serverUid('start'), id: w.id, name: (wdef?.name as string) || w.name, type: 'equipment', slot: 'weapon',
+    quality: 'common', quantity: 1, desc: (wdef?.desc as string) || w.desc, stats: w.stats, value: wdef?.value,
   });
   return ok('角色创建成功');
 }

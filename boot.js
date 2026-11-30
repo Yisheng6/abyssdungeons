@@ -11392,13 +11392,27 @@ __export(char_state_service_exports, {
   serverUid: () => serverUid,
   writeState: () => writeState
 });
+function repairItemNames(state) {
+  const fix = (item) => {
+    if (item && typeof item === "object" && STARTER_WEAPON_NAMES[item.id] && item.name === item.id) {
+      item.name = STARTER_WEAPON_NAMES[item.id];
+    }
+  };
+  for (const i of state.inventory || []) fix(i);
+  for (const eq2 of Object.values(state.equipment || {})) fix(eq2);
+  for (const cs of Object.values(state.classSaves || {})) {
+    for (const eq2 of Object.values(cs?.equipment || {})) fix(eq2);
+  }
+}
 async function loadState(username) {
   try {
     const raw2 = await getRedis().get(key(username));
     if (!raw2) return null;
     const rec = JSON.parse(raw2);
     const wrapped = JSON.parse(rec.data);
-    return { state: wrapped.state ?? wrapped, version: rec.v };
+    const state = wrapped.state ?? wrapped;
+    repairItemNames(state);
+    return { state, version: rec.v };
   } catch {
     return null;
   }
@@ -11440,11 +11454,19 @@ function addItemToInventory(inventory2, item) {
   }
   return [...inventory2, item];
 }
-var key;
+var key, STARTER_WEAPON_NAMES;
 var init_char_state_service = __esm({
   "api/services/char-state-service.ts"() {
     init_redis_service();
     key = (username) => `save:${username.toLowerCase()}`;
+    STARTER_WEAPON_NAMES = {
+      sword_trainee: "\u8BAD\u7EC3\u7528\u5251",
+      wand_apprentice: "\u5B66\u5F92\u6CD5\u6756",
+      dagger_trainee: "\u8BAD\u7EC3\u5315\u9996",
+      bow_trainee: "\u8BAD\u7EC3\u77ED\u5F13",
+      mace_trainee: "\u7948\u7977\u4E4B\u9524",
+      orb_trainee: "\u7075\u9B42\u4E4B\u7403"
+    };
   }
 });
 
@@ -12107,24 +12129,24 @@ function opCreatePlayer(s, classId, playerName) {
     });
   }
   const weapons = {
-    warrior: { id: "sword_trainee", stats: { atk: 3 } },
-    mage: { id: "wand_apprentice", stats: { mag: 3 } },
-    assassin: { id: "dagger_trainee", stats: { atk: 3, agi: 1 } },
-    ranger: { id: "bow_trainee", stats: { atk: 2, agi: 1 } },
-    priest: { id: "mace_trainee", stats: { atk: 1, mag: 2 } },
-    warlock: { id: "orb_trainee", stats: { mag: 3 } }
+    warrior: { id: "sword_trainee", name: "\u8BAD\u7EC3\u7528\u5251", desc: "\u65B0\u5175\u8BAD\u7EC3\u7528\u7684\u94C1\u5251", stats: { atk: 3 } },
+    mage: { id: "wand_apprentice", name: "\u5B66\u5F92\u6CD5\u6756", desc: "\u6CD5\u5E08\u5B66\u5F92\u7684\u57FA\u7840\u6CD5\u6756", stats: { mag: 3 } },
+    assassin: { id: "dagger_trainee", name: "\u8BAD\u7EC3\u5315\u9996", desc: "\u8F7B\u5DE7\u7684\u8BAD\u7EC3\u5315\u9996", stats: { atk: 3, agi: 1 } },
+    ranger: { id: "bow_trainee", name: "\u8BAD\u7EC3\u77ED\u5F13", desc: "\u57FA\u7840\u8BAD\u7EC3\u77ED\u5F13", stats: { atk: 2, agi: 1 } },
+    priest: { id: "mace_trainee", name: "\u7948\u7977\u4E4B\u9524", desc: "\u796D\u53F8\u8BAD\u7EC3\u7528\u9524", stats: { atk: 1, mag: 2 } },
+    warlock: { id: "orb_trainee", name: "\u7075\u9B42\u4E4B\u7403", desc: "\u672F\u58EB\u8BAD\u7EC3\u7528\u6CD5\u5668", stats: { mag: 3 } }
   };
   const w = weapons[classId] || weapons.warrior;
   const wdef = getItemById(w.id);
   s.inventory = addItemToInventory(s.inventory, {
     uid: serverUid("start"),
     id: w.id,
-    name: wdef?.name || w.id,
+    name: wdef?.name || w.name,
     type: "equipment",
     slot: "weapon",
     quality: "common",
     quantity: 1,
-    desc: wdef?.desc || "",
+    desc: wdef?.desc || w.desc,
     stats: w.stats,
     value: wdef?.value
   });
