@@ -16,7 +16,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "validate-configs": "tsx scripts/validate-configs.ts",
-    "build:full": "npm run validate-configs && npm run build"
+    "build:full": "npm run validate-configs && npm run build",
+    "i18n:check": "node scripts/i18n-check.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.965.0",

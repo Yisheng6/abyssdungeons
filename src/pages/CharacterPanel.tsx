@@ -5,6 +5,7 @@ import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, get
 import { trpc } from '@/providers/trpc'
 import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES } from '@/lib/catalog'
 import { charApi } from '@/lib/char-api'
+import { useT } from '@/lib/i18n'
 
 // 职业中文名映射
 const CLASS_NAMES: Record<string, string> = {
@@ -18,6 +19,7 @@ const CLASS_COLORS: Record<string, string> = {
 }
 
 export default function CharacterPanel() {
+  const t = useT()
   const navigate = useNavigate()
   const store = useGameStore()
   const [activeTab, setActiveTab] = useState<'stats' | 'skills' | 'equipment' | 'tier' | 'awaken'>('stats')
@@ -118,19 +120,19 @@ export default function CharacterPanel() {
               <User size={36} style={{ color: store.activeClassId ? CLASS_COLORS[store.activeClassId] || 'var(--accent)' : 'var(--accent)' }} />
             </div>
             <h3 className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
-              {player?.name || '冒险者'}
+              {player?.name || t('冒险者')}
             </h3>
             <div className="mt-1 text-sm" style={{ color: store.activeClassId ? CLASS_COLORS[store.activeClassId] || 'var(--accent)' : 'var(--accent)' }}>
-              {player ? `Lv.${player.level} ${CLASS_NAMES[player.classId] || player.classId} · ${getTierName(player.classId, player.tier || 1)}` : '未选择职业'}
+              {player ? `Lv.${player.level} ${t(CLASS_NAMES[player.classId] || player.classId)} · ${getTierName(player.classId, player.tier || 1)}` : t('未选择职业')}
             </div>
             {inCombat && (
               <div className="mt-1 inline-block rounded px-2 py-0.5 text-[10px]" style={{ backgroundColor: 'rgba(255,201,77,0.12)', color: '#FFC94D', border: '1px solid rgba(255,201,77,0.35)' }}>
-                战斗中 · 面板为开战时属性，换装将于下一场战斗生效
+                {t('战斗中 · 面板为开战时属性，换装将于下一场战斗生效')}
               </div>
             )}
             {player && (
               <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
-                金币: {player.gold} | 钻石: {player.diamonds || 0}
+                {t('金币')}: {player.gold} | {t('钻石')}: {player.diamonds || 0}
               </div>
             )}
 
@@ -169,7 +171,7 @@ export default function CharacterPanel() {
           <div className="game-card">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-sm font-bold" style={{ color: 'var(--text-secondary)' }}>
-                {savedClassIds.length > 0 ? '切换职业' : '选择职业'}
+                {savedClassIds.length > 0 ? t('切换职业') : t('选择职业')}
               </span>
               {cooldownLeft > 0 && (
                 <span className="flex items-center gap-1 text-xs" style={{ color: 'var(--danger)' }}>
@@ -195,9 +197,9 @@ export default function CharacterPanel() {
                       cursor: isActive ? 'default' : 'pointer',
                     }}>
                     <div className="text-sm font-bold" style={{ color: isActive ? (CLASS_COLORS[cls.id] || 'var(--accent)') : 'var(--text-primary)' }}>
-                      {cls.name}
+                      {t(cls.name)}
                     </div>
-                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{cls.role}</div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t(cls.role)}</div>
                     {isActive && (
                       <div className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[8px] font-bold"
                         style={{ backgroundColor: CLASS_COLORS[cls.id] || 'var(--accent)', color: '#fff' }}>
@@ -223,14 +225,14 @@ export default function CharacterPanel() {
                       )
                     })()}
                     {!hasSave && (
-                      <div className="mt-1 text-[10px]" style={{ color: 'var(--accent)' }}>+ 创建</div>
+                      <div className="mt-1 text-[10px]" style={{ color: 'var(--accent)' }}>{t('+ 创建')}</div>
                     )}
                   </button>
                 )
               })}
             </div>
             <div className="mt-2 text-xs" style={{ color: 'var(--text-muted)' }}>
-              {savedClassIds.length === 0 ? '点击上方职业创建角色（首次免费）' : cooldownLeft > 0 ? `切换冷却中，还需 ${Math.ceil(cooldownLeft / 1000)} 秒` : store.inCombat ? '战斗中无法切换' : '点击已有职业可切换，点击新职业可创建'}
+              {savedClassIds.length === 0 ? t('点击上方职业创建角色（首次免费）') : cooldownLeft > 0 ? t('切换冷却中，还需 {n} 秒', { n: Math.ceil(cooldownLeft / 1000) }) : store.inCombat ? t('战斗中无法切换') : t('点击已有职业可切换，点击新职业可创建')}
             </div>
           </div>
         </div>
@@ -243,7 +245,7 @@ export default function CharacterPanel() {
               <button key={tab} onClick={() => setActiveTab(tab)}
                 className="px-4 pb-2 text-sm font-medium transition-colors"
                 style={{ color: activeTab === tab ? 'var(--accent)' : 'var(--text-muted)', borderBottom: activeTab === tab ? '2px solid var(--accent)' : '2px solid transparent' }}>
-                {tab === 'stats' ? '属性' : tab === 'skills' ? '技能' : tab === 'equipment' ? '装备' : tab === 'tier' ? '等阶' : '觉醒'}
+                {tab === 'stats' ? t('属性') : tab === 'skills' ? t('技能') : tab === 'equipment' ? t('装备') : tab === 'tier' ? t('等阶') : t('觉醒')}
               </button>
             ))}
           </div>
@@ -256,7 +258,7 @@ export default function CharacterPanel() {
                   <div key={key} className="game-card flex items-center gap-3">
                     <div style={{ color: 'var(--accent)' }}>{statIcons[key]}</div>
                     <div>
-                      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{name}</div>
+                      <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t(name)}</div>
                       <div className="text-lg font-bold" style={{ color: 'var(--text-primary)' }}>
                         {(player as Record<string, number>)[key] || 0}
                       </div>
@@ -279,17 +281,17 @@ export default function CharacterPanel() {
                 ]
                 return (
                   <div className="game-card mt-3 p-3">
-                    <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>体质 / 意志 派生效果</div>
+                    <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{t('体质 / 意志 派生效果')}</div>
                     <div className="space-y-1.5">
                       {rows.map((r) => (
                         <div key={r.label} className="flex items-center justify-between text-xs">
-                          <span style={{ color: 'var(--text-secondary)' }}>{r.label}</span>
+                          <span style={{ color: 'var(--text-secondary)' }}>{t(r.label)}</span>
                           <span className="font-bold" style={{ color: '#3FB950' }}>{r.value}</span>
                         </div>
                       ))}
                     </div>
                     <div className="mt-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                      体质：生命上限/物防/回血/物理抗性（战士主加）· 意志：魔防/回蓝/精神抗性（法师、牧师主加）
+                      {t('体质：生命上限/物防/回血/物理抗性（战士主加）· 意志：魔防/回蓝/精神抗性（法师、牧师主加）')}
                     </div>
                   </div>
                 )
@@ -300,21 +302,21 @@ export default function CharacterPanel() {
                 if (Object.keys(cm).length + Object.keys(um).length === 0) return null
                 const pctRows = ([['atkPct', '攻击力', player.atk], ['defPct', '防御力', player.def], ['magPct', '魔法力', player.mag], ['mdefPct', '魔防', player.mdef]] as const)
                   .filter(([k]) => (cm[k] || 0) > 0)
-                  .map(([k, name, base]) => ({ key: k, label: `${name}（词条 +${cm[k]}%）`, value: `${base} → ${Math.floor(base * (1 + (cm[k] || 0) / 100))}` }))
+                  .map(([k, name, base]) => ({ key: k, label: t('{name}（词条 +{n}%）', { name: t(name), n: cm[k] }), value: `${base} → ${Math.floor(base * (1 + (cm[k] || 0) / 100))}` }))
                 const combatNames: Record<string, string> = { critRate: '暴击率', critDmg: '暴击伤害', lifesteal: '吸血', reflect: '反伤', elemDmg: '附加元素伤害', physRes: '物理异常抗性（词条）', magRes: '精神异常抗性（词条）' }
                 const utilNames: Record<string, string> = { expGain: '经验获取', goldGain: '金币获取', killHeal: '击杀回血', killMp: '击杀回蓝' }
                 const combatRows = Object.entries(combatNames).filter(([k]) => (cm[k] || 0) > 0)
-                  .map(([k, name]) => ({ key: k, label: name, value: PCT_AFFIX_KEYS.has(k) ? `+${cm[k]}%` : `+${cm[k]}` }))
+                  .map(([k, name]) => ({ key: k, label: t(name), value: PCT_AFFIX_KEYS.has(k) ? `+${cm[k]}%` : `+${cm[k]}` }))
                 const utilRows = Object.entries(utilNames).filter(([k]) => (um[k] || 0) > 0)
-                  .map(([k, name]) => ({ key: k, label: name, value: PCT_AFFIX_KEYS.has(k) ? `+${um[k]}%` : `+${um[k]}` }))
+                  .map(([k, name]) => ({ key: k, label: t(name), value: PCT_AFFIX_KEYS.has(k) ? `+${um[k]}%` : `+${um[k]}` }))
                 const Section = ({ title, rows, color }: { title: string; rows: Array<{ key: string; label: string; value: string }>; color: string }) => (
                   rows.length === 0 ? null : (
                     <div className="mb-3">
-                      <div className="mb-1.5 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{title}</div>
+                      <div className="mb-1.5 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{t(title)}</div>
                       <div className="space-y-1.5">
                         {rows.map((r) => (
                           <div key={r.key} className="flex items-center justify-between text-xs">
-                            <span style={{ color: 'var(--text-secondary)' }}>{r.label}</span>
+                            <span style={{ color: 'var(--text-secondary)' }}>{t(r.label)}</span>
                             <span className="font-bold" style={{ color }}>{r.value}</span>
                           </div>
                         ))}
@@ -324,10 +326,10 @@ export default function CharacterPanel() {
                 )
                 return (
                   <div className="game-card mt-3 p-3">
-                    <div className="mb-2 text-xs font-bold" style={{ color: '#79C0FF' }}>装备词条汇总（全身已装备）</div>
-                    <Section title="百分比属性（战斗中生效的实际值）" rows={pctRows} color="#3FB950" />
-                    <Section title="战斗特效" rows={combatRows} color="#79C0FF" />
-                    <Section title="收益加成" rows={utilRows} color="#C9A84C" />
+                    <div className="mb-2 text-xs font-bold" style={{ color: '#79C0FF' }}>{t('装备词条汇总（全身已装备）')}</div>
+                    <Section title={t('百分比属性（战斗中生效的实际值）')} rows={pctRows} color="#3FB950" />
+                    <Section title={t('战斗特效')} rows={combatRows} color="#79C0FF" />
+                    <Section title={t('收益加成')} rows={utilRows} color="#C9A84C" />
                   </div>
                 )
               })()}
@@ -335,7 +337,7 @@ export default function CharacterPanel() {
           )}
           {activeTab === 'stats' && !player && (
             <div className="rounded-lg p-8 text-center text-sm" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-              请先创建角色
+              {t('请先创建角色')}
             </div>
           )}
 
@@ -345,11 +347,11 @@ export default function CharacterPanel() {
               {/* 已掌握技能 */}
               <div>
                 <div className="mb-2 text-xs font-bold" style={{ color: 'var(--accent)' }}>
-                  已掌握技能（{player.skills.length}）· 按顺序自动释放
+                  {t('已掌握技能（{n}）· 按顺序自动释放', { n: player.skills.length })}
                 </div>
                 {player.skills.length === 0 ? (
                   <div className="rounded-lg p-4 text-center text-xs" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                    尚未掌握任何技能
+                    {t('尚未掌握任何技能')}
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -376,9 +378,9 @@ export default function CharacterPanel() {
                             <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                               {skill?.name || skillId}
                               <span className="ml-2 text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
-                                {skill ? (skill.type === 'active' ? '主动' : skill.type === 'passive' ? '被动' : '终极') : ''}
+                                {skill ? (skill.type === 'active' ? t('主动') : skill.type === 'passive' ? t('被动') : t('终极')) : ''}
                                 {skill && skill.mpCost > 0 ? ` · MP ${skill.mpCost}` : ''}
-                                {skill && (skill as { cooldown?: number }).cooldown ? ` · 冷却 ${(skill as { cooldown?: number }).cooldown} 回合` : ''}
+                                {skill && (skill as { cooldown?: number }).cooldown ? t(' · 冷却 {n} 回合', { n: (skill as { cooldown?: number }).cooldown! }) : ''}
                               </span>
                             </div>
                             {skill?.description && (
@@ -395,14 +397,14 @@ export default function CharacterPanel() {
               {/* 可学习技能 */}
               <div>
                 <div className="mb-2 flex items-center gap-1 text-xs font-bold" style={{ color: 'var(--warning, #C9A84C)' }}>
-                  <BookOpen size={12} /> 可学习技能（消耗金币）
+                  <BookOpen size={12} /> {t('可学习技能（消耗金币）')}
                 </div>
                 {(() => {
                   const learnable = getLearnableSkills(player.classId).filter((sk) => !player.skills.includes(sk.id))
                   if (learnable.length === 0) {
                     return (
                       <div className="rounded-lg p-4 text-center text-xs" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                        已学会全部可学习技能
+                        {t('已学会全部可学习技能')}
                       </div>
                     )
                   }
@@ -419,7 +421,7 @@ export default function CharacterPanel() {
                               <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                                 {skill.name}
                                 <span className="ml-2 text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
-                                  MP {skill.mpCost} · Lv.{skill.learnLevel} 可学
+                                  MP {skill.mpCost} · {t('Lv.{n} 可学', { n: skill.learnLevel })}
                                 </span>
                               </div>
                               <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>{skill.description}</div>
@@ -432,7 +434,7 @@ export default function CharacterPanel() {
                                 backgroundColor: canLearn ? 'var(--accent)' : 'var(--bg-hover)',
                                 color: canLearn ? 'var(--bg-primary)' : 'var(--text-muted)',
                               }}>
-                              {!levelOk ? <><Lock size={10} /> Lv.{skill.learnLevel}</> : `${skill.learnCost} 金币`}
+                              {!levelOk ? <><Lock size={10} /> Lv.{skill.learnLevel}</> : `${skill.learnCost} ${t('金币')}`}
                             </button>
                           </div>
                         )
@@ -445,7 +447,7 @@ export default function CharacterPanel() {
           )}
           {activeTab === 'skills' && !player && (
             <div className="rounded-lg p-8 text-center text-sm" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-              请先创建角色
+              {t('请先创建角色')}
             </div>
           )}
 
@@ -456,7 +458,7 @@ export default function CharacterPanel() {
                 const item = store.equipment[slot as keyof Equipment]
                 return (
                   <div key={slot} className="game-card flex flex-col items-center justify-center py-4 text-center">
-                    <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>{label}</div>
+                    <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t(label)}</div>
                     {item ? (
                       <>
                         <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{getItemDisplayName(item)}</div>
@@ -467,13 +469,13 @@ export default function CharacterPanel() {
                           return (
                             <>
                               {scale < 1 && (
-                                <div className="text-[9px]" style={{ color: '#F85149' }}>解锁 {Math.round(scale * 100)}%</div>
+                                <div className="text-[9px]" style={{ color: '#F85149' }}>{t('解锁 {n}%', { n: Math.round(scale * 100) })}</div>
                               )}
                               {Object.entries(eff).map(([s, v]) => (
                                 <div key={s} className="text-[10px]" style={{ color: '#3FB950' }}>
-                                  +{v}{PCT_AFFIX_KEYS.has(s) ? '%' : ''} {statNames[s] || STAT_NAMES[s] || s}
+                                  +{v}{PCT_AFFIX_KEYS.has(s) ? '%' : ''} {t(statNames[s] || STAT_NAMES[s] || s)}
                                   {orig && orig[s] !== undefined && orig[s] !== v && (
-                                    <span style={{ color: 'var(--text-muted)' }}>（原+{orig[s]}）</span>
+                                    <span style={{ color: 'var(--text-muted)' }}>{t('（原+{v}）', { v: orig[s] })}</span>
                                   )}
                                 </div>
                               ))}
@@ -482,7 +484,7 @@ export default function CharacterPanel() {
                         })()}
                       </>
                     ) : (
-                      <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>未装备</div>
+                      <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('未装备')}</div>
                     )}
                   </div>
                 )
@@ -534,12 +536,12 @@ export default function CharacterPanel() {
                     <Crown size={22} style={{ color: '#C9A84C' }} />
                   </div>
                   <div>
-                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>当前等阶</div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('当前等阶')}</div>
                     <div className="text-lg font-bold" style={{ color: '#C9A84C' }}>
-                      {cur}阶 · {getTierName(player.classId, cur)}
+                      {t('{n}阶', { n: cur })} · {getTierName(player.classId, cur)}
                     </div>
                     <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      最深到达：第 {player.maxLayer || 1} 层
+                      {t('最深到达：第 {n} 层', { n: player.maxLayer || 1 })}
                     </div>
                   </div>
                 </div>
@@ -548,14 +550,14 @@ export default function CharacterPanel() {
                 {!isMax ? (
                   <div className="game-card p-4">
                     <div className="mb-3 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-                      进阶至 {next}阶 · {getTierName(player.classId, next)}
+                      {t('进阶至 {n}阶', { n: next })} · {getTierName(player.classId, next)}
                     </div>
                     <div className="space-y-2 text-xs">
                       {[
-                        { ok: okLv, label: `等级达到 Lv.${reqLv}`, cur: `当前 Lv.${player.level}` },
-                        { ok: okLayer, label: `探索到达第 ${reqLayer} 层`, cur: `当前第 ${player.maxLayer || 1} 层` },
-                        { ok: okGold, label: `金币 ×${reqGold}`, cur: `当前 ${player.gold}` },
-                        ...(reqMat ? [{ ok: okMat, label: `${reqMat.name} ×${reqMat.count}`, cur: `当前 ${matHave}` }] : []),
+                        { ok: okLv, label: t('等级达到 Lv.{n}', { n: reqLv }), cur: t('当前 Lv.{n}', { n: player.level }) },
+                        { ok: okLayer, label: t('探索到达第 {n} 层', { n: reqLayer }), cur: t('当前第 {n} 层', { n: player.maxLayer || 1 }) },
+                        { ok: okGold, label: t('金币 ×{n}', { n: reqGold }), cur: t('当前 {n}', { n: player.gold }) },
+                        ...(reqMat ? [{ ok: okMat, label: `${reqMat.name} ×${reqMat.count}`, cur: t('当前 {n}', { n: matHave }) }] : []),
                       ].map((c, i2) => (
                         <div key={i2} className="flex items-center justify-between">
                           <span style={{ color: c.ok ? '#3FB950' : 'var(--text-secondary)' }}>
@@ -569,12 +571,12 @@ export default function CharacterPanel() {
                     {/* 奖励预览 */}
                     {nextReward && (
                       <div className="mt-3 border-t pt-3" style={{ borderColor: 'var(--border-color)' }}>
-                        <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>进阶奖励（永久属性）</div>
+                        <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t('进阶奖励（永久属性）')}</div>
                         <div className="flex flex-wrap gap-2">
                           {Object.entries(nextReward).map(([s, v]) => (
                             <span key={s} className="rounded px-2 py-0.5 text-[10px]"
                               style={{ backgroundColor: 'var(--bg-hover)', color: '#3FB950' }}>
-                              +{v} {statNames[s] || s}
+                              +{v} {t(statNames[s] || s)}
                             </span>
                           ))}
                         </div>
@@ -592,24 +594,24 @@ export default function CharacterPanel() {
                         color: canAdvance ? '#000' : 'var(--text-muted)',
                         opacity: canAdvance ? 1 : 0.6, cursor: canAdvance ? 'pointer' : 'not-allowed',
                       }}>
-                      {canAdvance ? '进 阶' : '条件未满足'}
+                      {canAdvance ? t('进 阶') : t('条件未满足')}
                     </button>
                   </div>
                 ) : (
                   <div className="game-card p-4 text-center text-sm" style={{ color: '#C9A84C' }}>
-                    已达最高等阶 · {getTierName(player.classId, cur)}
+                    {t('已达最高等阶')} · {getTierName(player.classId, cur)}
                   </div>
                 )}
 
                 {/* 等阶之路 */}
                 <div className="game-card p-4">
-                  <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>等阶之路</div>
+                  <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{t('等阶之路')}</div>
                   <div className="space-y-1">
                     {Array.from({ length: maxTier }, (_, t) => t + 1).map((t) => (
                       <div key={t} className="flex items-center justify-between text-xs"
                         style={{ color: t === cur ? '#C9A84C' : t < cur ? '#3FB950' : 'var(--text-muted)' }}>
-                        <span>{t}阶 · {tierNames[t - 1] || getTierName(player.classId, t)}</span>
-                        <span>{t < cur ? '已达成' : t === cur ? '当前' : `Lv.${lvReq[t - 1]} / 第${layerReq[t - 1]}层`}</span>
+                        <span>{t('{n}阶', { n: t })} · {tierNames[t - 1] || getTierName(player.classId, t)}</span>
+                        <span>{t < cur ? t('已达成') : t === cur ? t('当前') : `Lv.${lvReq[t - 1]} / ${t('第{n}层', { n: layerReq[t - 1] })}`}</span>
                       </div>
                     ))}
                   </div>
@@ -636,34 +638,34 @@ export default function CharacterPanel() {
                     <Sparkles size={22} style={{ color: '#B06CFF' }} />
                   </div>
                   <div>
-                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>觉醒次数</div>
-                    <div className="text-lg font-bold" style={{ color: '#B06CFF' }}>第 {count} 次觉醒</div>
+                    <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('觉醒次数')}</div>
+                    <div className="text-lg font-bold" style={{ color: '#B06CFF' }}>{t('第 {n} 次觉醒', { n: count })}</div>
                     <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      当前成长加成：+{count * 20}%（每次觉醒永久 +20%）
+                      {t('当前成长加成：+{n}%（每次觉醒永久 +20%）', { n: count * 20 })}
                     </div>
                   </div>
                 </div>
 
                 <div className="game-card p-4">
-                  <div className="mb-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>觉醒规则</div>
+                  <div className="mb-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t('觉醒规则')}</div>
                   <div className="space-y-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    <div>· 需要等级达到 <b style={{ color: canLevel ? '#3FB950' : '#F85149' }}>Lv.100</b>（当前 Lv.{player.level}）</div>
-                    <div>· 觉醒后等级重置为 Lv.1，从头开始成长</div>
-                    <div>· 继承当前 <b style={{ color: '#B06CFF' }}>15%</b> 的基础属性（叠加在职业初始属性之上）</div>
-                    <div>· 每次觉醒使升级成长 <b style={{ color: '#B06CFF' }}>+20%</b>（永久，可叠加）</div>
-                    <div>· 本职业天赋将重置，天赋点全额返还</div>
-                    <div>· 等阶、装备、背包、金币全部保留</div>
+                    <div>· {t('需要等级达到')} <b style={{ color: canLevel ? '#3FB950' : '#F85149' }}>Lv.100</b>（{t('当前 Lv.{n}', { n: player.level })}）</div>
+                    <div>· {t('觉醒后等级重置为 Lv.1，从头开始成长')}</div>
+                    <div>· {t('继承当前 15% 的基础属性（叠加在职业初始属性之上）')}</div>
+                    <div>· {t('每次觉醒使升级成长')} <b style={{ color: '#B06CFF' }}>+20%</b>{t('（永久，可叠加）')}</div>
+                    <div>· {t('本职业天赋将重置，天赋点全额返还')}</div>
+                    <div>· {t('等阶、装备、背包、金币全部保留')}</div>
                   </div>
                 </div>
 
                 {canLevel && (
                   <div className="game-card p-4">
-                    <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>继承预览（保留以下数值）</div>
+                    <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{t('继承预览（保留以下数值）')}</div>
                     <div className="flex flex-wrap gap-2">
                       {rows.map(([s, v]) => (
                         <span key={s} className="rounded px-2 py-0.5 text-[10px]"
                           style={{ backgroundColor: 'var(--bg-hover)', color: '#B06CFF' }}>
-                          +{inheritPreview(v)} {statNames[s] || s}
+                          +{inheritPreview(v)} {t(statNames[s] || s)}
                         </span>
                       ))}
                     </div>
@@ -672,7 +674,7 @@ export default function CharacterPanel() {
 
                 <button
                   onClick={() => {
-                    if (!window.confirm(`确定要觉醒吗？\n\n等级将重置为 Lv.1，继承 15% 属性，成长率 +${(count + 1) * 20}%。\n本职业天赋将重置。装备与等阶保留。`)) return
+                    if (!window.confirm(t('确定要觉醒吗？\n\n等级将重置为 Lv.1，继承 15% 属性，成长率 +{n}%。\n本职业天赋将重置。装备与等阶保留。', { n: (count + 1) * 20 }))) return
                     void charApi.awaken().then((r) => setSwitchMsg(r.message))
                   }}
                   disabled={!canAwaken}
@@ -682,7 +684,7 @@ export default function CharacterPanel() {
                     color: canAwaken ? '#000' : 'var(--text-muted)',
                     opacity: canAwaken ? 1 : 0.6, cursor: canAwaken ? 'pointer' : 'not-allowed',
                   }}>
-                  {store.inCombat ? '战斗中无法觉醒' : canLevel ? `觉 醒（第 ${count + 1} 次）` : `需要 Lv.100（当前 Lv.${player.level}）`}
+                  {store.inCombat ? t('战斗中无法觉醒') : canLevel ? t('觉 醒（第 {n} 次）', { n: count + 1 }) : t('需要 Lv.100（当前 Lv.{n}）', { n: player.level })}
                 </button>
               </div>
             )

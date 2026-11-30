@@ -2,12 +2,14 @@ import { useState } from 'react'
 import { Sparkles, RotateCcw, Lock, Check } from 'lucide-react'
 import { useGameStore } from '@/stores/gameStore'
 import { charApi } from '@/lib/char-api'
+import { useT } from '@/lib/i18n'
 import {
   TALENT_TREES, getSpentTalentPoints, getBranchSpent, canLearnTalent,
   getRespecCost, getTalentMods, TALENT_NODE_DESC_KEYS, tierGate, type TalentNode,
 } from '@/lib/talents'
 
 export default function Talents() {
+  const t = useT()
   const player = useGameStore((s) => s.player)
   const talents = useGameStore((s) => s.talents)
   const inCombat = useGameStore((s) => s.inCombat)
@@ -16,7 +18,7 @@ export default function Talents() {
   if (!player) {
     return (
       <div className="flex h-full items-center justify-center p-4">
-        <div className="game-card p-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>请先在角色面板创建角色</div>
+        <div className="game-card p-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>{t('请先在角色面板创建角色')}</div>
       </div>
     )
   }
@@ -34,7 +36,7 @@ export default function Talents() {
   }
 
   const respec = async () => {
-    if (!window.confirm(`重置全部天赋需要 ${respecCost} 金币，确定洗点？`)) return
+    if (!window.confirm(t('重置全部天赋需要 {n} 金币，确定洗点？', { n: respecCost }))) return
     const r = await charApi.respecTalents()
     setMsg(r.message)
   }
@@ -56,7 +58,7 @@ export default function Talents() {
         <div className="flex items-center justify-between">
           <span className="flex items-center gap-1.5 text-xs font-bold" style={{ color: rank > 0 ? branchTheme : 'var(--text-primary)' }}>
             {maxed ? <Check size={12} /> : tierLocked ? <Lock size={11} /> : null}
-            {n.name}
+            {t(n.name)}
           </span>
           <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>{rank}/{n.maxRank}</span>
         </div>
@@ -77,24 +79,24 @@ export default function Talents() {
       {/* 头部 */}
       <div className="flex flex-shrink-0 flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-          <Sparkles size={15} style={{ color: 'var(--accent)' }} /> 天赋树
+          <Sparkles size={15} style={{ color: 'var(--accent)' }} /> {t('天赋树')}
         </h2>
         <div className="flex items-center gap-3 text-xs">
           <span style={{ color: 'var(--text-secondary)' }}>
-            可用天赋点 <span className="font-bold" style={{ color: available > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>{available}</span>
-            <span style={{ color: 'var(--text-muted)' }}>（每级 +1，当前 Lv.{player.level}）</span>
+            {t('可用天赋点')} <span className="font-bold" style={{ color: available > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>{available}</span>
+            <span style={{ color: 'var(--text-muted)' }}>{t('（每级 +1，当前 Lv.{lv}）', { lv: player.level })}</span>
           </span>
           <button onClick={respec} disabled={spent === 0 || inCombat}
             className="flex items-center gap-1 rounded border px-2 py-1 text-[11px] disabled:opacity-40"
             style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}>
-            <RotateCcw size={11} /> 洗点 {respecCost} 金
+            <RotateCcw size={11} /> {t('洗点 {n} 金', { n: respecCost })}
           </button>
         </div>
       </div>
 
       {inCombat && (
         <div className="flex-shrink-0 rounded border px-3 py-1.5 text-[11px]" style={{ borderColor: '#F85149', color: '#F85149' }}>
-          战斗中无法修改天赋
+          {t('战斗中无法修改天赋')}
         </div>
       )}
       {msg && (
@@ -105,9 +107,9 @@ export default function Talents() {
       {spent > 0 && (
         <div className="flex flex-shrink-0 flex-wrap gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-[10px]"
           style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)', color: 'var(--text-secondary)' }}>
-          <span style={{ color: 'var(--text-muted)' }}>当前加成：</span>
+          <span style={{ color: 'var(--text-muted)' }}>{t('当前加成：')}</span>
           {Object.entries({ ...mods.combat, ...mods.utility }).map(([k, v]) => (
-            <span key={k}>{TALENT_NODE_DESC_KEYS[k] || k} +{v}{['killHeal', 'killMp'].includes(k) ? '' : '%'}</span>
+            <span key={k}>{t(TALENT_NODE_DESC_KEYS[k] || k)} +{v}{['killHeal', 'killMp'].includes(k) ? '' : '%'}</span>
           ))}
         </div>
       )}
@@ -118,9 +120,9 @@ export default function Talents() {
           <div key={branch.id} className="flex flex-col gap-2">
             <div className="flex items-center justify-between rounded-lg border px-3 py-1.5"
               style={{ borderColor: branch.theme, backgroundColor: 'var(--bg-card)' }}>
-              <span className="text-xs font-bold" style={{ color: branch.theme }}>{branch.name}</span>
+              <span className="text-xs font-bold" style={{ color: branch.theme }}>{t(branch.name)}</span>
               <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                已投入 {getBranchSpent(ranks, player.classId, branch.id)} 点
+                {t('已投入 {n} 点', { n: getBranchSpent(ranks, player.classId, branch.id) })}
               </span>
             </div>
             {branch.nodes.map((n, i) => (
