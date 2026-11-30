@@ -173,7 +173,7 @@ export default function Explore() {
         } else {
           // 战斗被切换到其他玩法：直接退出探索循环，不走战败流程
           if (battleHijacked('explore')) break
-          // 战败：等待 5 秒复活后自动继续探索（波次进度保留，含 Boss 关）
+          // 战败：等待 5 秒复活后自动继续下一波
           setStats((s) => ({ ...s, defeats: s.defeats + 1 }))
           addLog(`战败！5 秒后复活继续探索...`)
           await new Promise((r) => setTimeout(r, 5000))
@@ -181,6 +181,11 @@ export default function Explore() {
           if (gsLose.player) {
             gsLose.updatePlayerHp(gsLose.player.maxHp)
             gsLose.updatePlayerMp(gsLose.player.maxMp)
+          }
+          // Boss 关战败同样继续：Boss 保底进度重置，从第 1 波重新积攒
+          if (enc.type === 'boss') {
+            setWave(0)
+            addLog(`Boss 暂时退却了……保底进度重置，继续探索`)
           }
           addLog(`已复活并恢复全部状态，继续探索...`)
           setLastEncounter(null)
