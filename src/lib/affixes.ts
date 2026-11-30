@@ -88,6 +88,29 @@ export function rollAffixes(
   return affixes;
 }
 
+/** 副词条 roll 区间（不含强化加成）；stat 不在词条池时返回 null */
+export function getAffixRollRange(stat: string, quality: string, setTier: number): [number, number] | null {
+  const def = AFFIX_POOL.find((a) => a.stat === stat);
+  if (!def) return null;
+  const qMult = QUALITY_MULT[quality] ?? 1;
+  const t = def.scaleTier ? Math.max(1, setTier || 1) : 1;
+  return [
+    Math.max(1, Math.round(def.min * t * qMult)),
+    Math.max(1, Math.round(def.max * t * qMult)),
+  ];
+}
+
+/** 主属性 roll 区间：配表基础值 ±10% 浮动（不含强化加成） */
+export function getMainRollRange(base: number): [number, number] {
+  return [Math.max(1, Math.round(base * 0.9)), Math.max(1, Math.round(base * 1.1))];
+}
+
+/** 强化加成对区间的同步换算（与 getEffectiveStats 的 v + ceil(v×0.1×lv) 一致） */
+export function applyEnhanceToRange(range: [number, number], lv: number): [number, number] {
+  if (lv <= 0) return range;
+  return [range[0] + Math.ceil(range[0] * 0.1 * lv), range[1] + Math.ceil(range[1] * 0.1 * lv)];
+}
+
 /** 从合并 stats 中剥离副词条，得到主属性（剔除归零键，避免 0 值残留累积） */
 export function extractMainStats(item: { stats?: Record<string, number>; affixes?: Record<string, number> }): Record<string, number> {
   const main: Record<string, number> = { ...(item.stats || {}) };

@@ -7,7 +7,7 @@ import {
   ENHANCE_MAX_LEVEL, ENHANCE_SUCCESS_RATES, STAT_NAMES, PCT_AFFIX_KEYS, getSocketCount,
 } from '@/stores/gameStore'
 import { loadCatalogs, getItemInfo } from '@/lib/catalog'
-import { getReforgeGoldCost, REFORGE_DIAMOND_COST, QUALITY_MAX_AFFIXES } from '@/lib/affixes'
+import { getReforgeGoldCost, REFORGE_DIAMOND_COST, QUALITY_MAX_AFFIXES, getAffixRollRange } from '@/lib/affixes'
 import { charApi } from '@/lib/char-api'
 
 const qualityColors: Record<string, string> = {
@@ -296,12 +296,20 @@ export default function Blacksmith() {
                         当前词条（上限 {QUALITY_MAX_AFFIXES[selected.item.quality]} 条）
                       </div>
                       {selected.item.affixes && Object.keys(selected.item.affixes).length > 0 ? (
-                        Object.entries(selected.item.affixes).map(([k, v]) => (
-                          <div key={k} className="flex justify-between" style={{ color: 'var(--text-muted)' }}>
-                            <span>{STAT_NAMES[k] || k}</span>
-                            <span style={{ color: '#3FB950' }}>+{v}{PCT_AFFIX_KEYS.has(k) ? '%' : ''}</span>
-                          </div>
-                        ))
+                        Object.entries(selected.item.affixes).map(([k, v]) => {
+                          const r = getAffixRollRange(k, selected.item.quality, selected.item.setTier || 1)
+                          return (
+                            <div key={k} className="flex justify-between" style={{ color: 'var(--text-muted)' }}>
+                              <span>{STAT_NAMES[k] || k}</span>
+                              <span style={{ color: '#3FB950' }}>
+                                +{v}{PCT_AFFIX_KEYS.has(k) ? '%' : ''}
+                                {r && <span className="ml-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                                  ({PCT_AFFIX_KEYS.has(k) ? `${r[0]}%~${r[1]}%` : `${r[0]}~${r[1]}`})
+                                </span>}
+                              </span>
+                            </div>
+                          )
+                        })
                       ) : (
                         <div style={{ color: 'var(--text-muted)' }}>无副词条</div>
                       )}

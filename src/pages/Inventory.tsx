@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router'
 import { ArrowLeft, Package, Beaker, Shield, Swords, Heart, Wind, Star, Droplets, Sparkles, X, BookOpen, Hammer } from 'lucide-react'
 import { useGameStore, type Item, getEffectiveStats, getEquipScale, getItemDisplayName, getDisassembleGold, PCT_AFFIX_KEYS } from '@/stores/gameStore'
 import { charApi } from '@/lib/char-api'
-import { loadCatalogs, onCatalogLoaded, getSetInfo, getSkillInfo, getAllSets } from '@/lib/catalog'
+import { loadCatalogs, onCatalogLoaded, getSetInfo, getSkillInfo, getAllSets, getItemInfo } from '@/lib/catalog'
+import { getAffixRollRange, getMainRollRange, applyEnhanceToRange } from '@/lib/affixes'
 
 const qualityColors: Record<string, string> = {
   common: '#8B949E', fine: '#3FB950', rare: '#58A6FF', epic: '#A371F7', legendary: '#C9A84C', mythic: '#F85149', eternal: '#7EE7F5',
@@ -34,6 +35,12 @@ const statNames: Record<string, string> = {
 /** 词条数值格式化：百分比类显示 +N% */
 function formatAffixValue(stat: string, val: number): string {
   return PCT_AFFIX_KEYS.has(stat) ? `+${val}%` : `+${val}`
+}
+
+/** roll 区间格式化：百分比类显示 lo%~hi% */
+function formatRollRange(stat: string, range: [number, number]): string {
+  const [lo, hi] = range
+  return PCT_AFFIX_KEYS.has(stat) ? `${lo}%~${hi}%` : `${lo}~${hi}`
 }
 
 const typeNames: Record<string, string> = {
@@ -341,6 +348,18 @@ export default function Inventory() {
               const orig = scale < 1 ? getEffectiveStats(selectedItem) : null
               const affixes = selectedItem.affixes || {}
               const mainStats = Object.entries(eff).filter(([s, v]) => !(s in affixes) && v !== 0)
+              const enhLv = selectedItem.enhanceLevel || 0
+              // 主属性 roll 区间：配表基础值 ±10%，随强化同步放大
+              const baseStats = getItemInfo(selectedItem.id)?.stats || {}
+              const mainRange = (stat: string): [number, number] | null => {
+                const b = baseStats[stat]
+                return b ? applyEnhanceToRange(getMainRollRange(b), enhLv) : null
+              }
+              // 副词条 roll 区间：词条池 min~max × 阶级 × 品质倍率，随强化同步放大
+              const affixRange = (stat: string): [number, number] | null => {
+                const r = getAffixRollRange(stat, selectedItem.quality, selectedItem.setTier || 1)
+                return r ? applyEnhanceToRange(r, enhLv) : null
+              }
               const affixStats = Object.entries(affixes).map(([s, v]) => {
                 const lv = selectedItem.enhanceLevel || 0
                 return [s, v + (lv > 0 ? Math.ceil(v * 0.1 * lv) : 0)] as const
@@ -352,22 +371,30 @@ export default function Inventory() {
                       等阶不足：{selectedItem.setTier || 1} 阶装备 / 当前等阶 {pTier}，基础属性仅解锁 {Math.round(scale * 100)}%（括号内为原属性）
                     </div>
                   )}
-                  {mainStats.map(([stat, val]) => (
-                    <div key={stat} className="mb-1 text-sm" style={{ color: '#3FB950' }}>
-                      {statNames[stat] || stat} +{val}
-                      {orig && orig[stat] !== undefined && orig[stat] !== val && (
-                        <span className="ml-1 text-xs" style={{ color: 'var(--text-muted)' }}>（原 +{orig[stat]}）</span>
-                      )}
-                    </div>
-                  ))}
+                  {mainStats.map(([stat, val]) => {
+                    const r = mainRange(stat)
+                    return (
+                      <div key={stat} className="mb-1 text-sm" style={{ color: '#3FB950' }}>
+                        {statNames[stat] || stat} +{val}
+                        {r && <span className="ml-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>({formatRollRange(stat, r)})</span>}
+                        {orig && orig[stat] !== undefined && orig[stat] !== val && (
+                          <span className="ml-1 text-xs" style={{ color: 'var(--text-muted)' }}>（原 +{orig[stat]}）</span>
+                        )}
+                      </div>
+                    )
+                  })}
                   {affixStats.length > 0 && (
                     <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--border-color)' }}>
                       <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>随机词条</div>
-                      {affixStats.map(([stat, val]) => (
-                        <div key={stat} className="mb-1 text-sm" style={{ color: '#79C0FF' }}>
-                          {statNames[stat] || stat} {formatAffixValue(stat, val)}
-                        </div>
-                      ))}
+                      {affixStats.map(([stat, val]) => {
+                        const r = affixRange(stat)
+                        return (
+                          <div key={stat} className="mb-1 text-sm" style={{ color: '#79C0FF' }}>
+                            {statNames[stat] || stat} {formatAffixValue(stat, val)}
+                            {r && <span className="ml-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>({formatRollRange(stat, r)})</span>}
+                          </div>
+                        )
+                      })}
                     </div>
                   )}
                 </>
