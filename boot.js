@@ -76547,4 +76547,39 @@ base64id/lib/base64id.js:
    *)
 
 engine.io/build/parser-v3/utf8.js:
-  (*! https://mths.be/utf8js v2.1.2 by @mathias 
+  (*! https://mths.be/utf8js v2.1.2 by @mathias *)
+
+cookie/index.js:
+  (*!
+   * cookie
+   * Copyright(c) 2012-2014 Roman Shtylman
+   * Copyright(c) 2015 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+object-assign/index.js:
+  (*
+  object-assign
+  (c) Sindre Sorhus
+  @license MIT
+  *)
+
+vary/index.js:
+  (*!
+   * vary
+   * Copyright(c) 2014-2017 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
+  (* istanbul ignore if -- @preserve *)
+  (*!
+  * is-plain-object <https://github.com/jonschlinkert/is-plain-object>
+  *
+  * Copyright (c) 2014-2017, Jon Schlinkert.
+  * Released under the MIT License.
+  *)
+
+@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
+  (* istanbul ignore if -- @preserve *)
+*/
