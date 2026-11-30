@@ -607,11 +607,11 @@ export default function CharacterPanel() {
                 <div className="game-card p-4">
                   <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-muted)' }}>{t('等阶之路')}</div>
                   <div className="space-y-1">
-                    {Array.from({ length: maxTier }, (_, t) => t + 1).map((t) => (
-                      <div key={t} className="flex items-center justify-between text-xs"
-                        style={{ color: t === cur ? '#C9A84C' : t < cur ? '#3FB950' : 'var(--text-muted)' }}>
-                        <span>{t('{n}阶', { n: t })} · {tierNames[t - 1] || getTierName(player.classId, t)}</span>
-                        <span>{t < cur ? t('已达成') : t === cur ? t('当前') : `Lv.${lvReq[t - 1]} / ${t('第{n}层', { n: layerReq[t - 1] })}`}</span>
+                    {Array.from({ length: maxTier }, (_, i) => i + 1).map((tv) => (
+                      <div key={tv} className="flex items-center justify-between text-xs"
+                        style={{ color: tv === cur ? '#C9A84C' : tv < cur ? '#3FB950' : 'var(--text-muted)' }}>
+                        <span>{t('{n}阶', { n: tv })} · {tierNames[tv - 1] || getTierName(player.classId, tv)}</span>
+                        <span>{tv < cur ? t('已达成') : tv === cur ? t('当前') : `Lv.${lvReq[tv - 1]} / ${t('第{n}层', { n: layerReq[tv - 1] })}`}</span>
                       </div>
                     ))}
                   </div>
