@@ -186,7 +186,7 @@ export default function BattleStage({ mode }: { mode?: 'explore' | 'lawful' | 'r
           <div className="bs-bar bs-bar-mp"><div className="bs-bar-fill" style={{ width: `${(player.mp / player.maxMp) * 100}%`, background: '#58A6FF' }} /></div>
         </div>
         <div style={aura ? { filter: `drop-shadow(0 0 10px ${aura}) drop-shadow(0 0 3px ${aura})` } : undefined}>
-          <HeroSprite classId={player.classId} size={68} pose={lunging === 'player' || projectile ? 'attack' : 'idle'} />
+          <HeroSprite classId={player.classId} size={34} pose={lunging === 'player' || projectile ? 'attack' : 'idle'} />
         </div>
         <div className="bs-name" style={{ color: 'var(--accent)' }}>{player.name}</div>
       </div>
@@ -208,7 +208,7 @@ export default function BattleStage({ mode }: { mode?: 'explore' | 'lawful' | 'r
                 </div>
               )}
             </div>
-            <EnemySprite id={e.id} element={e.element} size={60} />
+            <EnemySprite id={e.id} element={e.element} size={30} />
             <div className="bs-name" style={{ color: dead ? 'var(--text-muted)' : '#F85149' }}>{e.name}</div>
           </div>
         )
