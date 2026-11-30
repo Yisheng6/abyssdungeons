@@ -29721,7 +29721,7 @@ var require_named_placeholders = __commonJS({
         }
         return s;
       }
-      function join6(tree) {
+      function join7(tree) {
         if (tree.length === 1) {
           return tree;
         }
@@ -29747,7 +29747,7 @@ var require_named_placeholders = __commonJS({
         if (cache2 && (tree = cache2.get(query))) {
           return toArrayParams(tree, paramsObj);
         }
-        tree = join6(parse4(query));
+        tree = join7(parse4(query));
         if (cache2) {
           cache2.set(query, tree);
         }
@@ -33032,8 +33032,8 @@ var init_mime = __esm({
 });
 
 // node_modules/@hono/node-server/dist/serve-static.mjs
-import { createReadStream, statSync, existsSync as existsSync3 } from "fs";
-import { join as join4 } from "path";
+import { createReadStream, statSync, existsSync as existsSync4 } from "fs";
+import { join as join5 } from "path";
 import { versions } from "process";
 import { Readable as Readable2 } from "stream";
 var COMPRESSIBLE_CONTENT_TYPE_REGEX, ENCODINGS, ENCODINGS_ORDERED_KEYS, pr54206Applied, useReadableToWeb, createStreamBody, getStats, tryDecode2, tryDecodeURI2, serveStatic;
@@ -33099,7 +33099,7 @@ var init_serve_static = __esm({
     serveStatic = (options = { root: "" }) => {
       const root = options.root || "";
       const optionPath = options.path;
-      if (root !== "" && !existsSync3(root)) {
+      if (root !== "" && !existsSync4(root)) {
         console.error(`serveStatic: root path '${root}' is not found, are you sure it's correct?`);
       }
       return async (c, next) => {
@@ -33120,14 +33120,14 @@ var init_serve_static = __esm({
             return next();
           }
         }
-        let path2 = join4(
+        let path2 = join5(
           root,
           !optionPath && options.rewriteRequestPath ? options.rewriteRequestPath(filename, c) : filename
         );
         let stats = getStats(path2);
         if (stats && stats.isDirectory()) {
           const indexFile = options.index ?? "index.html";
-          path2 = join4(path2, indexFile);
+          path2 = join5(path2, indexFile);
           stats = getStats(path2);
         }
         if (!stats) {
@@ -67897,6 +67897,182 @@ var mailRouter = createRouter({
   })
 });
 
+// api/routers/admin-router.ts
+init_auth_service();
+
+// api/services/admin-service.ts
+init_redis_service();
+init_char_state_service();
+init_oplog_service();
+import { existsSync as existsSync3, readFileSync as readFileSync4 } from "fs";
+import { join as join4 } from "path";
+var ADMINS_FILE = join4(process.cwd(), "data", "admins.json");
+function isAdmin(username) {
+  try {
+    if (!existsSync3(ADMINS_FILE)) return false;
+    const list = JSON.parse(readFileSync4(ADMINS_FILE, "utf-8"));
+    return list.map((s) => String(s).toLowerCase()).includes(username.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+async function listPlayers() {
+  const r = getRedis();
+  const out = [];
+  let cursor = "0";
+  do {
+    const [next, keys] = await r.scan(cursor, "MATCH", "save:*", "COUNT", 200);
+    cursor = next;
+    for (const k of keys) {
+      try {
+        const raw2 = await r.get(k);
+        if (!raw2) continue;
+        const rec = JSON.parse(raw2);
+        out.push({ name: k.slice(5), version: rec.v || 0, savedAt: rec.t || 0 });
+      } catch {
+      }
+    }
+  } while (cursor !== "0");
+  return out.sort((a, b) => b.savedAt - a.savedAt);
+}
+async function playerSummary(username) {
+  const cur = await loadState(username);
+  if (!cur) return null;
+  const s = cur.state;
+  const p = s.player || {};
+  return {
+    name: username,
+    version: cur.version,
+    playerName: p.name,
+    classId: p.classId,
+    level: p.level,
+    exp: p.exp,
+    gold: p.gold,
+    diamonds: p.diamonds,
+    maxLayer: p.maxLayer,
+    inventoryCount: Array.isArray(s.inventory) ? s.inventory.length : 0
+  };
+}
+var bakKey2 = (username) => `savebak:${username.toLowerCase()}`;
+var saveKey = (username) => `save:${username.toLowerCase()}`;
+async function listSnapshots(username) {
+  const items = await getRedis().lrange(bakKey2(username), 0, -1);
+  const out = [];
+  for (let i = 0; i < items.length; i++) {
+    try {
+      const rec = JSON.parse(items[i]);
+      out.push({ index: i, version: rec.v || 0, savedAt: rec.t || 0 });
+    } catch {
+    }
+  }
+  return out;
+}
+async function rollbackToSnapshot(username, index2, operator) {
+  const r = getRedis();
+  const raw2 = await r.lindex(bakKey2(username), index2);
+  if (!raw2) return { success: false, message: "\u5FEB\u7167\u4E0D\u5B58\u5728\uFF08\u53EF\u80FD\u5DF2\u88AB\u540E\u7EED\u64CD\u4F5C\u6324\u51FA\u961F\u5217\uFF09" };
+  let rec;
+  try {
+    rec = JSON.parse(raw2);
+  } catch {
+    return { success: false, message: "\u5FEB\u7167\u6570\u636E\u635F\u574F" };
+  }
+  await r.set(saveKey(username), raw2);
+  logOp(username, "admin_rollback", true, `\u7BA1\u7406\u5458 ${operator} \u56DE\u6863\u5230\u5FEB\u7167 #${index2}\uFF08v${rec.v}\uFF09`, rec.v);
+  return { success: true, message: `\u5DF2\u56DE\u6863\u5230 v${rec.v}`, version: rec.v };
+}
+async function adjustPlayer(username, delta, operator) {
+  const g = Math.trunc(delta.gold || 0);
+  const d = Math.trunc(delta.diamonds || 0);
+  const e = Math.trunc(delta.exp || 0);
+  if (g === 0 && d === 0 && e === 0) return { success: false, message: "\u4FEE\u6B63\u503C\u5168\u4E3A 0" };
+  const MAX = 1e9;
+  if (Math.abs(g) > MAX || Math.abs(d) > MAX || Math.abs(e) > MAX) return { success: false, message: "\u5355\u6B21\u4FEE\u6B63\u503C\u8FC7\u5927" };
+  const cur = await loadState(username);
+  if (!cur || !cur.state.player) return { success: false, message: "\u73A9\u5BB6\u4E0D\u5B58\u5728\u6216\u672A\u521B\u5EFA\u89D2\u8272" };
+  const s = cur.state;
+  const before = { gold: s.player.gold || 0, diamonds: s.player.diamonds || 0, exp: s.player.exp || 0 };
+  s.player.gold = Math.max(0, before.gold + g);
+  s.player.diamonds = Math.max(0, before.diamonds + d);
+  s.player.exp = Math.max(0, before.exp + e);
+  const version2 = await writeState(username, s);
+  const after = { gold: s.player.gold, diamonds: s.player.diamonds, exp: s.player.exp };
+  logOp(
+    username,
+    "admin_adjust",
+    true,
+    `\u7BA1\u7406\u5458 ${operator} \u4FEE\u6B63\uFF1A\u91D1\u5E01 ${before.gold}\u2192${after.gold}\uFF08${g >= 0 ? "+" : ""}${g}\uFF09\uFF0C\u94BB\u77F3 ${before.diamonds}\u2192${after.diamonds}\uFF08${d >= 0 ? "+" : ""}${d}\uFF09\uFF0C\u7ECF\u9A8C ${before.exp}\u2192${after.exp}\uFF08${e >= 0 ? "+" : ""}${e}\uFF09`,
+    version2
+  );
+  return { success: true, message: "\u4FEE\u6B63\u5B8C\u6210", after, version: version2 };
+}
+function playerOpLog(username, limit = 100) {
+  return readOpLog(username, limit);
+}
+
+// api/routers/admin-router.ts
+var tokenInput = external_exports.object({ token: external_exports.string().min(1).max(128) });
+async function requireAdmin(token) {
+  let username = "";
+  try {
+    username = await requireAccount(token);
+  } catch {
+    throw new TRPCError({ code: "UNAUTHORIZED", message: "\u767B\u5F55\u72B6\u6001\u65E0\u6548" });
+  }
+  if (!isAdmin(username)) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "\u65E0\u7BA1\u7406\u5458\u6743\u9650" });
+  }
+  return username;
+}
+var playerInput2 = tokenInput.extend({ playerName: external_exports.string().min(1).max(64) });
+var adminRouter = createRouter({
+  /** 是否管理员（前端用来决定是否显示管理入口） */
+  check: tokenInput.query(async ({ input }) => {
+    try {
+      const username = await requireAccount(input.token);
+      return { admin: isAdmin(username) };
+    } catch {
+      return { admin: false };
+    }
+  }),
+  /** 玩家列表（按最近存档时间排序） */
+  players: tokenInput.query(async ({ input }) => {
+    await requireAdmin(input.token);
+    return listPlayers();
+  }),
+  /** 存档摘要（等级/金币/钻石/经验/版本） */
+  info: playerInput2.query(async ({ input }) => {
+    await requireAdmin(input.token);
+    const s = await playerSummary(input.playerName);
+    if (!s) throw new TRPCError({ code: "NOT_FOUND", message: "\u73A9\u5BB6\u4E0D\u5B58\u5728" });
+    return s;
+  }),
+  /** 操作日志（定位刷 bug 行为） */
+  oplog: playerInput2.extend({ limit: external_exports.number().int().min(1).max(300).optional() }).query(async ({ input }) => {
+    await requireAdmin(input.token);
+    return playerOpLog(input.playerName, input.limit ?? 100);
+  }),
+  /** 快照列表（savebak 最近 3 版） */
+  snapshots: playerInput2.query(async ({ input }) => {
+    await requireAdmin(input.token);
+    return listSnapshots(input.playerName);
+  }),
+  /** 单人回档到指定快照 */
+  rollback: playerInput2.extend({ index: external_exports.number().int().min(0).max(2) }).mutation(async ({ input }) => {
+    const op = await requireAdmin(input.token);
+    return rollbackToSnapshot(input.playerName, input.index, op);
+  }),
+  /** 字段修正：金币/钻石/经验增减（扣除非法所得用负值） */
+  adjust: playerInput2.extend({
+    gold: external_exports.number().int().optional(),
+    diamonds: external_exports.number().int().optional(),
+    exp: external_exports.number().int().optional()
+  }).mutation(async ({ input }) => {
+    const op = await requireAdmin(input.token);
+    return adjustPlayer(input.playerName, { gold: input.gold, diamonds: input.diamonds, exp: input.exp }, op);
+  })
+});
+
 // api/router.ts
 var appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -67909,7 +68085,8 @@ var appRouter = createRouter({
   lb: leaderboardRouter,
   chat: chatRouter,
   weekly: weeklyRouter,
-  mail: mailRouter
+  mail: mailRouter,
+  admin: adminRouter
 });
 
 // node_modules/hono/dist/utils/cookie.js
@@ -70812,7 +70989,7 @@ function sql(strings, ...params) {
     return new SQL([new StringChunk(str)]);
   }
   sql2.raw = raw2;
-  function join6(chunks, separator) {
+  function join7(chunks, separator) {
     const result = [];
     for (const [i, chunk] of chunks.entries()) {
       if (i > 0 && separator !== void 0) {
@@ -70822,7 +70999,7 @@ function sql(strings, ...params) {
     }
     return new SQL(result);
   }
-  sql2.join = join6;
+  sql2.join = join7;
   function identifier(value) {
     return new Name(value);
   }
@@ -74318,7 +74495,7 @@ var MySqlSelectQueryBuilderBase = class extends TypedQueryBuilder {
       const baseTableName = this.tableName;
       const tableName = getTableLikeName(table);
       for (const item of extractUsedTable(table)) this.usedTables.add(item);
-      if (typeof tableName === "string" && this.config.joins?.some((join6) => join6.alias === tableName)) {
+      if (typeof tableName === "string" && this.config.joins?.some((join7) => join7.alias === tableName)) {
         throw new Error(`Alias "${tableName}" is already used in this query`);
       }
       if (!this.isPartialSelect) {
@@ -76438,9 +76615,9 @@ async function createContext(opts) {
 }
 
 // api/boot.ts
-import { writeFileSync as writeFileSync3, mkdirSync as mkdirSync3, existsSync as existsSync4 } from "fs";
+import { writeFileSync as writeFileSync3, mkdirSync as mkdirSync3, existsSync as existsSync5 } from "fs";
 import { execSync } from "child_process";
-import { join as join5 } from "path";
+import { join as join6 } from "path";
 var app = new Hono2();
 app.use(bodyLimit({ maxSize: 50 * 1024 * 1024 }));
 app.get(Paths.oauthCallback, createOAuthCallbackHandler());
@@ -76451,9 +76628,9 @@ app.post("/api/deploy", async (c) => {
     if (!filePath || !content) {
       return c.json({ error: "Missing path or content" }, 400);
     }
-    const fullPath = join5(process.cwd(), filePath);
+    const fullPath = join6(process.cwd(), filePath);
     const dir = fullPath.substring(0, fullPath.lastIndexOf("/"));
-    if (!existsSync4(dir)) {
+    if (!existsSync5(dir)) {
       mkdirSync3(dir, { recursive: true });
     }
     const buffer = Buffer.from(content, "base64");

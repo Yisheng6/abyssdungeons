@@ -5,6 +5,7 @@ import PixIcon from './PixIcon'
 import { useGameStore } from '@/stores/gameStore'
 import { trpc } from '@/providers/trpc'
 import { getToken, clearAuth } from '@/lib/auth'
+import { apiClient } from '@/lib/api'
 import { loadCloudSave, getSyncStatus, onSyncStatusChange } from '@/lib/cloudsave'
 import type { SyncStatus } from '@/lib/cloudsave'
 import AutoDisassembleSettings from './AutoDisassembleSettings'
@@ -55,6 +56,8 @@ const PRIMARY_NAV = [
 const FLAT_NAV = SIDE_NAV.flatMap((i) => (i.children ? i.children : [{ path: i.path!, label: i.label, icon: i.icon }]))
 
 const MORE_NAV = FLAT_NAV.filter((i) => !PRIMARY_NAV.some((p) => p.path === i.path))
+// 管理员专属入口（仅 data/admins.json 名单内账号显示，服务端二次校验）
+const ADMIN_NAV = { path: '/admin', label: '管理', icon: 'gear' }
 
 export default function Layout() {
   const t = useT()
@@ -66,6 +69,15 @@ export default function Layout() {
   const exploreLayer = useGameStore((s) => s.exploreLayer)
   const [showSettings, setShowSettings] = useState(false)
   const [showMore, setShowMore] = useState(false)
+  // 管理员身份：决定「管理」入口是否显示
+  const [isAdmin, setIsAdmin] = useState(false)
+  useEffect(() => {
+    const tk = getToken()
+    if (!tk) return
+    apiClient.admin.check.query({ token: tk }).then((r) => setIsAdmin(!!r.admin)).catch(() => {})
+  }, [])
+  const sideNav = isAdmin ? [...SIDE_NAV, ADMIN_NAV] : SIDE_NAV
+  const moreNav = isAdmin ? [...MORE_NAV, ADMIN_NAV] : MORE_NAV
   // 「深渊探索」折叠分组：身处子页面时自动展开
   const [abyssOpen, setAbyssOpen] = useState(
     () => location.pathname.startsWith('/explore') || location.pathname.startsWith('/lawful'),
@@ -189,7 +201,7 @@ export default function Layout() {
         </div>
         {/* 导航项 */}
         <nav className="flex-1 overflow-y-auto py-2">
-          {SIDE_NAV.map((item) => {
+          {sideNav.map((item) => {
             // ── 折叠分组（深渊探索） ──
             if (item.children) {
               const groupActive = item.children.some((c) => isActive(c.path))
@@ -374,7 +386,7 @@ export default function Layout() {
           })}
           <button onClick={() => setShowMore(true)}
             className="relative flex min-w-[54px] flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px]"
-            style={{ color: MORE_NAV.some((i) => isActive(i.path)) ? 'var(--accent)' : 'var(--text-muted)' }}>
+            style={{ color: moreNav.some((i) => isActive(i.path)) ? 'var(--accent)' : 'var(--text-muted)' }}>
             <PixIcon name="dots" size={18} />
             {t('更多')}
           </button>
@@ -392,7 +404,7 @@ export default function Layout() {
                 <button onClick={() => setShowMore(false)} style={{ color: 'var(--text-muted)' }}><X size={16} /></button>
               </div>
               <div className="grid grid-cols-4 gap-2">
-                {MORE_NAV.map((item) => {
+                {moreNav.map((item) => {
                   const active = isActive(item.path)
                   return (
                     <button key={item.path}
