@@ -28,7 +28,7 @@ const playerInput = tokenInput.extend({ playerName: z.string().min(1).max(64) })
 
 export const adminRouter = createRouter({
   /** 是否管理员（前端用来决定是否显示管理入口） */
-  check: tokenInput.query(async ({ input }) => {
+  check: publicQuery.input(tokenInput).query(async ({ input }) => {
     try {
       const username = await requireAccount(input.token);
       return { admin: isAdmin(username) };
@@ -38,13 +38,13 @@ export const adminRouter = createRouter({
   }),
 
   /** 玩家列表（按最近存档时间排序） */
-  players: tokenInput.query(async ({ input }) => {
+  players: publicQuery.input(tokenInput).query(async ({ input }) => {
     await requireAdmin(input.token);
     return listPlayers();
   }),
 
   /** 存档摘要（等级/金币/钻石/经验/版本） */
-  info: playerInput.query(async ({ input }) => {
+  info: publicQuery.input(playerInput).query(async ({ input }) => {
     await requireAdmin(input.token);
     const s = await playerSummary(input.playerName);
     if (!s) throw new TRPCError({ code: "NOT_FOUND", message: "玩家不存在" });
@@ -52,31 +52,35 @@ export const adminRouter = createRouter({
   }),
 
   /** 操作日志（定位刷 bug 行为） */
-  oplog: playerInput.extend({ limit: z.number().int().min(1).max(300).optional() })
+  oplog: publicQuery
+    .input(playerInput.extend({ limit: z.number().int().min(1).max(300).optional() }))
     .query(async ({ input }) => {
       await requireAdmin(input.token);
       return playerOpLog(input.playerName, input.limit ?? 100);
     }),
 
   /** 快照列表（savebak 最近 3 版） */
-  snapshots: playerInput.query(async ({ input }) => {
+  snapshots: publicQuery.input(playerInput).query(async ({ input }) => {
     await requireAdmin(input.token);
     return listSnapshots(input.playerName);
   }),
 
   /** 单人回档到指定快照 */
-  rollback: playerInput.extend({ index: z.number().int().min(0).max(2) })
+  rollback: publicQuery
+    .input(playerInput.extend({ index: z.number().int().min(0).max(2) }))
     .mutation(async ({ input }) => {
       const op = await requireAdmin(input.token);
       return rollbackToSnapshot(input.playerName, input.index, op);
     }),
 
   /** 字段修正：金币/钻石/经验增减（扣除非法所得用负值） */
-  adjust: playerInput.extend({
-    gold: z.number().int().optional(),
-    diamonds: z.number().int().optional(),
-    exp: z.number().int().optional(),
-  }).mutation(async ({ input }) => {
+  adjust: publicQuery
+    .input(playerInput.extend({
+      gold: z.number().int().optional(),
+      diamonds: z.number().int().optional(),
+      exp: z.number().int().optional(),
+    }))
+    .mutation(async ({ input }) => {
     const op = await requireAdmin(input.token);
     return adjustPlayer(input.playerName, { gold: input.gold, diamonds: input.diamonds, exp: input.exp }, op);
   }),
