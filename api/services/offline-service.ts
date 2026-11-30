@@ -155,11 +155,15 @@ function simulateBattle(
     const incoming = Math.round(edmg * rounds * dodgeFactor * (0.85 + rng() * 0.3));
     // 生命回复（体质）抵消部分伤害
     const regen = Math.round(player.con * 0.3 * rounds);
-    st.hp -= Math.max(0, incoming - regen);
-    if (st.hp <= 0) {
+    const taken = Math.max(0, incoming - regen);
+    if (st.hp - taken <= 0) {
+      // 战败：敌人存活（与在线一致——战败不算击杀、无掉落无经验、Boss 不推进层数）
+      // 复活并中止本房间剩余战斗
       st.defeats += 1;
-      st.hp = player.maxHp; // 复活继续（与在线探索一致）
+      st.hp = player.maxHp;
+      break;
     }
+    st.hp -= taken;
     st.kills += 1;
     if (e.isBoss) st.bossKills += 1;
     // 经验：与在线一致 10 + 层数×3 + HP/20 + atk，boss 双倍
