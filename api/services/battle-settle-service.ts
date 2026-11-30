@@ -131,10 +131,10 @@ export async function settleBattle(
       items.push({ name: dName, quantity: drop.quantity, quality: item.quality });
     }
 
-    // ── 探索 Boss 通关恢复：HP/MP 各恢复 50% ──
+    // ── 探索 Boss 通关恢复：恢复已损失 HP/MP 的 50% ──
     if (session.mode === 'explore' && isBoss) {
-      const healHp = Math.floor(p.maxHp * 0.5);
-      const healMp = Math.floor(p.maxMp * 0.5);
+      const healHp = Math.floor((p.maxHp - Math.max(0, p.hp)) * 0.5);
+      const healMp = Math.floor((p.maxMp - Math.max(0, p.mp)) * 0.5);
       p.hp = Math.min(p.maxHp, p.hp + healHp);
       p.mp = Math.min(p.maxMp, p.mp + healMp);
       settlePassHeal = { hp: healHp, mp: healMp };

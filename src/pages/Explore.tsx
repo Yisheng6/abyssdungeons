@@ -154,7 +154,7 @@ export default function Explore() {
         if (won) {
           if (enc.type === 'boss') {
             // 通关恢复由服务端结算完成（见 passHeal）
-            addLog(`通关恢复：HP/MP 恢复 50%`)
+            addLog(`通关恢复：已损失 HP/MP 恢复 50%`)
             void charApi.track('layers', 1)
             const nextLayer = currentLayerRef.current + 1
             const prevMax = useGameStore.getState().player?.maxLayer || 1
