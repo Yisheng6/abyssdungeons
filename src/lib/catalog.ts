@@ -110,6 +110,8 @@ export function onCatalogLoaded(fn: () => void): () => void {
 export const catalogsLoaded = () => loaded
 export const getItemInfo = (id: string) => itemById.get(id)
 export const getSetInfo = (id: string) => setById.get(id)
+/** 全部套装目录（按阶级、id 排序），供筛选器等使用 */
+export const getAllSets = () => [...sets].sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id))
 export const getSkillInfo = (id: string) => skillById.get(id)
 export const getSkillName = (id: string) => skillById.get(id)?.name ?? id
 export const getSkillMpCost = (id: string, fallback = 10) => skillById.get(id)?.mpCost ?? fallback

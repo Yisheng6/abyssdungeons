@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react'
 import { useGameStore, SLOT_NAMES, STAT_NAMES, DEFAULT_DISASSEMBLE_RULES } from '@/stores/gameStore'
 import type { AutoDisassembleRules } from '@/stores/gameStore'
+import { loadCatalogs, onCatalogLoaded, getAllSets } from '@/lib/catalog'
 
 const QUALITY_OPTIONS: Array<[string, string]> = [
   ['common', '普通'], ['fine', '精致'], ['rare', '稀有'], ['epic', '史诗'], ['legendary', '传说'], ['mythic', '神话'], ['eternal', '永恒'],
@@ -10,6 +12,16 @@ export default function AutoDisassembleSettings() {
   const settings = useGameStore((s) => s.settings)
   const updateSettings = useGameStore((s) => s.updateSettings)
   const rules: AutoDisassembleRules = settings.autoDisassembleRules || { ...DEFAULT_DISASSEMBLE_RULES }
+
+  // 套装阶级选项从配表目录动态生成（目录未加载时兜底 1~9 阶）
+  const [, setCatalogReady] = useState(false)
+  useEffect(() => {
+    loadCatalogs()
+    return onCatalogLoaded(() => setCatalogReady(true))
+  }, [])
+  const catalogTiers = [...new Set(getAllSets().map((s) => s.tier))].sort((a, b) => a - b)
+  const tierOptions: Array<[number, string]> = [[-1, '不限'], [0, '0'],
+    ...(catalogTiers.length > 0 ? catalogTiers : [1, 2, 3, 4, 5, 6, 7, 8, 9]).map((t) => [t, String(t)] as [number, string])]
 
   const patch = (p: Partial<AutoDisassembleRules>) =>
     updateSettings({ autoDisassembleRules: { ...rules, ...p } })
@@ -78,7 +90,7 @@ export default function AutoDisassembleSettings() {
             <div>
               <div className="mb-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>套装阶级 ≤</div>
               <div className="flex flex-wrap gap-1">
-                {[[-1, '不限'], [0, '0'], [1, 'Ⅰ'], [2, 'Ⅱ'], [3, 'Ⅲ']].map(([v, label]) => (
+                {tierOptions.map(([v, label]) => (
                   <button key={v} onClick={() => patch({ maxSetTier: v as number })}
                     className="rounded-full px-2 py-0.5 text-[10px] transition-colors"
                     style={chip(rules.maxSetTier === v, true)}>
@@ -90,7 +102,7 @@ export default function AutoDisassembleSettings() {
             <div>
               <div className="mb-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>强化等级 ≤</div>
               <div className="flex flex-wrap gap-1">
-                {[[-1, '不限'], [0, '+0'], [5, '+5'], [10, '+10']].map(([v, label]) => (
+                {[[-1, '不限'], [0, '+0'], [5, '+5'], [10, '+10'], [15, '+15']].map(([v, label]) => (
                   <button key={v} onClick={() => patch({ maxEnhance: v as number })}
                     className="rounded-full px-2 py-0.5 text-[10px] transition-colors"
                     style={chip(rules.maxEnhance === v, true)}>

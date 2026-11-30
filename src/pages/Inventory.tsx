@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { ArrowLeft, Package, Beaker, Shield, Swords, Heart, Wind, Star, Droplets, Sparkles, X, BookOpen, Hammer } from 'lucide-react'
 import { useGameStore, type Item, getEffectiveStats, getEquipScale, getItemDisplayName, getDisassembleGold, PCT_AFFIX_KEYS } from '@/stores/gameStore'
 import { charApi } from '@/lib/char-api'
-import { loadCatalogs, onCatalogLoaded, getSetInfo, getSkillInfo } from '@/lib/catalog'
+import { loadCatalogs, onCatalogLoaded, getSetInfo, getSkillInfo, getAllSets } from '@/lib/catalog'
 
 const qualityColors: Record<string, string> = {
   common: '#8B949E', fine: '#3FB950', rare: '#58A6FF', epic: '#A371F7', legendary: '#C9A84C', mythic: '#F85149', eternal: '#7EE7F5',
@@ -52,13 +52,14 @@ export default function Inventory() {
   const [fSlots, setFSlots] = useState<string[]>([])
   const [fStats, setFStats] = useState<string[]>([])
   const [fSetTier, setFSetTier] = useState<number>(0) // 0=任意
-  const [fEnhance, setFEnhance] = useState<number>(0) // 0=任意, 5=+5以上, 10=+10以上
+  const [fSetIds, setFSetIds] = useState<string[]>([]) // 套装分类（多选）
+  const [fEnhance, setFEnhance] = useState<number>(0) // 0=任意, 5=+5以上, 10=+10以上, 15=+15以上
 
   const toggleIn = (arr: string[], v: string, set: (a: string[]) => void) =>
     set(arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v])
 
-  const advFilterCount = fQualities.length + fSlots.length + fStats.length + (fSetTier > 0 ? 1 : 0) + (fEnhance > 0 ? 1 : 0)
-  const clearAdvFilter = () => { setFQualities([]); setFSlots([]); setFStats([]); setFSetTier(0); setFEnhance(0) }
+  const advFilterCount = fQualities.length + fSlots.length + fStats.length + fSetIds.length + (fSetTier > 0 ? 1 : 0) + (fEnhance > 0 ? 1 : 0)
+  const clearAdvFilter = () => { setFQualities([]); setFSlots([]); setFStats([]); setFSetTier(0); setFSetIds([]); setFEnhance(0) }
   const [selectedItem, setSelectedItem] = useState<Item | null>(null)
   const [useMsg, setUseMsg] = useState('')
 
@@ -90,6 +91,7 @@ export default function Inventory() {
         if (!fStats.every((s) => (eff[s] || 0) > 0)) return false
       }
       if (fSetTier > 0 && (i.setTier || 0) !== fSetTier) return false
+      if (fSetIds.length > 0 && !fSetIds.includes(i.setId || '')) return false
       if (fEnhance > 0 && (i.enhanceLevel || 0) < fEnhance) return false
       return true
     })
@@ -190,24 +192,43 @@ export default function Inventory() {
                   </div>
                 </div>
               ))}
+              {/* 套装分类（多选，目录动态生成） */}
+              <div className="mb-2">
+                <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>套装</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {getAllSets().map((s) => {
+                    const on = fSetIds.includes(s.id)
+                    return (
+                      <button key={s.id}
+                        onClick={() => toggleIn(fSetIds, s.id, setFSetIds)}
+                        className="rounded-full px-2.5 py-0.5 text-[10px] transition-colors"
+                        style={{
+                          backgroundColor: on ? 'rgba(163,113,247,0.25)' : 'var(--bg-hover)',
+                          color: on ? '#A371F7' : 'var(--text-muted)',
+                          border: on ? '1px solid #A371F7' : '1px solid transparent',
+                        }}>{s.name}</button>
+                    )
+                  })}
+                </div>
+              </div>
               <div className="mb-2 flex flex-wrap gap-4">
                 <div>
                   <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>套装阶级</div>
-                  <div className="flex gap-1.5">
-                    {[[0, '任意'], [1, '1阶'], [2, '2阶'], [3, '3阶']].map(([v, label]) => (
-                      <button key={v} onClick={() => setFSetTier(v as number)}
+                  <div className="flex flex-wrap gap-1.5">
+                    {[0, ...[...new Set(getAllSets().map((s) => s.tier))].sort((a, b) => a - b)].map((v) => (
+                      <button key={v} onClick={() => setFSetTier(v)}
                         className="rounded-full px-2.5 py-0.5 text-[10px]"
                         style={{
                           backgroundColor: fSetTier === v ? 'rgba(163,113,247,0.25)' : 'var(--bg-hover)',
                           color: fSetTier === v ? '#A371F7' : 'var(--text-muted)',
-                        }}>{label}</button>
+                        }}>{v === 0 ? '任意' : `${v}阶`}</button>
                     ))}
                   </div>
                 </div>
                 <div>
                   <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>强化等级</div>
                   <div className="flex gap-1.5">
-                    {[[0, '任意'], [5, '+5以上'], [10, '+10以上']].map(([v, label]) => (
+                    {[[0, '任意'], [5, '+5以上'], [10, '+10以上'], [15, '+15以上']].map(([v, label]) => (
                       <button key={v} onClick={() => setFEnhance(v as number)}
                         className="rounded-full px-2.5 py-0.5 text-[10px]"
                         style={{
