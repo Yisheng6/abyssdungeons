@@ -67613,6 +67613,7 @@ import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as rea
 import { join as join3 } from "path";
 var DATA_DIR2 = join3(process.cwd(), "data");
 var STORE_FILE2 = join3(DATA_DIR2, "mails.json");
+var SENT_FILE = join3(DATA_DIR2, "mail-sent.json");
 var DEFAULT_TTL_MS = 14 * 24 * 3600 * 1e3;
 var mails = /* @__PURE__ */ new Map();
 var loaded2 = false;
@@ -67625,6 +67626,25 @@ function loadMails() {
       const now = Date.now();
       for (const m of raw2) if (m.expiresAt > now) mails.set(m.id, m);
     }
+  } catch {
+  }
+}
+var sentOnce = /* @__PURE__ */ new Set();
+var sentLoaded = false;
+function loadSent() {
+  if (sentLoaded) return;
+  sentLoaded = true;
+  try {
+    if (existsSync2(SENT_FILE)) {
+      for (const k of JSON.parse(readFileSync3(SENT_FILE, "utf-8"))) sentOnce.add(k);
+    }
+  } catch {
+  }
+}
+function saveSent() {
+  try {
+    if (!existsSync2(DATA_DIR2)) mkdirSync2(DATA_DIR2, { recursive: true });
+    writeFileSync2(SENT_FILE, JSON.stringify([...sentOnce]), "utf-8");
   } catch {
   }
 }
@@ -67664,7 +67684,16 @@ function sendMail(to, title, content, attachments = [], opts = {}) {
 }
 function sendMailOnce(to, tag2, title, content, attachments = []) {
   loadMails();
-  for (const m of mails.values()) if (m.to === to && m.tag === tag2) return;
+  loadSent();
+  const key3 = `${to}|${tag2}`;
+  if (sentOnce.has(key3)) return;
+  for (const m of mails.values()) if (m.to === to && m.tag === tag2) {
+    sentOnce.add(key3);
+    saveSent();
+    return;
+  }
+  sentOnce.add(key3);
+  saveSent();
   sendMail(to, title, content, attachments, { tag: tag2 });
 }
 function listMails(to) {
@@ -76518,39 +76547,4 @@ base64id/lib/base64id.js:
    *)
 
 engine.io/build/parser-v3/utf8.js:
-  (*! https://mths.be/utf8js v2.1.2 by @mathias *)
-
-cookie/index.js:
-  (*!
-   * cookie
-   * Copyright(c) 2012-2014 Roman Shtylman
-   * Copyright(c) 2015 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-object-assign/index.js:
-  (*
-  object-assign
-  (c) Sindre Sorhus
-  @license MIT
-  *)
-
-vary/index.js:
-  (*!
-   * vary
-   * Copyright(c) 2014-2017 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
-  (* istanbul ignore if -- @preserve *)
-  (*!
-  * is-plain-object <https://github.com/jonschlinkert/is-plain-object>
-  *
-  * Copyright (c) 2014-2017, Jon Schlinkert.
-  * Released under the MIT License.
-  *)
-
-@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
-  (* istanbul ignore if -- @preserve *)
-*/
+  (*! https://mths.be/utf8js v2.1.2 by @mathias 

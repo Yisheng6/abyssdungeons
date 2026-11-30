@@ -15,6 +15,8 @@ import { rollEquipmentInstance } from "./equipgen-service";
 
 const DATA_DIR = join(process.cwd(), "data");
 const STORE_FILE = join(DATA_DIR, "mails.json");
+// 一次性邮件台账：独立于邮件本体持久化，邮件删除后也不会重发
+const SENT_FILE = join(DATA_DIR, "mail-sent.json");
 const DEFAULT_TTL_MS = 14 * 24 * 3600 * 1000; // 14 天过期
 
 export interface MailAttachment {
@@ -67,6 +69,27 @@ function loadMails(): void {
   } catch { /* 损坏则忽略 */ }
 }
 
+// ─── 一次性发送台账（to|tag） ───
+const sentOnce = new Set<string>();
+let sentLoaded = false;
+
+function loadSent(): void {
+  if (sentLoaded) return;
+  sentLoaded = true;
+  try {
+    if (existsSync(SENT_FILE)) {
+      for (const k of JSON.parse(readFileSync(SENT_FILE, "utf-8")) as string[]) sentOnce.add(k);
+    }
+  } catch { /* 损坏则忽略 */ }
+}
+
+function saveSent(): void {
+  try {
+    if (!existsSync(DATA_DIR)) mkdirSync(DATA_DIR, { recursive: true });
+    writeFileSync(SENT_FILE, JSON.stringify([...sentOnce]), "utf-8");
+  } catch { /* 写盘失败不影响内存 */ }
+}
+
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 function saveMails(): void {
   if (saveTimer) return; // 简单防抖，100ms 内合并写盘
@@ -103,12 +126,22 @@ export function sendMail(
   return mail;
 }
 
-/** 确保系统邮件只发一次（按 to+tag 判重） */
+/** 确保系统邮件只发一次（按 to+tag 判重；台账独立持久化，邮件删除后不会重发） */
 export function sendMailOnce(
   to: string, tag: string, title: string, content: string, attachments: MailAttachment[] = []
 ): void {
   loadMails();
-  for (const m of mails.values()) if (m.to === to && m.tag === tag) return;
+  loadSent();
+  const key = `${to}|${tag}`;
+  if (sentOnce.has(key)) return;
+  // 台账缺失但邮箱里仍有同 tag 邮件：补登记，避免重复
+  for (const m of mails.values()) if (m.to === to && m.tag === tag) {
+    sentOnce.add(key);
+    saveSent();
+    return;
+  }
+  sentOnce.add(key);
+  saveSent();
   sendMail(to, title, content, attachments, { tag });
 }
 
