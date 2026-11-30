@@ -8,6 +8,7 @@ import { getToken, clearAuth } from '@/lib/auth'
 import { loadCloudSave, getSyncStatus, onSyncStatusChange } from '@/lib/cloudsave'
 import type { SyncStatus } from '@/lib/cloudsave'
 import AutoDisassembleSettings from './AutoDisassembleSettings'
+import { useT, useLang, setLang } from '@/lib/i18n'
 import AutoPotionSettings from './AutoPotionSettings'
 import Explore from '@/pages/Explore'
 import Lawful from '@/pages/Lawful'
@@ -55,6 +56,8 @@ const FLAT_NAV = SIDE_NAV.flatMap((i) => (i.children ? i.children : [{ path: i.p
 const MORE_NAV = FLAT_NAV.filter((i) => !PRIMARY_NAV.some((p) => p.path === i.path))
 
 export default function Layout() {
+  const t = useT()
+  const lang = useLang()
   const navigate = useNavigate()
   const location = useLocation()
   const player = useGameStore((s) => s.player)
@@ -120,10 +123,10 @@ export default function Layout() {
 
   // 顶部状态一句话（仿 DD: "Idle. Pick a skill to train or a monster to fight."）
   const statusText = inCombat
-    ? `战斗中 · 混乱深渊第 ${exploreLayer || 1} 层深处`
+    ? t('战斗中 · 混乱深渊第 {n} 层深处', { n: exploreLayer || 1 })
     : onExplore || onLawful
-      ? '正在深渊中探索……'
-      : '休整中。去深渊战斗，或在镇上打理装备。'
+      ? t('正在深渊中探索……')
+      : t('休整中。去深渊战斗，或在镇上打理装备。')
 
   const settingsModal = showSettings && (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
@@ -131,12 +134,12 @@ export default function Layout() {
       <div className="w-full max-w-xs rounded-lg border p-4" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }}
         onClick={(e) => e.stopPropagation()}>
         <div className="mb-3 flex items-center justify-between">
-          <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>设置</span>
+          <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t('设置')}</span>
           <button onClick={() => setShowSettings(false)} style={{ color: 'var(--text-muted)' }}><X size={16} /></button>
         </div>
         <div className="space-y-2 text-xs">
           <div className="rounded p-2" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-            账号：{playerName}
+            {t('账号')}：{playerName}
           </div>
           <AutoPotionSettings />
           <AutoDisassembleSettings />
@@ -145,9 +148,9 @@ export default function Layout() {
             style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}
             onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger)')}
             onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}>
-            退出登录
+            {t('退出登录')}
           </button>
-          <div className="pt-1 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>深渊地城 · zhiyihw.com</div>
+          <div className="pt-1 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>{t('深渊地城')} · zhiyihw.com</div>
         </div>
       </div>
     </div>
@@ -158,9 +161,9 @@ export default function Layout() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4" style={{ backgroundColor: 'var(--bg-primary)' }}>
         <PixIcon name="abyss" size={48} />
-        <div className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>网络连接失败</div>
-        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>无法连接游戏服务器，本游戏需要全程联网</div>
-        <button className="game-btn-primary px-6 py-2 text-sm" onClick={() => window.location.reload()}>重新连接</button>
+        <div className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>{t('网络连接失败')}</div>
+        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('无法连接游戏服务器，本游戏需要全程联网')}</div>
+        <button className="game-btn-primary px-6 py-2 text-sm" onClick={() => window.location.reload()}>{t('重新连接')}</button>
       </div>
     )
   }
@@ -168,7 +171,7 @@ export default function Layout() {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-3" style={{ backgroundColor: 'var(--bg-primary)' }}>
         <PixIcon name="abyss" size={48} />
-        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>正在连接服务器……</div>
+        <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('正在连接服务器……')}</div>
       </div>
     )
   }
@@ -181,7 +184,7 @@ export default function Layout() {
         {/* Logo */}
         <div className="flex h-12 flex-shrink-0 items-center gap-2 border-b px-4" style={{ borderColor: 'var(--border-color)' }}>
           <PixIcon name="sword" size={20} />
-          <span className="text-sm font-bold" style={{ color: 'var(--accent)' }}>深渊地城</span>
+          <span className="text-sm font-bold" style={{ color: 'var(--accent)' }}>{t('深渊地城')}</span>
         </div>
         {/* 导航项 */}
         <nav className="flex-1 overflow-y-auto py-2">
@@ -203,7 +206,7 @@ export default function Layout() {
                     onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'var(--bg-hover)' }}
                     onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent' }}>
                     <PixIcon name={item.icon} size={18} />
-                    {item.label}
+                    {t(item.label)}
                     <span className="ml-auto text-[10px] transition-transform"
                       style={{ color: 'var(--text-muted)', transform: open ? 'rotate(90deg)' : 'none' }}>
                       ▶
@@ -223,7 +226,7 @@ export default function Layout() {
                         onMouseLeave={(e) => { if (!active) e.currentTarget.style.backgroundColor = 'transparent' }}>
                         {active && <span className="absolute left-0 top-0 h-full w-[3px]" style={{ backgroundColor: 'var(--accent)' }} />}
                         <PixIcon name={child.icon} size={16} />
-                        {child.label}
+                        {t(child.label)}
                       </button>
                     )
                   })}
@@ -244,7 +247,7 @@ export default function Layout() {
                 onMouseLeave={(e) => { if (!active) e.currentTarget.style.backgroundColor = 'transparent' }}>
                 {active && <span className="absolute left-0 top-0 h-full w-[3px]" style={{ backgroundColor: 'var(--accent)' }} />}
                 <PixIcon name={item.icon} size={18} />
-                {item.label}
+                {t(item.label)}
                 {item.path === '/mail' && unreadMails > 0 && (
                   <span className="ml-auto flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[9px] font-bold"
                     style={{ backgroundColor: '#F85149', color: '#fff' }}>
@@ -262,14 +265,14 @@ export default function Layout() {
             style={{ color: 'var(--text-muted)' }}
             onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
             onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}>
-            <PixIcon name="gear" size={16} /> 设置
+            <PixIcon name="gear" size={16} /> {t('设置')}
           </button>
           <button onClick={logout}
             className="flex w-full items-center gap-2.5 px-4 py-2 text-[13px] transition-colors"
             style={{ color: 'var(--text-muted)' }}
             onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--danger)')}
             onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-muted)')}>
-            <PixIcon name="exit" size={16} /> 退出
+            <PixIcon name="exit" size={16} /> {t('退出')}
           </button>
         </div>
       </aside>
@@ -287,16 +290,26 @@ export default function Layout() {
             <span className="hidden truncate text-xs sm:inline" style={{ color: 'var(--text-muted)' }}>{statusText}</span>
           </div>
           <div className="flex flex-shrink-0 items-center gap-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+            {/* 中英文切换 */}
+            <button
+              onClick={() => setLang(lang === 'zh' ? 'en' : 'zh')}
+              className="rounded border px-1.5 py-0.5 text-[10px] font-bold transition-colors"
+              style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}
+              onMouseEnter={(e) => (e.currentTarget.style.color = 'var(--accent)')}
+              onMouseLeave={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
+              title={lang === 'zh' ? 'Switch to English' : '切换为中文'}>
+              {lang === 'zh' ? 'EN' : '中'}
+            </button>
             {/* 云存档同步状态 */}
             <span
               className="flex items-center gap-1"
-              title={syncStatus === 'error' ? '与服务器连接失败（请刷新重试）' : '角色数据实时保存在服务器'}
+              title={syncStatus === 'error' ? t('与服务器连接失败（请刷新重试）') : t('角色数据实时保存在服务器')}
               style={{ color: syncStatus === 'error' ? '#F85149' : '#3FB950' }}>
               <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: 'currentColor' }} />
-              <span className="hidden sm:inline">{syncStatus === 'error' ? '连接失败' : '云端存档'}</span>
+              <span className="hidden sm:inline">{syncStatus === 'error' ? t('连接失败') : t('云端存档')}</span>
             </span>
-            <span>金币 <span className="font-bold" style={{ color: '#C9A84C' }}>{player?.gold ?? 0}</span></span>
-            <span>钻石 <span className="font-bold" style={{ color: '#79C0FF' }}>{player?.diamonds ?? 0}</span></span>
+            <span>{t('金币')} <span className="font-bold" style={{ color: '#C9A84C' }}>{player?.gold ?? 0}</span></span>
+            <span>{t('钻石')} <span className="font-bold" style={{ color: '#79C0FF' }}>{player?.diamonds ?? 0}</span></span>
             <button onClick={() => navigate('/mail')} className="relative" style={{ color: 'var(--text-muted)' }}>
               <PixIcon name="mail" size={16} />
               {unreadMails > 0 && (
@@ -348,7 +361,7 @@ export default function Layout() {
                 className="relative flex min-w-[54px] flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px]"
                 style={{ color: active ? 'var(--accent)' : 'var(--text-muted)' }}>
                 <PixIcon name={item.icon} size={18} />
-                {item.label}
+                {t(item.label)}
                 {item.path === '/mail' && unreadMails > 0 && (
                   <span className="absolute right-3 top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full px-0.5 text-[8px] font-bold"
                     style={{ backgroundColor: '#F85149', color: '#fff' }}>
@@ -362,7 +375,7 @@ export default function Layout() {
             className="relative flex min-w-[54px] flex-1 flex-col items-center gap-0.5 py-1.5 text-[10px]"
             style={{ color: MORE_NAV.some((i) => isActive(i.path)) ? 'var(--accent)' : 'var(--text-muted)' }}>
             <PixIcon name="dots" size={18} />
-            更多
+            {t('更多')}
           </button>
         </nav>
 
@@ -374,7 +387,7 @@ export default function Layout() {
               style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }}
               onClick={(e) => e.stopPropagation()}>
               <div className="mb-3 flex items-center justify-between">
-                <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>更多功能</span>
+                <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t('更多功能')}</span>
                 <button onClick={() => setShowMore(false)} style={{ color: 'var(--text-muted)' }}><X size={16} /></button>
               </div>
               <div className="grid grid-cols-4 gap-2">
@@ -389,7 +402,7 @@ export default function Layout() {
                         color: active ? 'var(--accent)' : 'var(--text-secondary)',
                       }}>
                       <PixIcon name={item.icon} size={20} />
-                      {item.label}
+                      {t(item.label)}
                     </button>
                   )
                 })}
@@ -404,8 +417,8 @@ export default function Layout() {
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.75)' }}>
           <div className="w-full max-w-xs rounded-lg border p-5 text-center" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-card)' }}>
             <PixIcon name="abyss" size={40} />
-            <div className="mt-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>网络连接失败</div>
-            <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>与游戏服务器的连接已中断（角色数据安全保存在服务器，不会丢失）</div>
+            <div className="mt-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t('网络连接失败')}</div>
+            <div className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t('与游戏服务器的连接已中断（角色数据安全保存在服务器，不会丢失）')}</div>
             <button className="game-btn-primary mt-4 w-full py-2 text-sm"
               onClick={() => window.location.reload()}>
               重新连接
