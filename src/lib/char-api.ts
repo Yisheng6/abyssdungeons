@@ -25,10 +25,14 @@ async function exec(call: () => Promise<CharOpResult>): Promise<CharOpResult> {
   try {
     const r = await call()
     if (r.success) applyServerState(r)
-    notifySyncStatus(r.success ? 'saved' : 'error')
+    // 业务失败（金币不足/职业不符等）是正常响应，不算连接故障
+    notifySyncStatus('saved')
     return r
   } catch (e) {
-    notifySyncStatus('error')
+    // 区分真网络错误与服务端业务异常：HTTP 400 类属于业务拒绝，不亮"连接失败"灯
+    const httpStatus = (e as { data?: { httpStatus?: number } })?.data?.httpStatus
+    const isBizError = typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 408 && httpStatus !== 429
+    notifySyncStatus(isBizError ? 'saved' : 'error')
     return { success: false, message: e instanceof Error ? e.message : '网络错误' }
   }
 }
