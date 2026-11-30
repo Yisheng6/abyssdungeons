@@ -173,16 +173,14 @@ export default function Explore() {
         } else {
           // 战斗被切换到其他玩法：直接退出探索循环，不走战败流程
           if (battleHijacked('explore')) break
-          // 战败复活：等待 5 秒后满血复活，波次进度保留
+          // 战败：立即满状态重整，跳过等待直接继续探索（波次进度保留）
           setStats((s) => ({ ...s, defeats: s.defeats + 1 }))
-          addLog(`战败！5 秒后复活...`)
-          await new Promise((r) => setTimeout(r, 5000))
           const gsLose = useGameStore.getState()
           if (gsLose.player) {
             gsLose.updatePlayerHp(gsLose.player.maxHp)
             gsLose.updatePlayerMp(gsLose.player.maxMp)
           }
-          addLog(`已复活并恢复全部状态，继续探索...`)
+          addLog(`战败撤退，已重整旗鼓，继续探索…`)
           setLastEncounter(null)
           useGameStore.getState().setCombatEnemies([])
         }
@@ -259,9 +257,6 @@ export default function Explore() {
           }
         }
         // 谢幕停顿：让最后一击的血条清空/怪物倒下动画播完再离开
-        await new Promise((r) => setTimeout(r, 1600))
-            } else if (!res.aborted && !res.sessionLost) {
-        // 战败同样停留，展示角色倒下的最终画面
         await new Promise((r) => setTimeout(r, 1600))
       }
     } catch (err) {
