@@ -37,8 +37,24 @@ export default function Explore() {
   const [lastEncounter, setLastEncounter] = useState<{ type: string; enemies: Array<{ id: string; name: string; hp: number; maxHp: number }> } | null>(null)
   const [stats, setStats] = useState({ waves: 0, kills: 0, items: 0, floor: 1, defeats: 0 })
   const [lootHistory, setLootHistory] = useState<Array<{ name: string; quantity: number; quality: string; note?: string }>>([])
+  // 同名同品质的物品叠加显示（如 金币×1 + 金币×1 → 金币×2），有新物品时排最前
   const recordLoot = useCallback((entries: Array<{ name: string; quantity: number; quality?: string; note?: string }>) => {
-    setLootHistory((prev) => [...entries.map((e) => ({ name: e.name, quantity: e.quantity, quality: e.quality || 'common', note: e.note })), ...prev].slice(0, 200))
+    setLootHistory((prev) => {
+      const next = [...prev]
+      for (const e of entries) {
+        const quality = e.quality || 'common'
+        const idx = next.findIndex((i) => i.name === e.name && i.quality === quality)
+        if (idx >= 0) {
+          // 已存在：数量累加并移到最上面
+          const merged = { ...next[idx], quantity: next[idx].quantity + e.quantity, note: e.note || next[idx].note }
+          next.splice(idx, 1)
+          next.unshift(merged)
+        } else {
+          next.unshift({ name: e.name, quantity: e.quantity, quality, note: e.note })
+        }
+      }
+      return next.slice(0, 200)
+    })
   }, [])
   const isRunningRef = useRef(false)
   const currentLayerRef = useRef(useGameStore.getState().exploreLayer || 1)
