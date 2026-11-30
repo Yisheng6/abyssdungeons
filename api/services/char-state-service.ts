@@ -21,6 +21,9 @@ export interface PersistedState {
 }
 
 const key = (username: string) => `save:${username.toLowerCase()}`;
+// 单人回档快照：每次写入前把旧版本压入 savebak:{user} 队列，保留最近 3 版
+const bakKey = (username: string) => `savebak:${username.toLowerCase()}`;
+const BAK_KEEP = 3;
 
 /** 历史数据修复：新手武器早期 fallback 用了英文 id 作为名字，读档时自动纠正 */
 const STARTER_WEAPON_NAMES: Record<string, string> = {
@@ -54,16 +57,26 @@ export async function loadState(username: string): Promise<{ state: PersistedSta
   } catch { return null; }
 }
 
-/** 写入存档（版本号自增），返回新版本号 */
+/** 写入存档（版本号自增），返回新版本号；写入前自动留存旧版本快照（savebak 队列） */
 export async function writeState(username: string, state: PersistedState): Promise<number> {
   const k = key(username);
+  let oldRaw: string | null = null;
   let v = 0;
   try {
-    const raw = await getRedis().get(k);
-    if (raw) v = (JSON.parse(raw) as { v: number }).v || 0;
+    oldRaw = await getRedis().get(k);
+    if (oldRaw) v = (JSON.parse(oldRaw) as { v: number }).v || 0;
   } catch { /* ignore */ }
   v += 1;
   const data = JSON.stringify({ state, version: 0 });
+  // 旧版本先压入快照队列（失败不阻塞存档写入）
+  if (oldRaw) {
+    try {
+      await getRedis().multi()
+        .lpush(bakKey(username), oldRaw)
+        .ltrim(bakKey(username), 0, BAK_KEEP - 1)
+        .exec();
+    } catch { /* 快照失败不影响主流程 */ }
+  }
   await getRedis().set(k, JSON.stringify({ v, data, t: Date.now() }));
   return v;
 }

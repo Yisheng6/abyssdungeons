@@ -11419,14 +11419,21 @@ async function loadState(username) {
 }
 async function writeState(username, state) {
   const k = key(username);
+  let oldRaw = null;
   let v = 0;
   try {
-    const raw2 = await getRedis().get(k);
-    if (raw2) v = JSON.parse(raw2).v || 0;
+    oldRaw = await getRedis().get(k);
+    if (oldRaw) v = JSON.parse(oldRaw).v || 0;
   } catch {
   }
   v += 1;
   const data = JSON.stringify({ state, version: 0 });
+  if (oldRaw) {
+    try {
+      await getRedis().multi().lpush(bakKey(username), oldRaw).ltrim(bakKey(username), 0, BAK_KEEP - 1).exec();
+    } catch {
+    }
+  }
   await getRedis().set(k, JSON.stringify({ v, data, t: Date.now() }));
   return v;
 }
@@ -11454,11 +11461,13 @@ function addItemToInventory(inventory2, item) {
   }
   return [...inventory2, item];
 }
-var key, STARTER_WEAPON_NAMES;
+var key, bakKey, BAK_KEEP, STARTER_WEAPON_NAMES;
 var init_char_state_service = __esm({
   "api/services/char-state-service.ts"() {
     init_redis_service();
     key = (username) => `save:${username.toLowerCase()}`;
+    bakKey = (username) => `savebak:${username.toLowerCase()}`;
+    BAK_KEEP = 3;
     STARTER_WEAPON_NAMES = {
       sword_trainee: "\u8BAD\u7EC3\u7528\u5251",
       wand_apprentice: "\u5B66\u5F92\u6CD5\u6756",
