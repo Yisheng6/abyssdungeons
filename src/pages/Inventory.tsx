@@ -69,6 +69,10 @@ export default function Inventory() {
   const clearAdvFilter = () => { setFQualities([]); setFSlots([]); setFStats([]); setFSetTier(0); setFSetIds([]); setFEnhance(0) }
   const [selectedItem, setSelectedItem] = useState<Item | null>(null)
   const [useMsg, setUseMsg] = useState('')
+  // 批量分解模式：手动点选 / 按筛选条件全选，一次分解多件装备
+  const [batchMode, setBatchMode] = useState(false)
+  const [selUids, setSelUids] = useState<string[]>([])
+  const [batchBusy, setBatchBusy] = useState(false)
 
   // 加载目录（套装名、技能名解析）
   const [, setCatalogReady] = useState(false)
@@ -82,6 +86,11 @@ export default function Inventory() {
     const t = setTimeout(() => setUseMsg(''), 2500)
     return () => clearTimeout(t)
   }, [useMsg])
+
+  // 切换页签时退出批量分解模式
+  useEffect(() => {
+    if (activeFilter !== '装备') { setBatchMode(false); setSelUids([]) }
+  }, [activeFilter])
 
   const inventory = store.inventory
   const equipment = store.equipment
@@ -167,6 +176,17 @@ export default function Inventory() {
                   border: advFilterCount > 0 ? '1px solid #A371F7' : '1px solid transparent',
                 }}>
                 筛选{advFilterCount > 0 ? ` (${advFilterCount})` : ''}
+              </button>
+            )}
+            {activeFilter === '装备' && (
+              <button onClick={() => { setBatchMode((v) => !v); setSelUids([]) }}
+                className="rounded-full px-3 py-1 text-xs font-medium transition-colors"
+                style={{
+                  backgroundColor: batchMode ? 'rgba(201,168,76,0.3)' : 'var(--bg-hover)',
+                  color: batchMode ? '#C9A84C' : 'var(--text-secondary)',
+                  border: batchMode ? '1px solid #C9A84C' : '1px solid transparent',
+                }}>
+                批量分解
               </button>
             )}
           </div>
@@ -278,6 +298,53 @@ export default function Inventory() {
             </div>
           )}
 
+          {/* 批量分解工具栏 */}
+          {batchMode && activeFilter === '装备' && (() => {
+            const equippable = filtered.filter((i) => i.type === 'equipment')
+            const selItems = equippable.filter((i) => selUids.includes(i.uid))
+            const estGold = selItems.reduce((s, i) => s + getDisassembleGold(i), 0)
+            const toggleUid = (uid: string) =>
+              setSelUids((prev) => prev.includes(uid) ? prev.filter((u) => u !== uid) : [...prev, uid])
+            const doBatchDisassemble = async () => {
+              if (selUids.length === 0 || batchBusy) return
+              if (!window.confirm(`确定分解选中的 ${selUids.length} 件装备？预计获得 ${estGold} 金币`)) return
+              setBatchBusy(true)
+              let totalGold = 0, totalCount = 0
+              try {
+                // 服务端单次上限 50 件，超出自动分批
+                for (let i = 0; i < selUids.length; i += 50) {
+                  const r = await charApi.disassemble(selUids.slice(i, i + 50))
+                  if (r.success) { totalGold += (r as { gold?: number }).gold || 0; totalCount += Math.min(50, selUids.length - i) }
+                  else { setUseMsg(r.message); break }
+                }
+                if (totalCount > 0) setUseMsg(`分解 ${totalCount} 件装备，获得 ${totalGold} 金币`)
+                setSelUids([])
+              } finally { setBatchBusy(false) }
+            }
+            return (
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg p-2"
+                style={{ backgroundColor: 'var(--bg-card)', border: '1px solid rgba(201,168,76,0.4)' }}>
+                <span className="text-xs" style={{ color: '#C9A84C' }}>
+                  已选 {selUids.length} 件{selUids.length > 0 ? ` · 预计 +${estGold} 金币` : ''}
+                </span>
+                <button onClick={() => setSelUids(equippable.map((i) => i.uid))}
+                  className="rounded-full px-2.5 py-0.5 text-[10px]"
+                  style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-secondary)' }}>
+                  选中筛选结果（{equippable.length}）
+                </button>
+                <button onClick={() => setSelUids([])}
+                  className="rounded-full px-2.5 py-0.5 text-[10px]"
+                  style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                  清空
+                </button>
+                <button onClick={() => void doBatchDisassemble()} disabled={selUids.length === 0 || batchBusy}
+                  className="ml-auto rounded-full px-3 py-1 text-xs font-bold disabled:opacity-40"
+                  style={{ backgroundColor: 'rgba(201,168,76,0.2)', color: '#C9A84C', border: '1px solid #C9A84C' }}>
+                  {batchBusy ? '分解中…' : `分解选中（${selUids.length}）`}
+                </button>
+              </div>
+            )
+          })()}
           {/* Inventory Grid */}
           <div className="mb-2 flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
             <span>背包物品</span>
@@ -298,9 +365,25 @@ export default function Inventory() {
                   : item.type === 'consumable' ? Beaker
                   : Package
                 return (
-                  <button key={item.uid} onClick={() => setSelectedItem(item)}
+                  <button key={item.uid} onClick={() => {
+                    if (batchMode && item.type === 'equipment') {
+                      setSelUids((prev) => prev.includes(item.uid) ? prev.filter((u) => u !== item.uid) : [...prev, item.uid])
+                    } else setSelectedItem(item)
+                  }}
                     className="game-card relative flex flex-col items-center justify-center p-2 transition-all hover:scale-[1.05]"
-                    style={{ borderColor: selectedItem?.uid === item.uid ? qualityColors[item.quality] : 'var(--border-color)' }}>
+                    style={{
+                      borderColor: batchMode && selUids.includes(item.uid) ? '#C9A84C'
+                        : selectedItem?.uid === item.uid ? qualityColors[item.quality] : 'var(--border-color)',
+                      boxShadow: batchMode && selUids.includes(item.uid) ? '0 0 0 1px #C9A84C' : undefined,
+                    }}>
+                    {batchMode && item.type === 'equipment' && (
+                      <span className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-sm text-[9px] font-bold"
+                        style={{
+                          backgroundColor: selUids.includes(item.uid) ? '#C9A84C' : 'var(--bg-hover)',
+                          color: selUids.includes(item.uid) ? 'var(--bg-primary)' : 'transparent',
+                          border: `1px solid ${selUids.includes(item.uid) ? '#C9A84C' : 'var(--border-color)'}`,
+                        }}>✓</span>
+                    )}
                     <IconComp size={22} style={{ color: qualityColors[item.quality] }} />
                     <span className="mt-1 truncate text-[10px]" style={{ color: qualityColors[item.quality], maxWidth: '100%' }}>{getItemDisplayName(item)}</span>
                     {item.quantity > 1 && (
