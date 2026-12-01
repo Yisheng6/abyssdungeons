@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowLeft, User, Swords, Shield, Sparkles, Zap, Heart, Brain, Wind, Star, Droplets, Clock, BookOpen, Lock, Crown, X } from 'lucide-react'
-import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed, type Item } from '@/stores/gameStore'
+import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, getPlayerMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed, type Item } from '@/stores/gameStore'
 import { trpc } from '@/providers/trpc'
-import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo } from '@/lib/catalog'
+import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo, computeSetBonuses } from '@/lib/catalog'
 import { getAffixRollRange, getMainRollRange, applyEnhanceToRange, applyEnhance } from '@/lib/affixes'
 import { charApi } from '@/lib/char-api'
 import { useT } from '@/lib/i18n'
@@ -26,6 +26,26 @@ function formatRollRange(stat: string, range: [number, number]): string {
   return PCT_AFFIX_KEYS.has(stat) ? `${lo}%~${hi}%` : `${lo}~${hi}`
 }
 
+/** 属性说明（与战斗公式保持一致） */
+const STAT_INFO: Record<string, string> = {
+  hp: '受到攻击时扣除生命，归零即战败。战斗中可依靠体质回血、吸血、击杀回血恢复。',
+  mp: '释放技能需要消耗法力，法力不足时技能无法释放。意志提供每回合回蓝。',
+  atk: '决定普通攻击与物理技能的伤害，受目标防御力减免。',
+  def: '降低受到的物理伤害。',
+  mag: '决定魔法技能的伤害与治疗技能的治疗量。',
+  mdef: '降低受到的魔法伤害。',
+  agi: '每点 +0.3% 闪避率（上限 30%），并决定战斗中的出手顺序。',
+  luk: '每点 +0.2% 暴击率（上限 30%）、+1% 掉落数量、+2% 金币获取。',
+  con: '每点提供：+0.6% 物理异常抵抗（上限 60%）、+0.3 每回合回血、+0.2 附加物防。',
+  wil: '每点提供：+0.6% 精神异常抵抗（上限 60%）、+0.5 每回合回蓝、+0.2 附加魔防。',
+}
+
+/** 面板值 → 构成该值的上限字段（hp/mp 面板显示当前值，构成按上限拆解） */
+const STAT_TOTAL_KEY: Record<string, string> = { hp: 'maxHp', mp: 'maxMp' }
+
+/** 面板值对应的百分比修正词条（装备词条 + 天赋） */
+const STAT_PCT_KEY: Record<string, string> = { atk: 'atkPct', def: 'defPct', mag: 'magPct', mdef: 'mdefPct' }
+
 // 职业中文名映射
 const CLASS_NAMES: Record<string, string> = {
   warrior: '战士', mage: '法师', assassin: '刺客',
@@ -46,6 +66,8 @@ export default function CharacterPanel() {
   const [switchMsg, setSwitchMsg] = useState('')
   // 装备属性弹窗
   const [equipDetail, setEquipDetail] = useState<{ slot: string; item: Item } | null>(null)
+  // 属性说明弹窗
+  const [statDetail, setStatDetail] = useState<string | null>(null)
 
   const classesQuery = trpc.game.getClasses.useQuery()
 
@@ -276,7 +298,9 @@ export default function CharacterPanel() {
             <div>
               <div className="grid grid-cols-2 gap-3">
                 {Object.entries(statNames).map(([key, name]) => (
-                  <div key={key} className="game-card flex items-center gap-3">
+                  <button key={key}
+                    onClick={() => setStatDetail(key)}
+                    className="game-card flex cursor-pointer items-center gap-3 text-left transition-all hover:scale-[1.02]">
                     <div style={{ color: 'var(--accent)' }}>{statIcons[key]}</div>
                     <div>
                       <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t(name)}</div>
@@ -284,7 +308,7 @@ export default function CharacterPanel() {
                         {(player as Record<string, number>)[key] || 0}
                       </div>
                     </div>
-                  </div>
+                  </button>
                 ))}
               </div>
               {/* 体质/意志派生效果（含抗性词条） */}
@@ -703,6 +727,95 @@ export default function CharacterPanel() {
             )
           })()}
         </div>
+      {/* 属性说明弹窗：点击属性卡片弹出说明 + 数值构成 */}
+      {statDetail && player && (() => {
+        const key = statDetail
+        const totalKey = STAT_TOTAL_KEY[key] || key
+        const altKey = totalKey === 'maxHp' ? 'hp' : totalKey === 'maxMp' ? 'mp' : null
+        const total = (player as unknown as Record<string, number>)[totalKey] || 0
+        const pTier = player.tier || 1
+        const pLevel = player.level || 1
+        const equipped = Object.values(store.equipment)
+        // 装备加成（含词条固定值、宝石、强化，按等阶/等级缩放后）
+        let equipSum = 0
+        for (const it of equipped) {
+          if (!it) continue
+          const eff = getEffectiveStats(it, getEquipScale(it, pTier, pLevel))
+          equipSum += (eff[totalKey] || 0) + (altKey ? (eff[altKey] || 0) : 0)
+        }
+        const setB = computeSetBonuses(equipped)
+        const setSum = (setB[totalKey] || 0) + (altKey ? (setB[altKey] || 0) : 0)
+        const base = Math.max(0, total - equipSum - setSum)
+        const pctKey = STAT_PCT_KEY[key]
+        const pct = pctKey ? (getPlayerMods().combat[pctKey] || 0) : 0
+        const d = getDerivedStats(player)
+        const derivedRows: Array<[string, string]> = key === 'con'
+          ? [[t('物理异常抵抗'), `+${d.physResist.toFixed(1)}%`], [t('每回合回血'), `+${d.hpRegen}`], [t('附加物防'), `+${d.bonusDef}`]]
+          : key === 'wil'
+          ? [[t('精神异常抵抗'), `+${d.magResist.toFixed(1)}%`], [t('每回合回蓝'), `+${d.mpRegen}`], [t('附加魔防'), `+${d.bonusMdef}`]]
+          : []
+        const compRows: Array<[string, number]> = [
+          [t('基础（职业·成长·等阶·觉醒）'), base],
+          [t('装备加成'), equipSum],
+          [t('套装加成'), setSum],
+        ]
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
+            onClick={() => setStatDetail(null)}>
+            <div className="w-full max-w-sm rounded-lg p-4"
+              style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--accent)' }}
+              onClick={(e) => e.stopPropagation()}>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="flex items-center gap-2 text-base font-bold" style={{ color: 'var(--accent)' }}>
+                  {statIcons[key]} {t(statNames[key] || key)}
+                </h3>
+                <button onClick={() => setStatDetail(null)} style={{ color: 'var(--text-muted)' }}><X size={18} /></button>
+              </div>
+              <p className="mb-3 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {t(STAT_INFO[key] || '')}
+              </p>
+              <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>{t('数值构成')}</div>
+              <div className="space-y-1.5">
+                {compRows.map(([label, v]) => (
+                  <div key={label} className="flex items-center justify-between text-xs">
+                    <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                    <span className="font-bold" style={{ color: v > 0 ? '#3FB950' : 'var(--text-muted)' }}>
+                      {label === compRows[0][0] ? v : `+${v}`}
+                    </span>
+                  </div>
+                ))}
+                <div className="flex items-center justify-between border-t pt-1.5 text-xs" style={{ borderColor: 'var(--border-color)' }}>
+                  <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{t('合计')}</span>
+                  <span className="font-bold" style={{ color: 'var(--accent)' }}>{total}</span>
+                </div>
+                {pct > 0 && (
+                  <div className="flex items-center justify-between text-xs">
+                    <span style={{ color: 'var(--text-secondary)' }}>{t('词条/天赋百分比')}</span>
+                    <span className="font-bold" style={{ color: '#79C0FF' }}>
+                      +{pct}% → {t('战斗实际')} {Math.floor(total * (1 + pct / 100))}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {derivedRows.length > 0 && (
+                <div className="mt-3 rounded p-2" style={{ backgroundColor: 'var(--bg-hover)' }}>
+                  <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>{t('当前派生效果')}</div>
+                  <div className="space-y-1">
+                    {derivedRows.map(([label, v]) => (
+                      <div key={label} className="flex items-center justify-between text-xs">
+                        <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                        <span className="font-bold" style={{ color: '#3FB950' }}>{v}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
       {/* 装备属性弹窗：点击已装备卡片弹出完整属性 */}
       {equipDetail && (() => {
         const { slot, item } = equipDetail
