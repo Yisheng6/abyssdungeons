@@ -152,6 +152,8 @@ export default function Explore() {
         }
 
         if (won) {
+          // 战斗刚结束就被切换到其他玩法：退出探索循环，且不能清场（会清掉新战斗的敌人）
+          if (battleHijacked('explore')) break
           if (enc.type === 'boss') {
             // 通关恢复由服务端结算完成（见 passHeal）
             addLog(`通关恢复：已损失 HP/MP 恢复 50%`)

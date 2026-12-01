@@ -9,7 +9,7 @@ import BattleStage from '@/components/BattleStage'
 
 // Skill name mapping - loaded from config
 /** 药水冷却回合数：防止自动喝药无 CD 每回合连喝 */
-const POTION_COOLDOWN_ROUNDS = 3
+export const POTION_COOLDOWN_ROUNDS = 3
 
 /** 自动喝药可选品质 → 显示名（与 items.json 药水一一对应） */
 export const POTION_QUALITY_OPTIONS: Array<[string, string]> = [

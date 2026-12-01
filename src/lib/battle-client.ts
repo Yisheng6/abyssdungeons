@@ -51,6 +51,7 @@ export async function battleAbandon() {
 import { useGameStore } from '@/stores/gameStore'
 import { chooseAutoSkill } from './battle-ai'
 import { getItemInfo } from './catalog'
+import { POTION_COOLDOWN_ROUNDS, POTION_QUALITY_OPTIONS } from '@/pages/Combat'
 import type { snapshotBattleStats } from './battle-switch'
 
 export interface BattleSettle {
@@ -96,25 +97,41 @@ export async function runServerBattle(opts: {
   let expGain = 0
   let drops: RunBattleResult['drops'] = []
   let settle: RunBattleResult['settle'] = null
+  let potionEmptyLogged = false // 限定品质喝完只提示一次
 
   for (let round = 1; round <= 90; round++) {
-    if (isAborted()) { void battleAbandon(); return { victory: false, aborted: true, sessionLost: false, expGain: 0, drops: [], settle: null } }
+    if (isAborted()) {
+      // 战斗被切换走时，服务端会话可能已被新战斗覆写，不能代为放弃
+      if (useGameStore.getState().battleMode === mode) void battleAbandon()
+      return { victory: false, aborted: true, sessionLost: false, expGain: 0, drops: [], settle: null }
+    }
 
     const cur = useGameStore.getState()
     if (!cur.player || cur.player.hp <= 0) break
 
-    // 自动喝药（客户端扣背包，服务端按配置表校验治疗量）
+    // 自动喝药（客户端扣背包，服务端按配置表校验治疗量；冷却 3 回合，可限定品质）
     let itemId: string | undefined
+    let potionUsed = false
     const threshold = cur.settings.autoPotionThreshold ?? 50
-    if (cur.settings.autoPotion && cur.player.hp / cur.player.maxHp * 100 < threshold) {
+    if (cur.settings.autoPotion && cur.potionCooldown <= 0 && cur.player.hp / cur.player.maxHp * 100 < threshold) {
       const healOf = (i: { effect?: unknown; id: string }) =>
         (((i.effect as Record<string, number> | undefined)?.heal ?? (getItemInfo(i.id)?.effect as Record<string, number> | undefined)?.heal ?? 0))
-      const potion = cur.inventory
+      const wantQ = cur.settings.autoPotionQuality || ''
+      let candidates = cur.inventory
         .filter((i) => i.type === 'consumable' && i.quantity > 0 && healOf(i) > 0)
-        .sort((a, b) => healOf(a) - healOf(b))[0]
+      if (wantQ) candidates = candidates.filter((i) => ((i as { quality?: string }).quality || 'common') === wantQ)
+      const potion = candidates.sort((a, b) => healOf(a) - healOf(b))[0]
       if (potion) {
         const r = cur.useConsumable(potion.uid)
-        if (r.success) itemId = potion.id
+        if (r.success) {
+          itemId = potion.id
+          potionUsed = true
+          cur.setPotionCooldown(POTION_COOLDOWN_ROUNDS)
+        }
+      } else if (wantQ && !potionEmptyLogged) {
+        potionEmptyLogged = true
+        const label = POTION_QUALITY_OPTIONS.find(([v]) => v === wantQ)?.[1] || wantQ
+        onLog(`⚕ 背包里没有${label}，已暂停自动喝药`)
       }
     }
 
@@ -157,6 +174,12 @@ export async function runServerBattle(opts: {
     after.updatePlayerMp(result.player.mp)
     after.setPlayerStatuses((result.player.statuses || []) as never)
     after.setSkillCooldowns((result.player.cooldowns || {}) as never)
+
+    // 本回合没喝药：药水冷却递减
+    if (!potionUsed) {
+      const cd = useGameStore.getState().potionCooldown
+      if (cd > 0) useGameStore.getState().setPotionCooldown(cd - 1)
+    }
 
     if (result.ended) {
       victory = result.victory
