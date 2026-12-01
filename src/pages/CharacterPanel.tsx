@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { ArrowLeft, User, Swords, Shield, Sparkles, Zap, Heart, Brain, Wind, Star, Droplets, Clock, BookOpen, Lock, Crown, X } from 'lucide-react'
-import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, getPlayerMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed, type Item } from '@/stores/gameStore'
+import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, getPlayerMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed, DEFAULT_CLASS_STATS, CLASS_CON_WIL_GROWTH, type Item } from '@/stores/gameStore'
 import { trpc } from '@/providers/trpc'
-import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo, computeSetBonuses } from '@/lib/catalog'
+import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo, computeSetBonuses, getClassInfo } from '@/lib/catalog'
 import { getAffixRollRange, getMainRollRange, applyEnhanceToRange, applyEnhance } from '@/lib/affixes'
 import { charApi } from '@/lib/char-api'
 import { useT } from '@/lib/i18n'
@@ -45,6 +45,22 @@ const STAT_TOTAL_KEY: Record<string, string> = { hp: 'maxHp', mp: 'maxMp' }
 
 /** 面板值对应的百分比修正词条（装备词条 + 天赋） */
 const STAT_PCT_KEY: Record<string, string> = { atk: 'atkPct', def: 'defPct', mag: 'magPct', mdef: 'mdefPct' }
+
+/** 异常状态说明：[名称, 效果, 主要来源]（与战斗配置一致） */
+const PHYS_AILMENTS: Array<[string, string, string]> = [
+  ['流血', '每回合损失 3% 最大生命', '怪物：烈焰吐息、岩浆爆发'],
+  ['中毒', '每回合损失 2.5% 最大生命', '玩家：毒刃/毒箭/淬毒 · 怪物：毒牙撕咬、毒液飞溅'],
+  ['眩晕', '无法行动', '玩家：盾击/猛力冲锋/寒冰箭/冰封术 · 怪物：猛击/熔岩猛击/冰冻禁锢'],
+  ['减速', '敏捷减半（影响闪避与出手顺序）', '玩家：陷阱 · 怪物：蛛网束缚/寒触/冰霜新星/暴风雪'],
+  ['致残', '攻击力 -30%', '当前版本暂无技能施加（预留）'],
+]
+const MENTAL_AILMENTS: Array<[string, string, string]> = [
+  ['沉默', '无法释放技能', '怪物：幽灵之触/虚空尖啸/灰烬之云'],
+  ['恐惧', '50% 概率无法行动', '怪物：恐惧嚎叫、虚空低语'],
+  ['魅惑', '50% 概率无法行动', '当前版本暂无技能施加（预留）'],
+  ['诅咒', '攻击力与魔法力 -20%', '怪物：灵魂汲取/虚空之触/熵力场'],
+  ['混乱', '50% 概率攻击自己', '怪物：精神撕裂'],
+]
 
 // 职业中文名映射
 const CLASS_NAMES: Record<string, string> = {
@@ -745,7 +761,53 @@ export default function CharacterPanel() {
         }
         const setB = computeSetBonuses(equipped)
         const setSum = (setB[totalKey] || 0) + (altKey ? (setB[altKey] || 0) : 0)
-        const base = Math.max(0, total - equipSum - setSum)
+        // ── 基础拆分为：职业初始 / 觉醒继承 / 等级成长 / 等阶奖励（与服务端 recomputePlayer 同公式）──
+        const awakenCount = player.awakenCount || 0
+        const awakenMult = 1 + 0.2 * awakenCount
+        const statFromBase = (src: Record<string, number> | undefined): number | undefined => {
+          if (!src) return undefined
+          if (totalKey === 'maxHp') return src.maxHp ?? src.hp
+          if (totalKey === 'maxMp') return src.maxMp ?? src.mp
+          return src[totalKey]
+        }
+        const baseDefaults: Record<string, number> = { maxHp: 100, maxMp: 50, atk: 10, def: 10, mag: 10, mdef: 8, agi: 10, luk: 5, con: 6, wil: 6 }
+        let classBase: number
+        let awakenInherit = 0
+        if (awakenCount > 0) {
+          // 觉醒后服务端以 awakenBase（默认职业表 + 继承值）为回放起点
+          const def = DEFAULT_CLASS_STATS[player.classId] || DEFAULT_CLASS_STATS.warrior
+          classBase = statFromBase(def) ?? baseDefaults[totalKey] ?? 0
+          awakenInherit = Math.max(0, (statFromBase(player.awakenBase) ?? classBase) - classBase)
+        } else {
+          const clsBase = getClassInfo(player.classId)?.baseStats as Record<string, number> | undefined
+          classBase = statFromBase(clsBase) ?? baseDefaults[totalKey] ?? 0
+        }
+        // 等级成长回放（每级增量 × (等级-1)，觉醒倍率恒定可简化为乘法）
+        const growth = CLASS_CON_WIL_GROWTH[player.classId] || { con: 1, wil: 1 }
+        const perLevel: Record<string, number> = {
+          maxHp: Math.round((10 + growth.con * 8) * awakenMult),
+          maxMp: Math.round(5 * awakenMult),
+          atk: Math.round(2 * awakenMult),
+          def: Math.round(1 * awakenMult),
+          mag: Math.round(1 * awakenMult),
+          mdef: Math.round(1 * awakenMult),
+          agi: Math.round(1 * awakenMult),
+          con: Math.ceil(growth.con * awakenMult),
+          wil: Math.ceil(growth.wil * awakenMult),
+          luk: 0,
+        }
+        const levelSum = (perLevel[totalKey] || 0) * Math.max(0, (player.level || 1) - 1)
+        // 等阶奖励累加（2..当前阶）
+        let tierSum = 0
+        const trules = getTierRules()
+        for (let tv = 2; tv <= (player.tier || 1); tv++) {
+          const r = trules?.rewards?.[tv - 1]
+          if (!r) continue
+          for (const [k, v] of Object.entries(r)) {
+            const kk = k === 'hp' ? 'maxHp' : k === 'mp' ? 'maxMp' : k
+            if (kk === totalKey) tierSum += v
+          }
+        }
         const pctKey = STAT_PCT_KEY[key]
         const pct = pctKey ? (getPlayerMods().combat[pctKey] || 0) : 0
         const d = getDerivedStats(player)
@@ -754,8 +816,12 @@ export default function CharacterPanel() {
           : key === 'wil'
           ? [[t('精神异常抵抗'), `+${d.magResist.toFixed(1)}%`], [t('每回合回蓝'), `+${d.mpRegen}`], [t('附加魔防'), `+${d.bonusMdef}`]]
           : []
+        const ailments = key === 'con' ? PHYS_AILMENTS : key === 'wil' ? MENTAL_AILMENTS : null
         const compRows: Array<[string, number]> = [
-          [t('基础（职业·成长·等阶·觉醒）'), base],
+          [t('职业初始'), classBase],
+          ...(awakenInherit > 0 ? [[t('觉醒继承'), awakenInherit] as [string, number]] : []),
+          [t('等级成长（Lv.{n}）', { n: player.level }), levelSum],
+          ...(tierSum > 0 ? [[t('等阶奖励（{n}阶）', { n: player.tier || 1 }), tierSum] as [string, number]] : []),
           [t('装备加成'), equipSum],
           [t('套装加成'), setSum],
         ]
@@ -763,7 +829,7 @@ export default function CharacterPanel() {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
             style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
             onClick={() => setStatDetail(null)}>
-            <div className="w-full max-w-sm rounded-lg p-4"
+            <div className="max-h-[85vh] w-full max-w-sm overflow-y-auto rounded-lg p-4"
               style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--accent)' }}
               onClick={(e) => e.stopPropagation()}>
               <div className="mb-2 flex items-center justify-between">
@@ -808,6 +874,25 @@ export default function CharacterPanel() {
                         <span className="font-bold" style={{ color: '#3FB950' }}>{v}</span>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+              {ailments && (
+                <div className="mt-3 rounded p-2" style={{ backgroundColor: 'var(--bg-hover)' }}>
+                  <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>
+                    {key === 'con' ? t('物理异常抵抗 · 针对以下异常') : t('精神异常抵抗 · 针对以下异常')}
+                  </div>
+                  <div className="space-y-1.5">
+                    {ailments.map(([name, effect, source]) => (
+                      <div key={name} className="text-[11px] leading-relaxed">
+                        <span className="font-bold" style={{ color: 'var(--text-primary)' }}>{t(name)}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>：{t(effect)}</span>
+                        <div style={{ color: 'var(--text-muted)' }}>{t(source)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="mt-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                    {t('抵抗方式：异常施加概率 ×（1 − 抵抗%），上限 60%。体质/意志与装备词条抗性叠加。')}
                   </div>
                 </div>
               )}

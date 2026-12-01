@@ -469,7 +469,7 @@ const equipSlots: Record<string, keyof Equipment> = {
   offhand: 'ring2',
 }
 
-const DEFAULT_CLASS_STATS: Record<string, Record<string, number>> = {
+export const DEFAULT_CLASS_STATS: Record<string, Record<string, number>> = {
   warrior:  { hp: 150, mp: 30, atk: 15, def: 12, mag: 2, mdef: 8, agi: 6, luk: 5, con: 12, wil: 5 },
   mage:     { hp: 80,  mp: 100, atk: 5, def: 4, mag: 18, mdef: 12, agi: 7, luk: 8, con: 4, wil: 14 },
   assassin: { hp: 100, mp: 50, atk: 18, def: 6, mag: 4, mdef: 5, agi: 16, luk: 10, con: 6, wil: 7 },
@@ -479,7 +479,7 @@ const DEFAULT_CLASS_STATS: Record<string, Record<string, number>> = {
 }
 
 /** 每级体质/意志成长（战士主体质，法系主意志） */
-const CLASS_CON_WIL_GROWTH: Record<string, { con: number; wil: number }> = {
+export const CLASS_CON_WIL_GROWTH: Record<string, { con: number; wil: number }> = {
   warrior:  { con: 2, wil: 1 },
   mage:     { con: 1, wil: 2 },
   priest:   { con: 1, wil: 2 },
