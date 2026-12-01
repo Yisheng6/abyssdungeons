@@ -210,6 +210,8 @@ const EN: Record<string, string> = {
   '怪物：恐惧嚎叫、虚空低语': 'Monsters: Dread Howl, Void Whisper',
   '怪物：灵魂汲取/虚空之触/熵力场': 'Monsters: Soul Drain, Void Touch, Entropy Field',
   '怪物：精神撕裂': 'Monsters: Mind Rend',
+  '怪物：碎骨重击（僵尸、黑曜石傀儡、矿脉巨像）': 'Monsters: Crushing Blow (Zombie, Obsidian Golem, Ore Colossus)',
+  '怪物：魅惑之音（雪羽鹰身女妖、血族侍从、裂隙魅影）': 'Monsters: Alluring Voice (Snow Harpy, Vampire Spawn, Rift Phantom)',
   // 属性说明（详情文案）
   '受到攻击时扣除生命，归零即战败。战斗中可依靠体质回血、吸血、击杀回血恢复。': 'Taking hits reduces HP; at 0 you are defeated. Restore via CON regen, lifesteal, and kill-heal.',
   '释放技能需要消耗法力，法力不足时技能无法释放。意志提供每回合回蓝。': 'Skills cost MP and fail when MP is insufficient. WIL grants MP regen per turn.',

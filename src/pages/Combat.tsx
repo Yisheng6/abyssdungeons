@@ -8,6 +8,8 @@ import { chooseAutoSkill } from '@/lib/battle-ai'
 import BattleStage from '@/components/BattleStage'
 
 // Skill name mapping - loaded from config
+/** 药水冷却回合数：防止自动喝药无 CD 每回合连喝 */
+const POTION_COOLDOWN_ROUNDS = 3
 const SKILL_NAMES: Record<string, string> = {
   fireball: '火球术', heal: '治疗术', frostbolt: '寒冰箭', lightning: '闪电链',
   mana_shield: '魔法护盾', meteor: '陨石术', arcane_power: '奥术之力',
@@ -100,25 +102,34 @@ export default function Combat() {
     return { mpCost: 10, name: SKILL_NAMES[skillId] || skillId }
   }
 
-  const executeAction = useCallback(async (action: { type: 'attack' | 'skill' | 'defend' | 'flee'; targetId?: string; skillId?: string }) => {
-    const aliveEnemies = store.combatEnemies.filter((e) => e.hp > 0)
+  const executeAction = useCallback(async (action: { type: 'attack' | 'skill' | 'defend' | 'flee'; targetId?: string; skillId?: string }) => {    const aliveEnemies = store.combatEnemies.filter((e) => e.hp > 0)
     if (aliveEnemies.length === 0) return
 
-    // 自动喝药：HP 低于阈值时优先使用生命药水（消耗本回合）
+    // 自动喝药：HP 低于阈值时优先使用生命药水（消耗本回合，冷却 3 回合）
     const st0 = useGameStore.getState()
     const p0 = st0.player
     const threshold = st0.settings.autoPotionThreshold ?? 50
+    let potionUsedThisTurn = false
     if (st0.settings.autoPotion && p0 && p0.hp / p0.maxHp * 100 < threshold) {
-      const healOf = (i: { effect?: unknown; id: string }) => {
-        const e = (i.effect as any)?.heal ?? (getItemInfo(i.id)?.effect as any)?.heal ?? 0
-        return e as number
-      }
-      const potion = st0.inventory
-        .filter((i) => i.type === 'consumable' && i.quantity > 0 && healOf(i) > 0)
-        .sort((a, b) => healOf(a) - healOf(b))[0]
-      if (potion) {
-        const r = st0.useConsumable(potion.uid)
-        if (r.success) store.addCombatLog(`⚕ 自动使用 ${potion.name}：${r.message}`)
+      const potionCd = st0.potionCooldown || 0
+      if (potionCd > 0) {
+        store.addCombatLog(`⚕ 药水冷却中（还需 ${potionCd} 回合）`)
+      } else {
+        const healOf = (i: { effect?: unknown; id: string }) => {
+          const e = (i.effect as any)?.heal ?? (getItemInfo(i.id)?.effect as any)?.heal ?? 0
+          return e as number
+        }
+        const potion = st0.inventory
+          .filter((i) => i.type === 'consumable' && i.quantity > 0 && healOf(i) > 0)
+          .sort((a, b) => healOf(a) - healOf(b))[0]
+        if (potion) {
+          const r = st0.useConsumable(potion.uid)
+          if (r.success) {
+            potionUsedThisTurn = true
+            store.setPotionCooldown(POTION_COOLDOWN_ROUNDS)
+            store.addCombatLog(`⚕ 自动使用 ${potion.name}：${r.message}（药水冷却 ${POTION_COOLDOWN_ROUNDS} 回合）`)
+          }
+        }
       }
     }
 
@@ -155,6 +166,11 @@ export default function Combat() {
       }))
       store.setPlayerStatuses((result.player as any).statuses || [])
       store.setSkillCooldowns((result.player as any).cooldowns || {})
+      // 药水冷却每回合递减（本回合刚喝过则不从新冷却里扣）
+      if (!potionUsedThisTurn) {
+        const cd = useGameStore.getState().potionCooldown || 0
+        if (cd > 0) store.setPotionCooldown(cd - 1)
+      }
 
       if (result.victory) {
         store.setCombatVictory(true)

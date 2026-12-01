@@ -354,6 +354,8 @@ interface GameState {
   playerStatuses: Array<{ id: string; name: string; kind: string; turns: number; data?: Record<string, number> }>
   /** 技能冷却剩余回合（瞬态，战斗开始重置） */
   skillCooldowns: Record<string, number>
+  /** 药水冷却剩余回合（瞬态，战斗开始重置）：防止每回合无限制喝药 */
+  potionCooldown: number
 
   // ─── Auto Explore (挂机) ───
   isAutoExploring: boolean
@@ -440,6 +442,7 @@ interface GameState {
   setInCombat: (v: boolean) => void
   setBattleMode: (m: 'explore' | 'lawful' | 'rift' | 'weekly' | 'combat' | null) => void
   setSkillCooldowns: (cd: Record<string, number>) => void
+  setPotionCooldown: (v: number) => void
   /** 调整已学技能顺序（即自动释放顺序），dir=-1 上移 / 1 下移 */
   moveSkill: (skillId: string, dir: -1 | 1) => void
   setCombatEnemies: (e: Enemy[]) => void
@@ -577,6 +580,7 @@ export const useGameStore = create<GameState>()(
       combatEnded: false, combatVictory: false,
       playerStatuses: [],
       skillCooldowns: {},
+      potionCooldown: 0,
       isAutoExploring: false, lawfulInBattle: false, autoExploreLogs: [],
       exploreLayer: 1, exploreWave: 0,
       autoExploreStats: { roomsExplored: 0, enemiesKilled: 0, itemsFound: 0, currentLayer: 0 },
@@ -1504,10 +1508,11 @@ export const useGameStore = create<GameState>()(
       resetExploredRooms: () => set({ exploredRooms: new Set() }),
 
       // ─── Combat ───
-      setInCombat: (v) => set(v ? { inCombat: v, skillCooldowns: {} } : { inCombat: v, skillCooldowns: {} }),
+      setInCombat: (v) => set(v ? { inCombat: v, skillCooldowns: {}, potionCooldown: 0 } : { inCombat: v, skillCooldowns: {}, potionCooldown: 0 }),
       setBattleMode: (m) => set({ battleMode: m }),
 
       setSkillCooldowns: (cd) => set({ skillCooldowns: cd }),
+      setPotionCooldown: (v) => set({ potionCooldown: Math.max(0, Math.floor(v)) }),
 
       moveSkill: (skillId, dir) => {
         const s0 = get()
@@ -1527,7 +1532,7 @@ export const useGameStore = create<GameState>()(
       setCombatEnded: (v) => set({ combatEnded: v }),
       setCombatVictory: (v) => set({ combatVictory: v }),
       setPlayerStatuses: (s) => set({ playerStatuses: s }),
-      resetCombat: () => set({ inCombat: false, combatEnemies: [], combatLogs: [], combatEnded: false, combatVictory: false, playerStatuses: [] }),
+      resetCombat: () => set({ inCombat: false, combatEnemies: [], combatLogs: [], combatEnded: false, combatVictory: false, playerStatuses: [], potionCooldown: 0 }),
       resetDungeon: () => set({ currentDungeon: null, currentRoomId: 0, exploredRooms: new Set(), roomInfo: null, dungeonRooms: [] }),
 
       // Auto Explore

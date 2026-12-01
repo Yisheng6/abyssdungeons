@@ -406,7 +406,9 @@
         "luk": 1
       },
       "aiType": "berserk",
-      "skills": [],
+      "skills": [
+        "crushing_blow"
+      ],
       "element": "dark",
       "dropTable": [
         {
@@ -459,7 +461,8 @@
       "skills": [
         "slam",
         "rock_summon",
-        "enrage"
+        "enrage",
+        "crushing_blow"
       ],
       "element": "earth",
       "dropTable": [
@@ -797,7 +800,8 @@
       },
       "aiType": "defensive",
       "skills": [
-        "molten_slam"
+        "molten_slam",
+        "crushing_blow"
       ],
       "element": "earth",
       "dropTable": [
@@ -1047,7 +1051,8 @@
       "aiType": "aggressive",
       "skills": [
         "chilling_touch",
-        "fear"
+        "fear",
+        "alluring_voice"
       ],
       "element": "ice",
       "dropTable": [
@@ -1502,7 +1507,8 @@
       "aiType": "cunning",
       "skills": [
         "void_scream",
-        "mind_rend"
+        "mind_rend",
+        "alluring_voice"
       ],
       "element": "dark",
       "dropTable": [
@@ -1856,7 +1862,8 @@
       "aiType": "cunning",
       "skills": [
         "spectral_touch",
-        "fear"
+        "fear",
+        "alluring_voice"
       ],
       "element": "dark",
       "dropTable": [
@@ -2517,6 +2524,28 @@
         "turns": 2
       },
       "desc": "撕裂耳膜的尖啸"
+    },
+    {
+      "id": "crushing_blow",
+      "name": "碎骨重击",
+      "damage": "atk*1.4",
+      "status": {
+        "id": "cripple",
+        "chance": 0.4,
+        "turns": 2
+      },
+      "desc": "沉重的打击使对手骨裂致残，攻击力大幅下降"
+    },
+    {
+      "id": "alluring_voice",
+      "name": "魅惑之音",
+      "damage": "mag*0.6",
+      "status": {
+        "id": "charm",
+        "chance": 0.35,
+        "turns": 2
+      },
+      "desc": "诡异的吟唱扰乱心智，使人敌我不分"
     }
   ]
 }
