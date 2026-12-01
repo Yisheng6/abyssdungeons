@@ -65737,10 +65737,10 @@ var STATUS_DEFS = {
 var SimpleRNG = class {
   seed;
   constructor(seed) {
-    this.seed = seed;
+    this.seed = seed >>> 0;
   }
   next() {
-    this.seed = this.seed * 1103515245 + 12345 & 2147483647;
+    this.seed = Math.imul(this.seed, 1103515245) + 12345 & 2147483647;
     return this.seed / 2147483647;
   }
 };
@@ -67310,11 +67310,12 @@ async function tickBattle(username, battleId, action) {
     const firstAlive = s.enemies.find((e) => e.hp > 0);
     if (firstAlive) fixedAction.targetId = firstAlive.uid ?? firstAlive.id;
   }
+  const turnSeed = now + s.round ^ randomBytes4(4).readUInt32BE(0);
   const { logs, player, enemies, ended, victory, fled, drops } = resolveCombat(
     s.player,
     s.enemies,
     fixedAction,
-    now + s.round,
+    turnSeed,
     { layer: s.layer, enemyDropTables: s.dropTables }
   );
   if (potionLog) logs.unshift(potionLog);

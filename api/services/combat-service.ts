@@ -83,11 +83,14 @@ export interface CombatResult {
 }
 
 // Seeded RNG for combat (prevents manipulation)
+// 注意：必须用 Math.imul 取精确低 32 位乘积——直接做 seed*1103515245 会得到 ~2^61 的浮点数，
+// 超出 float64 精度（2^53），每次迭代丢失低 9 位信息，导致不同种子的随机流在十余步后收敛撞车
+// （曾造成两名玩家相隔 13 小时掉落的装备词条完全相同）
 class SimpleRNG {
   private seed: number;
-  constructor(seed: number) { this.seed = seed; }
+  constructor(seed: number) { this.seed = seed >>> 0; }
   next(): number {
-    this.seed = (this.seed * 1103515245 + 12345) & 0x7fffffff;
+    this.seed = (Math.imul(this.seed, 1103515245) + 12345) & 0x7fffffff;
     return this.seed / 0x7fffffff;
   }
 }

@@ -92,8 +92,10 @@ export async function tickBattle(username: string, battleId: string, action: Com
     if (firstAlive) fixedAction.targetId = firstAlive.uid ?? firstAlive.id;
   }
 
+  // 种子混入随机熵：防止玩家通过时间戳预测战斗/掉落序列
+  const turnSeed = (now + s.round) ^ randomBytes(4).readUInt32BE(0);
   const { logs, player, enemies, ended, victory, fled, drops } = resolveCombat(
-    s.player, s.enemies, fixedAction, now + s.round,
+    s.player, s.enemies, fixedAction, turnSeed,
     { layer: s.layer, enemyDropTables: s.dropTables as never },
   );
   if (potionLog) logs.unshift(potionLog);
