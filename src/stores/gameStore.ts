@@ -1662,7 +1662,7 @@ useGameStore.subscribe((s) => {
 })
 
 // 调试句柄：控制台可直接查看 store 状态
-if (typeof window !== 'undefined') (window as unknown as { __gameStore: typeof useGameStore }).__gameStore = useGameStore
+;(globalThis as unknown as { __gameStore?: typeof useGameStore }).__gameStore = useGameStore
 
 // ─── Starter Items ───
 function getStarterItems(classId: string): Item[] {
