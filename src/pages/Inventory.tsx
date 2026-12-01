@@ -47,8 +47,17 @@ const typeNames: Record<string, string> = {
   equipment: '装备', consumable: '消耗品', material: '材料', skillbook: '技能书', currency: '货币',
 }
 
-/** 装备位展示顺序 */
-const SLOT_ORDER = ['weapon', 'helmet', 'armor', 'leggings', 'boots', 'necklace', 'ring', 'offhand'] as const
+/** 装备位展示顺序（存档槽位键：戒指=ring1，副武器=ring2，与 gameStore/服务端一致） */
+const SLOT_ORDER = ['weapon', 'helmet', 'armor', 'leggings', 'boots', 'necklace', 'ring1', 'ring2'] as const
+
+/** 槽位键 → 显示名 */
+const SLOT_KEY_NAMES: Record<string, string> = {
+  weapon: '武器', helmet: '头盔', armor: '胸甲', leggings: '护腿',
+  boots: '靴子', necklace: '项链', ring1: '戒指', ring2: '副武器',
+}
+
+/** 槽位键 → 物品 slot 值（戒指物品的 slot 是 ring，装备时映射到 ring1） */
+const SLOT_TO_ITEM_SLOT: Record<string, string> = { ring1: 'ring', ring2: 'offhand' }
 
 const filters = ['全部', '装备', '消耗品', '材料', '技能书'] as const
 const filterTypeMap: Record<string, string> = { '装备': 'equipment', '消耗品': 'consumable', '材料': 'material', '技能书': 'skillbook' }
@@ -285,6 +294,7 @@ export default function Inventory() {
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {SLOT_ORDER.map((slot) => {
                 const item = equipment[slot]
+                const iconKey = item?.slot || SLOT_TO_ITEM_SLOT[slot] || slot
                 return (
                   <button key={slot}
                     onClick={() => {
@@ -293,19 +303,19 @@ export default function Inventory() {
                     }}
                     className="game-card relative flex items-center gap-2 p-2 text-left transition-all hover:scale-[1.02]"
                     style={{ borderColor: slotPicker === slot ? 'var(--accent)' : undefined }}>
-                    <div style={{ color: item ? qualityColors[item.quality] : 'var(--text-muted)' }}>{slotIcons[slot]}</div>
+                    <div style={{ color: item ? qualityColors[item.quality] : 'var(--text-muted)' }}>{slotIcons[iconKey]}</div>
                     <div className="min-w-0 flex-1">
                       {item ? (
                         <>
                           <div className="truncate text-xs font-bold" style={{ color: qualityColors[item.quality] }}>{getItemDisplayName(item)}</div>
                           <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                            {slotNames[slot]}
+                            {SLOT_KEY_NAMES[slot]}
                             {item.setId && getSetInfo(item.setId) ? ` · ${getSetInfo(item.setId)!.name}` : ''}
                           </div>
                         </>
                       ) : (
                         <>
-                          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{slotNames[slot]}</div>
+                          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{SLOT_KEY_NAMES[slot]}</div>
                           <div className="text-[10px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>空 · 点击装备</div>
                         </>
                       )}
@@ -323,11 +333,12 @@ export default function Inventory() {
 
             {/* 空位装备选择弹层 */}
             {slotPicker && (() => {
-              const candidates = inventory.filter((i) => i.type === 'equipment' && i.slot === slotPicker)
+              const itemSlot = SLOT_TO_ITEM_SLOT[slotPicker] || slotPicker
+              const candidates = inventory.filter((i) => i.type === 'equipment' && i.slot === itemSlot)
               return (
                 <div className="mt-2 rounded-lg p-2" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--accent)' }}>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="text-xs font-bold" style={{ color: 'var(--accent)' }}>选择{slotNames[slotPicker]}</span>
+                    <span className="text-xs font-bold" style={{ color: 'var(--accent)' }}>选择{SLOT_KEY_NAMES[slotPicker]}</span>
                     <button onClick={() => setSlotPicker(null)} style={{ color: 'var(--text-muted)' }}><X size={14} /></button>
                   </div>
                   {candidates.length === 0 ? (
