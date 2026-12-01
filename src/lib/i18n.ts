@@ -125,6 +125,10 @@ const EN: Record<string, string> = {
   '战斗中无法切换': 'Cannot switch in battle',
   '点击已有职业可切换，点击新职业可创建': 'Click a saved class to switch, or a new class to create',
   '战斗中 · 面板为开战时属性，换装将于下一场战斗生效': 'In battle · stats are from battle start; gear changes apply next battle',
+  '战斗会话中 · 当前战斗按开战时构筑结算，换装/技能/天赋将在停止战斗或切换玩法后生效': 'Battle session · current battles use the starting build; gear/skill/talent changes apply after stopping or switching modes',
+  '战斗会话中 · 天赋修改已保存，将在停止战斗或切换玩法后生效': 'Battle session · talent changes saved; they apply after stopping or switching modes',
+  '已更换装备 · 当前战斗仍按开战时构筑结算，停止战斗或切换玩法后生效': 'Gear changed · current battle still uses the starting build; applies after stopping or switching modes',
+  '已卸下装备 · 当前战斗仍按开战时构筑结算，停止战斗或切换玩法后生效': 'Gear removed · current battle still uses the starting build; applies after stopping or switching modes',
   '属性': 'Stats', '技能': 'Skills', '装备': 'Gear', '等阶': 'Tier', '觉醒': 'Awaken',
   '请先创建角色': 'Create a character first',
   // 属性名

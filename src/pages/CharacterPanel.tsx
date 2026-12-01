@@ -96,6 +96,7 @@ export default function CharacterPanel() {
 
   const livePlayer = store.player
   const inCombat = useGameStore((s) => s.inCombat)
+  const buildLocked = useGameStore((s) => s.lockedBuild != null)
   // 战斗期间冻结面板：数值变化（掉血/耗蓝等）不影响角色页签显示，战斗结束后恢复实时
   const [frozen, setFrozen] = useState<typeof livePlayer>(null)
   useEffect(() => {
@@ -184,9 +185,9 @@ export default function CharacterPanel() {
             <div className="mt-1 text-sm" style={{ color: store.activeClassId ? CLASS_COLORS[store.activeClassId] || 'var(--accent)' : 'var(--accent)' }}>
               {player ? `Lv.${player.level} ${t(CLASS_NAMES[player.classId] || player.classId)} · ${getTierName(player.classId, player.tier || 1)}` : t('未选择职业')}
             </div>
-            {inCombat && (
+            {buildLocked && (
               <div className="mt-1 inline-block rounded px-2 py-0.5 text-[10px]" style={{ backgroundColor: 'rgba(255,201,77,0.12)', color: '#FFC94D', border: '1px solid rgba(255,201,77,0.35)' }}>
-                {t('战斗中 · 面板为开战时属性，换装将于下一场战斗生效')}
+                {t('战斗会话中 · 当前战斗按开战时构筑结算，换装/技能/天赋将在停止战斗或切换玩法后生效')}
               </div>
             )}
             {player && (
@@ -421,11 +422,11 @@ export default function CharacterPanel() {
                       return (
                         <div key={skillId} className="game-card flex items-center gap-2 py-2">
                           <div className="flex flex-col gap-0.5">
-                            <button disabled={idx === 0 || store.inCombat}
+                            <button disabled={idx === 0}
                               onClick={() => store.moveSkill(skillId, -1)}
                               className="rounded px-1 leading-none disabled:opacity-30"
                               style={{ color: 'var(--text-muted)' }}>▲</button>
-                            <button disabled={idx === player.skills.length - 1 || store.inCombat}
+                            <button disabled={idx === player.skills.length - 1}
                               onClick={() => store.moveSkill(skillId, 1)}
                               className="rounded px-1 leading-none disabled:opacity-30"
                               style={{ color: 'var(--text-muted)' }}>▼</button>

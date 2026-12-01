@@ -358,6 +358,11 @@ interface GameState {
   skillCooldowns: Record<string, number>
   /** 药水冷却剩余回合（瞬态，战斗开始重置）：防止每回合无限制喝药 */
   potionCooldown: number
+  /** 构筑锁定快照（瞬态）：战斗会话期间冻结的战斗属性/技能/修正，供战斗快照使用；
+   *  会话内换装/调技能/改天赋只更新存档与面板，不影响进行中的战斗 */
+  lockedBuild: { stats: Record<string, number>; skills: string[]; mods: Record<string, number> } | null
+  /** 下一场服务端战斗需重建构筑快照（初始/切换玩法/停止战斗后为 true） */
+  freshBuildPending: boolean
 
   // ─── Auto Explore (挂机) ───
   isAutoExploring: boolean
@@ -583,6 +588,8 @@ export const useGameStore = create<GameState>()(
       playerStatuses: [],
       skillCooldowns: {},
       potionCooldown: 0,
+      lockedBuild: null,
+      freshBuildPending: true,
       isAutoExploring: false, lawfulInBattle: false, autoExploreLogs: [],
       exploreLayer: 1, exploreWave: 0,
       autoExploreStats: { roomsExplored: 0, enemiesKilled: 0, itemsFound: 0, currentLayer: 0 },
@@ -1518,7 +1525,7 @@ export const useGameStore = create<GameState>()(
 
       moveSkill: (skillId, dir) => {
         const s0 = get()
-        if (s0.inCombat || !s0.player) return
+        if (!s0.player) return
         const skills = [...s0.player.skills]
         const i = skills.indexOf(skillId)
         const j = i + dir
@@ -1633,6 +1640,26 @@ export const useGameStore = create<GameState>()(
     }
   )
 )
+
+// ─── 构筑锁定 ───
+// 战斗会话期间（任一玩法战斗标记为真）冻结一份开战构筑快照，供 snapshotBattleStats 使用；
+// 会话内换装/调技能/改天赋只更新存档与面板显示，进行中的战斗不受影响；
+// 会话结束（全部标记复位）后清除快照并标记 freshBuildPending，
+// 下一场服务端战斗将以 freshBuild 重建构筑缓存（新搭配此时生效）。
+const BUILD_LOCK_KEYS = ['maxHp', 'maxMp', 'atk', 'def', 'mag', 'mdef', 'agi', 'luk', 'con', 'wil'] as const
+function captureBuildLock(p: Player): NonNullable<GameState['lockedBuild']> {
+  const stats: Record<string, number> = {}
+  for (const k of BUILD_LOCK_KEYS) stats[k] = (p as unknown as Record<string, number>)[k] || 0
+  return { stats, skills: [...(p.skills || [])], mods: { ...getPlayerMods().combat } }
+}
+useGameStore.subscribe((s) => {
+  const locked = s.inCombat || s.isAutoExploring || s.riftInBattle || s.lawfulInBattle
+  if (locked && !s.lockedBuild && s.player) {
+    useGameStore.setState({ lockedBuild: captureBuildLock(s.player) })
+  } else if (!locked && s.lockedBuild) {
+    useGameStore.setState({ lockedBuild: null, freshBuildPending: true })
+  }
+})
 
 // ─── Starter Items ───
 function getStarterItems(classId: string): Item[] {

@@ -22,10 +22,12 @@ export async function battleStart(
   layer: number,
   player: BattlePlayerInit,
   enemies: BattleEnemyInit[],
+  freshBuild = false,
 ): Promise<string> {
   const r = await apiClient.battle.start.mutate({
     token: getToken(), mode, layer,
     player,
+    freshBuild,
     enemies: enemies as never,
     dropTables: enemies.map((e) => ({ enemyId: e.id, dropTable: e.dropTable as never })),
   })
@@ -88,10 +90,14 @@ export async function runServerBattle(opts: {
   const gs = useGameStore.getState()
   const player0 = gs.player!
 
-  // 开战：属性由服务端按存档重算，客户端只登记敌人与当前血蓝
+  // 开战：属性由服务端按构筑快照计算，客户端只登记敌人与当前血蓝。
+  // freshBuildPending（初始/切换玩法/停止战斗后为 true）→ 通知服务端重建构筑缓存，
+  // 否则同一会话内沿用缓存（会话内换装/调技能/改天赋不影响本场战斗）
+  const freshBuild = gs.freshBuildPending
+  if (freshBuild) useGameStore.setState({ freshBuildPending: false })
   const battleId = await battleStart(mode, layer, {
     hp: player0.hp, mp: player0.mp,
-  }, enemies)
+  }, enemies, freshBuild)
 
   let victory = false
   let expGain = 0

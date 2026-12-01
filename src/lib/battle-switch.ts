@@ -18,11 +18,11 @@ export function confirmSwitchBattle(target: 'explore' | 'lawful' | 'rift' | 'wee
   // 残留的持久化状态（如刷新后 isAutoExploring 仍为 true 但 battleMode 已丢失）：
   // 直接清理旧战斗标记并放行，否则旧探索循环会继续清掉新战斗的敌人
   if (!cur) {
-    useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, inCombat: false })
+    useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, inCombat: false, freshBuildPending: true })
     return true
   }
   if (!window.confirm(`当前正在「${MODE_NAMES[cur]}」战斗中，是否结束它并切换为「${MODE_NAMES[target]}」？`)) return false
-  useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, battleMode: target })
+  useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, battleMode: target, freshBuildPending: true })
   return true
 }
 
@@ -33,11 +33,17 @@ export function confirmSwitchBattle(target: 'explore' | 'lawful' | 'rift' | 'wee
 export function snapshotBattleStats() {
   const gs = useGameStore.getState()
   const p = gs.player!
+  // 构筑锁定：战斗会话期间一律使用开战时冻结的属性/技能/修正，
+  // 会话内的换装、调技能、改天赋要等停止战斗或切换玩法后才生效
+  const lk = gs.lockedBuild
+  const st = lk?.stats
   return {
-    atk: p.atk, def: p.def, mag: p.mag, mdef: p.mdef, agi: p.agi, luk: p.luk,
-    con: p.con || 0, wil: p.wil || 0, maxHp: p.maxHp, maxMp: p.maxMp,
-    skills: p.skills, element: p.element || 'none',
-    mods: getPlayerMods().combat,
+    atk: st?.atk ?? p.atk, def: st?.def ?? p.def, mag: st?.mag ?? p.mag, mdef: st?.mdef ?? p.mdef,
+    agi: st?.agi ?? p.agi, luk: st?.luk ?? p.luk,
+    con: st?.con ?? p.con ?? 0, wil: st?.wil ?? p.wil ?? 0,
+    maxHp: st?.maxHp ?? p.maxHp, maxMp: st?.maxMp ?? p.maxMp,
+    skills: lk?.skills ?? p.skills, element: p.element || 'none',
+    mods: lk?.mods ?? getPlayerMods().combat,
   }
 }
 export type BattleSnap = ReturnType<typeof snapshotBattleStats>

@@ -44,7 +44,7 @@ export default function Talents() {
   const renderNode = (n: TalentNode, branchId: string, branchTheme: string) => {
     const rank = ranks[n.id] || 0
     const err = canLearnTalent(ranks, player.classId, n.id, available)
-    const learnable = !err && !inCombat
+    const learnable = !err
     const maxed = rank >= n.maxRank
     const tierLocked = (getBranchSpent(ranks, player.classId, branchId) < tierGate(n.tier))
     return (
@@ -86,7 +86,7 @@ export default function Talents() {
             {t('可用天赋点')} <span className="font-bold" style={{ color: available > 0 ? 'var(--accent)' : 'var(--text-muted)' }}>{available}</span>
             <span style={{ color: 'var(--text-muted)' }}>{t('（每级 +1，当前 Lv.{lv}）', { lv: player.level })}</span>
           </span>
-          <button onClick={respec} disabled={spent === 0 || inCombat}
+          <button onClick={respec} disabled={spent === 0}
             className="flex items-center gap-1 rounded border px-2 py-1 text-[11px] disabled:opacity-40"
             style={{ borderColor: 'var(--border-color)', color: 'var(--text-muted)' }}>
             <RotateCcw size={11} /> {t('洗点 {n} 金', { n: respecCost })}
@@ -95,8 +95,8 @@ export default function Talents() {
       </div>
 
       {inCombat && (
-        <div className="flex-shrink-0 rounded border px-3 py-1.5 text-[11px]" style={{ borderColor: '#F85149', color: '#F85149' }}>
-          {t('战斗中无法修改天赋')}
+        <div className="flex-shrink-0 rounded border px-3 py-1.5 text-[11px]" style={{ borderColor: '#C9A84C', color: '#C9A84C' }}>
+          {t('战斗会话中 · 天赋修改已保存，将在停止战斗或切换玩法后生效')}
         </div>
       )}
       {msg && (

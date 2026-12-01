@@ -67392,8 +67392,31 @@ async function abandonBattle(username) {
   }
 }
 
-// api/routers/battle-router.ts
+// api/services/build-lock-service.ts
+init_redis_service();
 init_character_service();
+var BUILD_TTL = 7200;
+var bkey = (username) => `build:${username.toLowerCase()}`;
+async function getBuildSnapshot(username, fresh) {
+  const redis2 = getRedis();
+  if (!fresh) {
+    try {
+      const raw2 = await redis2.get(bkey(username));
+      if (raw2) return JSON.parse(raw2);
+    } catch {
+    }
+  }
+  const snap = await computeCharacterSnapshot(username);
+  if (snap) {
+    try {
+      await redis2.setex(bkey(username), BUILD_TTL, JSON.stringify(snap));
+    } catch {
+    }
+  }
+  return snap;
+}
+
+// api/routers/battle-router.ts
 var statusSchema = external_exports.object({ id: external_exports.string(), name: external_exports.string(), kind: external_exports.string(), turns: external_exports.number() });
 var combatantSchema = external_exports.object({
   id: external_exports.string(),
@@ -67445,11 +67468,14 @@ var battleRouter = createRouter({
     layer: external_exports.number().int().min(1).max(999999),
     // 角色属性一律以服务端存档重算为准；客户端只报当前血蓝（会被钳制到服务端上限）
     player: external_exports.object({ hp: external_exports.number().min(0), mp: external_exports.number().min(0) }),
+    // 构筑锁定：true 时重建战斗构筑快照（切换玩法/停止战斗后的首场战斗）；
+    // 同一会话内的连续战斗省略此标记，沿用缓存快照（会话内换装不生效）
+    freshBuild: external_exports.boolean().optional(),
     enemies: external_exports.array(combatantSchema).min(1).max(6),
     dropTables: external_exports.array(external_exports.object({ enemyId: external_exports.string(), dropTable: external_exports.array(external_exports.any()).nullish() })).optional()
   })).mutation(async ({ input }) => {
     const username = await auth2(input.token);
-    const snap = await computeCharacterSnapshot(username);
+    const snap = await getBuildSnapshot(username, input.freshBuild);
     if (!snap) {
       throw new TRPCError({ code: "BAD_REQUEST", message: "NO_CHARACTER" });
     }

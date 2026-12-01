@@ -133,16 +133,19 @@ export default function Inventory() {
 
   const handleEquip = async (item: Item) => {
     if (item.type !== 'equipment') return
-    if (store.inCombat) { setUseMsg('战斗中无法更换装备'); return }
+    // 构筑锁定：战斗会话中允许换装，但当前战斗仍按开战时构筑结算
+    const locked = useGameStore.getState().lockedBuild != null
     const r = await charApi.equip(item.uid)
     if (!r.success) setUseMsg(r.message)
+    else if (locked) setUseMsg('已更换装备 · 当前战斗仍按开战时构筑结算，停止战斗或切换玩法后生效')
     setSelectedItem(null)
   }
 
   const handleUnequip = async (slot: string) => {
-    if (store.inCombat) { setUseMsg('战斗中无法卸下装备'); return }
+    const locked = useGameStore.getState().lockedBuild != null
     const r = await charApi.unequip(slot)
     if (!r.success) setUseMsg(r.message)
+    else if (locked) setUseMsg('已卸下装备 · 当前战斗仍按开战时构筑结算，停止战斗或切换玩法后生效')
   }
 
   const handleUse = async (item: Item) => {

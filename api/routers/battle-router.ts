@@ -3,7 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery } from "../middleware";
 import { requireAccount } from "../services/auth-service";
 import { startBattle, tickBattle, abandonBattle } from "../services/battle-service";
-import { computeCharacterSnapshot } from "../services/character-service";
+import { getBuildSnapshot } from "../services/build-lock-service";
 import { getDailyModifiers } from "../services/daily-service";
 import type { Combatant } from "../services/combat-service";
 
@@ -43,13 +43,17 @@ export const battleRouter = createRouter({
       layer: z.number().int().min(1).max(999999),
       // 角色属性一律以服务端存档重算为准；客户端只报当前血蓝（会被钳制到服务端上限）
       player: z.object({ hp: z.number().min(0), mp: z.number().min(0) }),
+      // 构筑锁定：true 时重建战斗构筑快照（切换玩法/停止战斗后的首场战斗）；
+      // 同一会话内的连续战斗省略此标记，沿用缓存快照（会话内换装不生效）
+      freshBuild: z.boolean().optional(),
       enemies: z.array(combatantSchema).min(1).max(6),
       dropTables: z.array(z.object({ enemyId: z.string(), dropTable: z.array(z.any()).nullish() })).optional(),
     }))
     .mutation(async ({ input }) => {
       const username = await auth(input.token);
       // 服务端角色快照：基础成长 + 等阶 + 装备（含未达标惩罚）+ 套装 + 天赋
-      const snap = await computeCharacterSnapshot(username);
+      // 构筑锁定：会话内复用 Redis 缓存快照；freshBuild 或缓存缺失时重算
+      const snap = await getBuildSnapshot(username, input.freshBuild);
       if (!snap) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "NO_CHARACTER" });
       }
