@@ -10,6 +10,15 @@ import BattleStage from '@/components/BattleStage'
 // Skill name mapping - loaded from config
 /** 药水冷却回合数：防止自动喝药无 CD 每回合连喝 */
 const POTION_COOLDOWN_ROUNDS = 3
+
+/** 自动喝药可选品质 → 显示名（与 items.json 药水一一对应） */
+export const POTION_QUALITY_OPTIONS: Array<[string, string]> = [
+  ['', '任意（优先小瓶）'],
+  ['common', '小型生命药水'],
+  ['fine', '中型生命药水'],
+  ['rare', '大型生命药水'],
+  ['epic', '特效生命药水'],
+]
 const SKILL_NAMES: Record<string, string> = {
   fireball: '火球术', heal: '治疗术', frostbolt: '寒冰箭', lightning: '闪电链',
   mana_shield: '魔法护盾', meteor: '陨石术', arcane_power: '奥术之力',
@@ -34,6 +43,8 @@ export default function Combat() {
   const autoBattleRef = useRef(autoBattle)
   autoBattleRef.current = autoBattle
   const battleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // 限定品质药水喝完只提示一次（重新补货后重置）
+  const potionEmptyNotifiedRef = useRef(false)
 
   const combatTurn = trpc.game.combatTurn.useMutation()
 
@@ -119,16 +130,24 @@ export default function Combat() {
           const e = (i.effect as any)?.heal ?? (getItemInfo(i.id)?.effect as any)?.heal ?? 0
           return e as number
         }
-        const potion = st0.inventory
+        const wantQ = st0.settings.autoPotionQuality || ''
+        let candidates = st0.inventory
           .filter((i) => i.type === 'consumable' && i.quantity > 0 && healOf(i) > 0)
-          .sort((a, b) => healOf(a) - healOf(b))[0]
+        // 限定品质：只喝选中的药水，喝完则暂停（不降级/升级用其他品质）
+        if (wantQ) candidates = candidates.filter((i) => i.quality === wantQ)
+        const potion = candidates.sort((a, b) => healOf(a) - healOf(b))[0]
         if (potion) {
           const r = st0.useConsumable(potion.uid)
           if (r.success) {
             potionUsedThisTurn = true
+            potionEmptyNotifiedRef.current = false
             store.setPotionCooldown(POTION_COOLDOWN_ROUNDS)
             store.addCombatLog(`⚕ 自动使用 ${potion.name}：${r.message}（药水冷却 ${POTION_COOLDOWN_ROUNDS} 回合）`)
           }
+        } else if (wantQ && !potionEmptyNotifiedRef.current) {
+          potionEmptyNotifiedRef.current = true
+          const label = POTION_QUALITY_OPTIONS.find(([q]) => q === wantQ)?.[1] || wantQ
+          store.addCombatLog(`⚕ 背包里没有${label}，已暂停自动喝药`)
         }
       }
     }

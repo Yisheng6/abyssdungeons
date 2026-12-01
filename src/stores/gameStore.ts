@@ -223,6 +223,8 @@ export interface GameSettings {
   autoPotion?: boolean
   /** 自动喝药 HP 阈值百分比（30/50/70） */
   autoPotionThreshold?: number
+  /** 自动喝药限定品质：''=任意（优先小瓶）；指定品质喝完后暂停喝药 */
+  autoPotionQuality?: string
 }
 
 /** 判断装备是否符合自动分解条件（多条件组合） */
@@ -566,7 +568,7 @@ export const useGameStore = create<GameState>()(
       classSaves: {}, activeClassId: '',
       lastClassSwitch: 0, switchCooldownMs: 5000,
       inventory: [],
-      settings: { autoDisassemble: false, autoDisassembleMaxQuality: 'common', autoDisassembleRules: { ...DEFAULT_DISASSEMBLE_RULES }, autoPotion: false, autoPotionThreshold: 50 },
+      settings: { autoDisassemble: false, autoDisassembleMaxQuality: 'common', autoDisassembleRules: { ...DEFAULT_DISASSEMBLE_RULES }, autoPotion: false, autoPotionThreshold: 50, autoPotionQuality: '' },
       taskState: { ...DEFAULT_TASK_STATE, daily: { ...EMPTY_PROGRESS }, totals: { ...EMPTY_PROGRESS } },
       lawful: { layer: 1, best: 0 },
       rift: { date: '', stage: 1, clearedDate: '' },
