@@ -1,11 +1,30 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router'
-import { ArrowLeft, User, Swords, Shield, Sparkles, Zap, Heart, Brain, Wind, Star, Droplets, Clock, BookOpen, Lock, Crown } from 'lucide-react'
-import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed } from '@/stores/gameStore'
+import { ArrowLeft, User, Swords, Shield, Sparkles, Zap, Heart, Brain, Wind, Star, Droplets, Clock, BookOpen, Lock, Crown, X } from 'lucide-react'
+import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed, type Item } from '@/stores/gameStore'
 import { trpc } from '@/providers/trpc'
-import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES } from '@/lib/catalog'
+import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo } from '@/lib/catalog'
+import { getAffixRollRange, getMainRollRange, applyEnhanceToRange, applyEnhance } from '@/lib/affixes'
 import { charApi } from '@/lib/char-api'
 import { useT } from '@/lib/i18n'
+
+const qualityColors: Record<string, string> = {
+  common: '#8B949E', fine: '#3FB950', rare: '#58A6FF', epic: '#A371F7', legendary: '#C9A84C', mythic: '#F85149', eternal: '#7EE7F5',
+}
+const qualityNames: Record<string, string> = {
+  common: '普通', fine: '精致', rare: '稀有', epic: '史诗', legendary: '传说', mythic: '神话', eternal: '永恒',
+}
+
+/** 词条数值格式化：百分比类显示 +N% */
+function formatAffixValue(stat: string, val: number): string {
+  return PCT_AFFIX_KEYS.has(stat) ? `+${val}%` : `+${val}`
+}
+
+/** roll 区间格式化：百分比类显示 lo%~hi% */
+function formatRollRange(stat: string, range: [number, number]): string {
+  const [lo, hi] = range
+  return PCT_AFFIX_KEYS.has(stat) ? `${lo}%~${hi}%` : `${lo}~${hi}`
+}
 
 // 职业中文名映射
 const CLASS_NAMES: Record<string, string> = {
@@ -25,6 +44,8 @@ export default function CharacterPanel() {
   const [activeTab, setActiveTab] = useState<'stats' | 'skills' | 'equipment' | 'tier' | 'awaken'>('stats')
   const [cooldownLeft, setCooldownLeft] = useState(0)
   const [switchMsg, setSwitchMsg] = useState('')
+  // 装备属性弹窗
+  const [equipDetail, setEquipDetail] = useState<{ slot: string; item: Item } | null>(null)
 
   const classesQuery = trpc.game.getClasses.useQuery()
 
@@ -451,42 +472,34 @@ export default function CharacterPanel() {
             </div>
           )}
 
-          {/* Equipment Tab */}
+          {/* Equipment Tab：卡片只显示装备位与名称，点击弹出属性面板 */}
           {activeTab === 'equipment' && (
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {Object.entries(equipSlotNames).map(([slot, label]) => {
                 const item = store.equipment[slot as keyof Equipment]
-                return (
-                  <div key={slot} className="game-card flex flex-col items-center justify-center py-4 text-center">
-                    <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t(label)}</div>
-                    {item ? (
-                      <>
-                        <div className="text-xs font-bold" style={{ color: 'var(--text-primary)' }}>{getItemDisplayName(item)}</div>
-                        {(() => {
-                          const scale = getEquipScale(item, store.player?.tier || 1, store.player?.level || 1)
-                          const eff = getEffectiveStats(item, scale)
-                          const orig = scale < 1 ? getEffectiveStats(item) : null
-                          return (
-                            <>
-                              {scale < 1 && (
-                                <div className="text-[9px]" style={{ color: '#F85149' }}>{t('解锁 {n}%', { n: Math.round(scale * 100) })}</div>
-                              )}
-                              {Object.entries(eff).map(([s, v]) => (
-                                <div key={s} className="text-[10px]" style={{ color: '#3FB950' }}>
-                                  +{v}{PCT_AFFIX_KEYS.has(s) ? '%' : ''} {t(statNames[s] || STAT_NAMES[s] || s)}
-                                  {orig && orig[s] !== undefined && orig[s] !== v && (
-                                    <span style={{ color: 'var(--text-muted)' }}>{t('（原+{v}）', { v: orig[s] })}</span>
-                                  )}
-                                </div>
-                              ))}
-                            </>
-                          )
-                        })()}
-                      </>
-                    ) : (
+                if (!item) {
+                  return (
+                    <div key={slot} className="game-card flex flex-col items-center justify-center py-4 text-center">
+                      <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t(label)}</div>
                       <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>{t('未装备')}</div>
+                    </div>
+                  )
+                }
+                const scale = getEquipScale(item, store.player?.tier || 1, store.player?.level || 1)
+                return (
+                  <button key={slot}
+                    onClick={() => setEquipDetail({ slot, item })}
+                    className="game-card flex cursor-pointer flex-col items-center justify-center py-4 text-center transition-all hover:scale-[1.03]"
+                    style={{ borderColor: qualityColors[item.quality] }}>
+                    <div className="mb-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t(label)}</div>
+                    <div className="text-xs font-bold" style={{ color: qualityColors[item.quality] }}>{getItemDisplayName(item)}</div>
+                    {item.setId && getSetInfo(item.setId) && (
+                      <div className="mt-0.5 text-[10px]" style={{ color: '#C9A84C' }}>{getSetInfo(item.setId)!.name}</div>
                     )}
-                  </div>
+                    {scale < 1 && (
+                      <div className="text-[9px]" style={{ color: '#F85149' }}>{t('解锁 {n}%', { n: Math.round(scale * 100) })}</div>
+                    )}
+                  </button>
                 )
               })}
             </div>
@@ -690,6 +703,97 @@ export default function CharacterPanel() {
             )
           })()}
         </div>
+      {/* 装备属性弹窗：点击已装备卡片弹出完整属性 */}
+      {equipDetail && (() => {
+        const { slot, item } = equipDetail
+        const pTier = store.player?.tier || 1
+        const pLevel = store.player?.level || 1
+        const scale = getEquipScale(item, pTier, pLevel)
+        const eff = getEffectiveStats(item, scale)
+        const orig = scale < 1 ? getEffectiveStats(item) : null
+        const affixes = item.affixes || {}
+        const mainStats = Object.entries(eff).filter(([s, v]) => !(s in affixes) && v !== 0)
+        const enhLv = item.enhanceLevel || 0
+        const baseStats = getItemInfo(item.id)?.stats || {}
+        const mainRange = (stat: string): [number, number] | null => {
+          const b = baseStats[stat]
+          return b ? applyEnhanceToRange(getMainRollRange(b), enhLv) : null
+        }
+        const affixRange = (stat: string): [number, number] | null => {
+          const r = getAffixRollRange(stat, item.quality, item.setTier || 1)
+          return r ? applyEnhanceToRange(r, enhLv, stat) : null
+        }
+        const affixStats = Object.entries(affixes).map(([s, v]) => [s, applyEnhance(s, v, enhLv)] as const)
+        const setInfo = item.setId ? getSetInfo(item.setId) : null
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ backgroundColor: 'rgba(0,0,0,0.7)' }}
+            onClick={() => setEquipDetail(null)}>
+            <div className="w-full max-w-sm rounded-lg p-4"
+              style={{ backgroundColor: 'var(--bg-card)', border: `1px solid ${qualityColors[item.quality]}` }}
+              onClick={(e) => e.stopPropagation()}>
+              <div className="mb-1 flex items-start justify-between gap-2">
+                <h3 className="text-base font-bold" style={{ color: qualityColors[item.quality] }}>{getItemDisplayName(item)}</h3>
+                <button onClick={() => setEquipDetail(null)} style={{ color: 'var(--text-muted)' }}><X size={18} /></button>
+              </div>
+              <div className="mb-2 flex flex-wrap gap-1.5">
+                <span className="rounded px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                  {t(equipSlotNames[slot] || slot)}
+                </span>
+                <span className="rounded px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: 'var(--bg-hover)', color: qualityColors[item.quality] }}>
+                  {t(qualityNames[item.quality] || item.quality)}
+                </span>
+                {setInfo && (
+                  <span className="rounded px-1.5 py-0.5 text-[10px] font-medium" style={{ backgroundColor: 'rgba(201,168,76,0.15)', color: '#C9A84C' }}>
+                    {setInfo.name}
+                  </span>
+                )}
+              </div>
+              {scale < 1 && (
+                <div className="mb-2 rounded p-1.5 text-[10px]" style={{ backgroundColor: 'rgba(248,81,73,0.1)', color: '#F85149' }}>
+                  {t('等阶不足：{t} 阶装备 / 当前等阶 {c}，基础属性仅解锁 {n}%（括号内为原属性）', { t: item.setTier || 1, c: pTier, n: Math.round(scale * 100) })}
+                </div>
+              )}
+              {mainStats.map(([stat, val]) => {
+                const r = mainRange(stat)
+                return (
+                  <div key={stat} className="mb-1 text-sm" style={{ color: '#3FB950' }}>
+                    {t(statNames[stat] || STAT_NAMES[stat] || stat)} +{val}
+                    {r && <span className="ml-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>({formatRollRange(stat, r)})</span>}
+                    {orig && orig[stat] !== undefined && orig[stat] !== val && (
+                      <span className="ml-1 text-xs" style={{ color: 'var(--text-muted)' }}>{t('（原 +{v}）', { v: orig[stat] })}</span>
+                    )}
+                  </div>
+                )
+              })}
+              {affixStats.length > 0 && (
+                <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--border-color)' }}>
+                  <div className="mb-1 text-[10px] font-bold" style={{ color: 'var(--text-muted)' }}>{t('随机词条')}</div>
+                  {affixStats.map(([stat, val]) => {
+                    const r = affixRange(stat)
+                    return (
+                      <div key={stat} className="mb-1 text-sm" style={{ color: '#79C0FF' }}>
+                        {t(statNames[stat] || STAT_NAMES[stat] || stat)} {formatAffixValue(stat, val)}
+                        {r && <span className="ml-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>({formatRollRange(stat, r)})</span>}
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+              {setInfo && (
+                <div className="mt-2 rounded p-2 text-xs" style={{ backgroundColor: 'var(--bg-hover)' }}>
+                  <div className="mb-1 font-bold" style={{ color: '#C9A84C' }}>{setInfo.name} {t('套装效果')}</div>
+                  {setInfo.bonus.map((b) => (
+                    <div key={b.pieces} style={{ color: 'var(--text-muted)' }}>
+                      {b.pieces}{t('件')}：{Object.entries(b.stats).map(([k, v]) => `${t(statNames[k] || STAT_NAMES[k] || k)}+${v}`).join('、')}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )
+      })()}
       </div>
     </div>
   )

@@ -163,6 +163,12 @@ const EN: Record<string, string> = {
   '未装备': 'Empty',
   '解锁 {n}%': '{n}% unlocked',
   '（原+{v}）': '(was +{v})',
+  // 装备属性弹窗
+  '随机词条': 'Affixes',
+  '套装效果': 'Set Bonus',
+  '件': 'pc',
+  '（原 +{v}）': '(was +{v})',
+  '等阶不足：{t} 阶装备 / 当前等阶 {c}，基础属性仅解锁 {n}%（括号内为原属性）': 'Tier too low: tier-{t} gear / your tier {c}, base stats only {n}% unlocked (original in brackets)',
   // 等阶
   '当前等阶': 'Current Tier',
   '{n}阶': 'Tier {n}',
