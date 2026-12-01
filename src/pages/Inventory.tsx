@@ -47,6 +47,9 @@ const typeNames: Record<string, string> = {
   equipment: '装备', consumable: '消耗品', material: '材料', skillbook: '技能书', currency: '货币',
 }
 
+/** 装备位展示顺序 */
+const SLOT_ORDER = ['weapon', 'helmet', 'armor', 'leggings', 'boots', 'necklace', 'ring', 'offhand'] as const
+
 const filters = ['全部', '装备', '消耗品', '材料', '技能书'] as const
 const filterTypeMap: Record<string, string> = { '装备': 'equipment', '消耗品': 'consumable', '材料': 'material', '技能书': 'skillbook' }
 
@@ -69,6 +72,8 @@ export default function Inventory() {
   const clearAdvFilter = () => { setFQualities([]); setFSlots([]); setFStats([]); setFSetTier(0); setFSetIds([]); setFEnhance(0) }
   const [selectedItem, setSelectedItem] = useState<Item | null>(null)
   const [useMsg, setUseMsg] = useState('')
+  // 装备位选择弹层：点击空装备位弹出该部位可选装备
+  const [slotPicker, setSlotPicker] = useState<string | null>(null)
   // 批量分解模式：手动点选 / 按筛选条件全选，一次分解多件装备
   const [batchMode, setBatchMode] = useState(false)
   const [selUids, setSelUids] = useState<string[]>([])
@@ -112,10 +117,10 @@ export default function Inventory() {
       return true
     })
 
-  // Equipped items list
-  const equippedItems = Object.entries(equipment)
-    .filter(([, item]) => item !== null)
-    .map(([slot, item]) => ({ slot, item: item! }))
+  // 当前选中物品是否正装备在某个槽位（已装备物品显示「卸下」而非装备/分解/丢弃）
+  const equippedSlotOfSelected = selectedItem
+    ? Object.entries(equipment).find(([, it]) => it?.uid === selectedItem.uid)?.[0]
+    : undefined
 
   const handleEquip = async (item: Item) => {
     if (item.type !== 'equipment') return
@@ -274,29 +279,78 @@ export default function Inventory() {
             </div>
           )}
 
-          {/* Equipped Section */}
-          {equippedItems.length > 0 && (
-            <div className="mb-4">
-              <div className="mb-2 text-xs font-bold" style={{ color: 'var(--accent)' }}>已装备</div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {equippedItems.map(({ slot, item }) => (
-                  <div key={slot} className="game-card flex items-center gap-2 p-2">
-                    <div style={{ color: qualityColors[item.quality] }}>{slotIcons[item.slot || 'weapon']}</div>
+          {/* 装备位：8 个槽位常显；空位点击弹出该部位可选装备，已装备点击查看属性 */}
+          <div className="mb-4">
+            <div className="mb-2 text-xs font-bold" style={{ color: 'var(--accent)' }}>装备位</div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {SLOT_ORDER.map((slot) => {
+                const item = equipment[slot]
+                return (
+                  <button key={slot}
+                    onClick={() => {
+                      if (item) setSelectedItem(item)
+                      else setSlotPicker(slotPicker === slot ? null : slot)
+                    }}
+                    className="game-card relative flex items-center gap-2 p-2 text-left transition-all hover:scale-[1.02]"
+                    style={{ borderColor: slotPicker === slot ? 'var(--accent)' : undefined }}>
+                    <div style={{ color: item ? qualityColors[item.quality] : 'var(--text-muted)' }}>{slotIcons[slot]}</div>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold" style={{ color: qualityColors[item.quality] }}>{getItemDisplayName(item)}</div>
-                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                        {slotNames[slot]}
-                        {item.setId && getSetInfo(item.setId) ? ` · ${getSetInfo(item.setId)!.name}` : ''}
-                      </div>
+                      {item ? (
+                        <>
+                          <div className="truncate text-xs font-bold" style={{ color: qualityColors[item.quality] }}>{getItemDisplayName(item)}</div>
+                          <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                            {slotNames[slot]}
+                            {item.setId && getSetInfo(item.setId) ? ` · ${getSetInfo(item.setId)!.name}` : ''}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{slotNames[slot]}</div>
+                          <div className="text-[10px]" style={{ color: 'var(--text-muted)', opacity: 0.7 }}>空 · 点击装备</div>
+                        </>
+                      )}
                     </div>
-                    <button onClick={() => handleUnequip(slot)} className="ml-1" style={{ color: 'var(--danger)' }}>
-                      <X size={12} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+                    {item && (
+                      <span onClick={(e) => { e.stopPropagation(); void handleUnequip(slot) }}
+                        className="ml-1 cursor-pointer" style={{ color: 'var(--danger)' }}>
+                        <X size={12} />
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
             </div>
-          )}
+
+            {/* 空位装备选择弹层 */}
+            {slotPicker && (() => {
+              const candidates = inventory.filter((i) => i.type === 'equipment' && i.slot === slotPicker)
+              return (
+                <div className="mt-2 rounded-lg p-2" style={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--accent)' }}>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-xs font-bold" style={{ color: 'var(--accent)' }}>选择{slotNames[slotPicker]}</span>
+                    <button onClick={() => setSlotPicker(null)} style={{ color: 'var(--text-muted)' }}><X size={14} /></button>
+                  </div>
+                  {candidates.length === 0 ? (
+                    <div className="py-3 text-center text-xs" style={{ color: 'var(--text-muted)' }}>背包里没有该部位的装备</div>
+                  ) : (
+                    <div className="grid max-h-48 grid-cols-2 gap-1.5 overflow-y-auto sm:grid-cols-4">
+                      {candidates.map((i) => (
+                        <button key={i.uid}
+                          onClick={() => { void handleEquip(i); setSlotPicker(null) }}
+                          className="rounded p-1.5 text-left transition-all hover:scale-[1.02]"
+                          style={{ backgroundColor: 'var(--bg-hover)', border: '1px solid var(--border-color)' }}>
+                          <div className="truncate text-xs font-bold" style={{ color: qualityColors[i.quality] }}>{getItemDisplayName(i)}</div>
+                          <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                            {qualityNames[i.quality]}{i.setId && getSetInfo(i.setId) ? ` · ${getSetInfo(i.setId)!.name}` : ''}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )
+            })()}
+          </div>
 
           {/* 批量分解工具栏 */}
           {batchMode && activeFilter === '装备' && (() => {
@@ -503,10 +557,14 @@ export default function Inventory() {
               </div>
             )}
             <div className="mt-4 flex gap-2">
-              {selectedItem.type === 'equipment' && (
+              {selectedItem.type === 'equipment' && equippedSlotOfSelected && (
+                <button onClick={() => { void handleUnequip(equippedSlotOfSelected); setSelectedItem(null) }}
+                  className="game-btn-primary flex-1 text-xs">卸下</button>
+              )}
+              {selectedItem.type === 'equipment' && !equippedSlotOfSelected && (
                 <button onClick={() => handleEquip(selectedItem)} className="game-btn-primary flex-1 text-xs">装备</button>
               )}
-              {selectedItem.type === 'equipment' && (
+              {selectedItem.type === 'equipment' && !equippedSlotOfSelected && (
                 <button onClick={() => {
                   void charApi.disassemble([selectedItem.uid]).then((r) => {
                     setUseMsg(r.message)
@@ -523,7 +581,9 @@ export default function Inventory() {
               {selectedItem.type === 'skillbook' && (
                 <button onClick={() => handleUse(selectedItem)} className="game-btn-primary flex-1 text-xs">学习</button>
               )}
-              <button onClick={() => { store.removeItem(selectedItem.uid); setSelectedItem(null); }} className="game-btn-secondary text-xs" style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}>丢弃</button>
+              {!equippedSlotOfSelected && (
+                <button onClick={() => { store.removeItem(selectedItem.uid); setSelectedItem(null); }} className="game-btn-secondary text-xs" style={{ color: 'var(--danger)', borderColor: 'var(--danger)' }}>丢弃</button>
+              )}
             </div>
           </div>
         )}
