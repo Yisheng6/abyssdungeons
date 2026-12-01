@@ -126,7 +126,7 @@ export function rollEquipmentInstance(
       }
       const a = pool.splice(idx, 1)[0];
       const raw = a.min + rng() * (a.max - a.min);
-      affixes[a.stat] = Math.max(1, Math.round(raw * (a.scaleTier ? tier : 1) * qMult));
+      affixes[a.stat] = roundAffixValue(a.stat, raw * (a.scaleTier ? tier : 1) * qMult);
     }
   }
 

@@ -5,6 +5,7 @@
 import { getClassById, getTierRules, getItemById, getEquipmentSetById, getGlobalConfig } from "./config-service";
 import { loadState } from "./char-state-service";
 import { getTalentMods } from "../../src/lib/talents";
+import { applyEnhance } from "../../src/lib/affixes";
 import type { Combatant } from "./combat-service";
 
 // 与客户端 gameStore 保持一致：觉醒继承兜底基础（客户端 awaken 使用的静态表）
@@ -65,7 +66,7 @@ export function effectiveStats(item: any, scale: number): Record<string, number>
   for (const [k, v] of Object.entries(item.stats || {})) {
     if (typeof v !== 'number' || !v) continue;
     const sv = scale < 1 ? Math.max(1, Math.round(v * scale)) : v;
-    out[k] = lv > 0 ? sv + Math.ceil(sv * 0.1 * lv) : sv;
+    out[k] = applyEnhance(k, sv, lv);
   }
   for (const gid of item.gems || []) {
     const def = getItemById(gid);
@@ -161,7 +162,7 @@ export function recomputePlayer(p: any, equipment: Record<string, any>, talents?
     const lv = it.enhanceLevel || 0;
     for (const [k, v] of Object.entries(it.affixes || {})) {
       if (typeof v !== 'number') continue;
-      const eff2 = v + (lv > 0 ? Math.ceil(v * 0.1 * lv) : 0);
+      const eff2 = applyEnhance(k, v, lv);
       if (COMBAT_MOD_KEYS.includes(k)) combatMods[k] = (combatMods[k] || 0) + eff2;
       else if (UTILITY_MOD_KEYS.includes(k)) utilityMods[k] = (utilityMods[k] || 0) + eff2;
     }

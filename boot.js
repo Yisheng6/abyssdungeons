@@ -11690,6 +11690,120 @@ var init_talents = __esm({
   }
 });
 
+// src/lib/affixes.ts
+function roundAffixValue2(stat, v) {
+  return PCT_AFFIX_STATS.has(stat) ? Math.max(0.01, round2(v)) : Math.max(1, Math.round(v));
+}
+function applyEnhance(stat, v, lv) {
+  if (lv <= 0) return v;
+  return PCT_AFFIX_STATS.has(stat) ? round2(v * (1 + 0.1 * lv)) : v + Math.ceil(v * 0.1 * lv);
+}
+function getReforgeGoldCost(setTier, quality) {
+  const qMult = QUALITY_MULT2[quality] ?? 1;
+  return Math.round(setTier * 400 * qMult);
+}
+function rollAffixes(mainStats, quality, setTier, diamond, rng = Math.random) {
+  const maxAffixes = QUALITY_MAX_AFFIXES[quality] ?? 0;
+  if (maxAffixes <= 0) return {};
+  const count = diamond ? maxAffixes : 1 + Math.floor(rng() * maxAffixes);
+  const qMult = QUALITY_MULT2[quality] ?? 1;
+  const pool = AFFIX_POOL2.filter((a) => !(a.stat in mainStats));
+  const affixes = {};
+  for (let i = 0; i < count && pool.length > 0; i++) {
+    const tw = pool.reduce((s, a2) => s + a2.weight, 0);
+    let wr = rng() * tw;
+    let idx = 0;
+    for (let j = 0; j < pool.length; j++) {
+      if (wr < pool[j].weight) {
+        idx = j;
+        break;
+      }
+      wr -= pool[j].weight;
+    }
+    const a = pool.splice(idx, 1)[0];
+    const lo = diamond ? 0.6 : 0;
+    const raw2 = a.min + (lo + rng() * (1 - lo)) * (a.max - a.min);
+    affixes[a.stat] = roundAffixValue2(a.stat, raw2 * (a.scaleTier ? setTier : 1) * qMult);
+  }
+  return affixes;
+}
+function extractMainStats(item) {
+  const main = { ...item.stats || {} };
+  for (const [k, v] of Object.entries(item.affixes || {})) {
+    if (k in main) main[k] -= v;
+  }
+  for (const k of Object.keys(main)) {
+    if (!main[k]) delete main[k];
+  }
+  return main;
+}
+var PCT_AFFIX_STATS, round2, AFFIX_POOL2, QUALITY_MULT2, QUALITY_MAX_AFFIXES, REFORGE_DIAMOND_COST;
+var init_affixes = __esm({
+  "src/lib/affixes.ts"() {
+    PCT_AFFIX_STATS = /* @__PURE__ */ new Set([
+      "atkPct",
+      "defPct",
+      "magPct",
+      "mdefPct",
+      "critRate",
+      "critDmg",
+      "lifesteal",
+      "reflect",
+      "expGain",
+      "goldGain",
+      "physRes",
+      "magRes"
+    ]);
+    round2 = (v) => Math.round(v * 100) / 100;
+    AFFIX_POOL2 = [
+      { stat: "hp", min: 10, max: 20, scaleTier: true, weight: 12 },
+      { stat: "mp", min: 6, max: 14, scaleTier: true, weight: 8 },
+      { stat: "atk", min: 2, max: 5, scaleTier: true, weight: 10 },
+      { stat: "def", min: 2, max: 5, scaleTier: true, weight: 10 },
+      { stat: "mag", min: 2, max: 5, scaleTier: true, weight: 10 },
+      { stat: "mdef", min: 2, max: 5, scaleTier: true, weight: 10 },
+      { stat: "agi", min: 1, max: 4, scaleTier: true, weight: 6 },
+      { stat: "luk", min: 1, max: 4, scaleTier: true, weight: 6 },
+      { stat: "con", min: 1, max: 4, scaleTier: true, weight: 6 },
+      { stat: "wil", min: 1, max: 4, scaleTier: true, weight: 6 },
+      { stat: "atkPct", min: 3, max: 9, weight: 8 },
+      { stat: "magPct", min: 3, max: 9, weight: 8 },
+      { stat: "defPct", min: 3, max: 9, weight: 7 },
+      { stat: "mdefPct", min: 3, max: 9, weight: 7 },
+      { stat: "critRate", min: 2, max: 6, weight: 7 },
+      { stat: "critDmg", min: 10, max: 30, weight: 7 },
+      { stat: "lifesteal", min: 2, max: 6, weight: 5 },
+      { stat: "elemDmg", min: 4, max: 12, scaleTier: true, weight: 6 },
+      { stat: "reflect", min: 4, max: 12, weight: 4 },
+      { stat: "physRes", min: 3, max: 9, weight: 5 },
+      { stat: "magRes", min: 3, max: 9, weight: 5 },
+      { stat: "killHeal", min: 8, max: 20, scaleTier: true, weight: 4 },
+      { stat: "killMp", min: 5, max: 12, scaleTier: true, weight: 3 },
+      { stat: "goldGain", min: 5, max: 15, weight: 3 },
+      { stat: "expGain", min: 5, max: 15, weight: 3 }
+    ];
+    QUALITY_MULT2 = {
+      common: 1,
+      fine: 1,
+      rare: 1.2,
+      epic: 1.5,
+      legendary: 1.8,
+      mythic: 2.2,
+      eternal: 2.6
+    };
+    QUALITY_MAX_AFFIXES = {
+      common: 0,
+      fine: 2,
+      rare: 3,
+      epic: 4,
+      legendary: 5,
+      mythic: 6,
+      eternal: 7
+    };
+    REFORGE_DIAMOND_COST = 5;
+  }
+});
+
 // api/services/character-service.ts
 var character_service_exports = {};
 __export(character_service_exports, {
@@ -11730,7 +11844,7 @@ function effectiveStats(item, scale2) {
   for (const [k, v] of Object.entries(item.stats || {})) {
     if (typeof v !== "number" || !v) continue;
     const sv = scale2 < 1 ? Math.max(1, Math.round(v * scale2)) : v;
-    out[k] = lv > 0 ? sv + Math.ceil(sv * 0.1 * lv) : sv;
+    out[k] = applyEnhance(k, sv, lv);
   }
   for (const gid of item.gems || []) {
     const def = getItemById(gid);
@@ -11810,7 +11924,7 @@ function recomputePlayer(p, equipment, talents) {
     const lv = it.enhanceLevel || 0;
     for (const [k, v] of Object.entries(it.affixes || {})) {
       if (typeof v !== "number") continue;
-      const eff2 = v + (lv > 0 ? Math.ceil(v * 0.1 * lv) : 0);
+      const eff2 = applyEnhance(k, v, lv);
       if (COMBAT_MOD_KEYS.includes(k)) combatMods[k] = (combatMods[k] || 0) + eff2;
       else if (UTILITY_MOD_KEYS.includes(k)) utilityMods[k] = (utilityMods[k] || 0) + eff2;
     }
@@ -11889,6 +12003,7 @@ var init_character_service = __esm({
     init_config_service();
     init_char_state_service();
     init_talents();
+    init_affixes();
     DEFAULT_CLASS_STATS = {
       warrior: { hp: 150, mp: 30, atk: 15, def: 12, mag: 2, mdef: 8, agi: 6, luk: 5, con: 12, wil: 5 },
       mage: { hp: 80, mp: 100, atk: 5, def: 4, mag: 18, mdef: 12, agi: 7, luk: 8, con: 4, wil: 14 },
@@ -11930,98 +12045,6 @@ var init_tasks = __esm({
       { id: "a_layers_50", scope: "achievement", name: "\u6DF1\u6E0A\u5E38\u5BA2", desc: "\u7D2F\u8BA1\u901A\u5173 50 \u5C42", metric: "layers", target: 50, exp: 2e3 },
       { id: "a_boss_10", scope: "achievement", name: "Boss \u514B\u661F", desc: "\u7D2F\u8BA1\u51FB\u6740 10 \u53EA Boss", metric: "bossKills", target: 10, exp: 1200 }
     ];
-  }
-});
-
-// src/lib/affixes.ts
-function getReforgeGoldCost(setTier, quality) {
-  const qMult = QUALITY_MULT2[quality] ?? 1;
-  return Math.round(setTier * 400 * qMult);
-}
-function rollAffixes(mainStats, quality, setTier, diamond, rng = Math.random) {
-  const maxAffixes = QUALITY_MAX_AFFIXES[quality] ?? 0;
-  if (maxAffixes <= 0) return {};
-  const count = diamond ? maxAffixes : 1 + Math.floor(rng() * maxAffixes);
-  const qMult = QUALITY_MULT2[quality] ?? 1;
-  const pool = AFFIX_POOL2.filter((a) => !(a.stat in mainStats));
-  const affixes = {};
-  for (let i = 0; i < count && pool.length > 0; i++) {
-    const tw = pool.reduce((s, a2) => s + a2.weight, 0);
-    let wr = rng() * tw;
-    let idx = 0;
-    for (let j = 0; j < pool.length; j++) {
-      if (wr < pool[j].weight) {
-        idx = j;
-        break;
-      }
-      wr -= pool[j].weight;
-    }
-    const a = pool.splice(idx, 1)[0];
-    const lo = diamond ? 0.6 : 0;
-    const raw2 = a.min + (lo + rng() * (1 - lo)) * (a.max - a.min);
-    affixes[a.stat] = Math.max(1, Math.round(raw2 * (a.scaleTier ? setTier : 1) * qMult));
-  }
-  return affixes;
-}
-function extractMainStats(item) {
-  const main = { ...item.stats || {} };
-  for (const [k, v] of Object.entries(item.affixes || {})) {
-    if (k in main) main[k] -= v;
-  }
-  for (const k of Object.keys(main)) {
-    if (!main[k]) delete main[k];
-  }
-  return main;
-}
-var AFFIX_POOL2, QUALITY_MULT2, QUALITY_MAX_AFFIXES, REFORGE_DIAMOND_COST;
-var init_affixes = __esm({
-  "src/lib/affixes.ts"() {
-    AFFIX_POOL2 = [
-      { stat: "hp", min: 10, max: 20, scaleTier: true, weight: 12 },
-      { stat: "mp", min: 6, max: 14, scaleTier: true, weight: 8 },
-      { stat: "atk", min: 2, max: 5, scaleTier: true, weight: 10 },
-      { stat: "def", min: 2, max: 5, scaleTier: true, weight: 10 },
-      { stat: "mag", min: 2, max: 5, scaleTier: true, weight: 10 },
-      { stat: "mdef", min: 2, max: 5, scaleTier: true, weight: 10 },
-      { stat: "agi", min: 1, max: 4, scaleTier: true, weight: 6 },
-      { stat: "luk", min: 1, max: 4, scaleTier: true, weight: 6 },
-      { stat: "con", min: 1, max: 4, scaleTier: true, weight: 6 },
-      { stat: "wil", min: 1, max: 4, scaleTier: true, weight: 6 },
-      { stat: "atkPct", min: 3, max: 9, weight: 8 },
-      { stat: "magPct", min: 3, max: 9, weight: 8 },
-      { stat: "defPct", min: 3, max: 9, weight: 7 },
-      { stat: "mdefPct", min: 3, max: 9, weight: 7 },
-      { stat: "critRate", min: 2, max: 6, weight: 7 },
-      { stat: "critDmg", min: 10, max: 30, weight: 7 },
-      { stat: "lifesteal", min: 2, max: 6, weight: 5 },
-      { stat: "elemDmg", min: 4, max: 12, scaleTier: true, weight: 6 },
-      { stat: "reflect", min: 4, max: 12, weight: 4 },
-      { stat: "physRes", min: 3, max: 9, weight: 5 },
-      { stat: "magRes", min: 3, max: 9, weight: 5 },
-      { stat: "killHeal", min: 8, max: 20, scaleTier: true, weight: 4 },
-      { stat: "killMp", min: 5, max: 12, scaleTier: true, weight: 3 },
-      { stat: "goldGain", min: 5, max: 15, weight: 3 },
-      { stat: "expGain", min: 5, max: 15, weight: 3 }
-    ];
-    QUALITY_MULT2 = {
-      common: 1,
-      fine: 1,
-      rare: 1.2,
-      epic: 1.5,
-      legendary: 1.8,
-      mythic: 2.2,
-      eternal: 2.6
-    };
-    QUALITY_MAX_AFFIXES = {
-      common: 0,
-      fine: 2,
-      rare: 3,
-      epic: 4,
-      legendary: 5,
-      mythic: 6,
-      eternal: 7
-    };
-    REFORGE_DIAMOND_COST = 5;
   }
 });
 
@@ -65049,7 +65072,7 @@ function rollEquipmentInstance(base, rng = Math.random) {
       }
       const a = pool.splice(idx, 1)[0];
       const raw2 = a.min + rng() * (a.max - a.min);
-      affixes[a.stat] = Math.max(1, Math.round(raw2 * (a.scaleTier ? tier : 1) * qMult));
+      affixes[a.stat] = roundAffixValue(a.stat, raw2 * (a.scaleTier ? tier : 1) * qMult);
     }
   }
   const stats = { ...main };

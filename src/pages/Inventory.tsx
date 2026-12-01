@@ -4,7 +4,7 @@ import { ArrowLeft, Package, Beaker, Shield, Swords, Heart, Wind, Star, Droplets
 import { useGameStore, type Item, getEffectiveStats, getEquipScale, getItemDisplayName, getDisassembleGold, PCT_AFFIX_KEYS } from '@/stores/gameStore'
 import { charApi } from '@/lib/char-api'
 import { loadCatalogs, onCatalogLoaded, getSetInfo, getSkillInfo, getAllSets, getItemInfo } from '@/lib/catalog'
-import { getAffixRollRange, getMainRollRange, applyEnhanceToRange } from '@/lib/affixes'
+import { getAffixRollRange, getMainRollRange, applyEnhanceToRange, applyEnhance } from '@/lib/affixes'
 
 const qualityColors: Record<string, string> = {
   common: '#8B949E', fine: '#3FB950', rare: '#58A6FF', epic: '#A371F7', legendary: '#C9A84C', mythic: '#F85149', eternal: '#7EE7F5',
@@ -506,11 +506,11 @@ export default function Inventory() {
               // 副词条 roll 区间：词条池 min~max × 阶级 × 品质倍率，随强化同步放大
               const affixRange = (stat: string): [number, number] | null => {
                 const r = getAffixRollRange(stat, selectedItem.quality, selectedItem.setTier || 1)
-                return r ? applyEnhanceToRange(r, enhLv) : null
+                return r ? applyEnhanceToRange(r, enhLv, stat) : null
               }
               const affixStats = Object.entries(affixes).map(([s, v]) => {
                 const lv = selectedItem.enhanceLevel || 0
-                return [s, v + (lv > 0 ? Math.ceil(v * 0.1 * lv) : 0)] as const
+                return [s, applyEnhance(s, v, lv)] as const
               })
               return (
                 <>

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { computeSetBonuses, getSkillInfo, getItemInfo, getEquipRules } from '@/lib/catalog'
 import { getSpentTalentPoints, canLearnTalent, getRespecCost, getTalentMods, mergeMods } from '@/lib/talents'
-import { QUALITY_MAX_AFFIXES, REFORGE_DIAMOND_COST, getReforgeGoldCost, rollAffixes, extractMainStats } from '@/lib/affixes'
+import { QUALITY_MAX_AFFIXES, REFORGE_DIAMOND_COST, getReforgeGoldCost, rollAffixes, extractMainStats, PCT_AFFIX_STATS, applyEnhance } from '@/lib/affixes'
 
 // ─── Types ───
 
@@ -130,7 +130,7 @@ export function getEffectiveStats(item: Item, scale = 1): Record<string, number>
   const out: Record<string, number> = {}
   for (const [k, v] of Object.entries(item.stats || {})) {
     const sv = scale < 1 ? Math.max(1, Math.round(v * scale)) : v
-    out[k] = lv > 0 ? sv + Math.ceil(sv * 0.1 * lv) : sv
+    out[k] = applyEnhance(k, sv, lv)
   }
   for (const [k, v] of Object.entries(getGemStats(item))) {
     out[k] = (out[k] || 0) + v
@@ -149,10 +149,7 @@ export function getItemDisplayName(item: Item): string {
 }
 
 /** 词条是否为百分比类型（显示 +N%） */
-export const PCT_AFFIX_KEYS = new Set([
-  'atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg',
-  'lifesteal', 'reflect', 'expGain', 'goldGain', 'physRes', 'magRes',
-])
+export const PCT_AFFIX_KEYS = PCT_AFFIX_STATS
 
 /** 战斗修正类词条键（传入 combatTurn 的 player.mods） */
 const COMBAT_MOD_KEYS = ['atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg', 'lifesteal', 'reflect', 'elemDmg', 'physRes', 'magRes']
@@ -167,7 +164,7 @@ export function getEquipmentAffixMods(equipment: Equipment): { combat: Record<st
     if (!item?.affixes) continue
     const lv = item.enhanceLevel || 0
     for (const [k, v] of Object.entries(item.affixes)) {
-      const eff = v + (lv > 0 ? Math.ceil(v * 0.1 * lv) : 0)
+      const eff = applyEnhance(k, v, lv)
       if (COMBAT_MOD_KEYS.includes(k)) combat[k] = (combat[k] || 0) + eff
       else if (UTILITY_MOD_KEYS.includes(k)) utility[k] = (utility[k] || 0) + eff
     }

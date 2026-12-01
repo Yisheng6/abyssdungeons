@@ -7,6 +7,26 @@
 
 export interface AffixDef { stat: string; min: number; max: number; scaleTier?: boolean; weight: number }
 
+/** 百分比类词条（roll 与强化保留两位小数；其余词条保持整数） */
+export const PCT_AFFIX_STATS = new Set([
+  'atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg',
+  'lifesteal', 'reflect', 'expGain', 'goldGain', 'physRes', 'magRes',
+]);
+
+/** 保留两位小数 */
+export const round2 = (v: number): number => Math.round(v * 100) / 100;
+
+/** 词条 roll 后取整规则：百分比两位小数，其余整数 */
+export function roundAffixValue(stat: string, v: number): number {
+  return PCT_AFFIX_STATS.has(stat) ? Math.max(0.01, round2(v)) : Math.max(1, Math.round(v));
+}
+
+/** 强化加成：每级 +10%。百分比词条按乘法保留两位小数，其余按原整数规则 */
+export function applyEnhance(stat: string, v: number, lv: number): number {
+  if (lv <= 0) return v;
+  return PCT_AFFIX_STATS.has(stat) ? round2(v * (1 + 0.1 * lv)) : v + Math.ceil(v * 0.1 * lv);
+}
+
 export const AFFIX_POOL: AffixDef[] = [
   { stat: 'hp', min: 10, max: 20, scaleTier: true, weight: 12 },
   { stat: 'mp', min: 6, max: 14, scaleTier: true, weight: 8 },
@@ -83,17 +103,20 @@ export function rollAffixes(
     const a = pool.splice(idx, 1)[0];
     const lo = diamond ? 0.6 : 0;
     const raw = a.min + (lo + rng() * (1 - lo)) * (a.max - a.min);
-    affixes[a.stat] = Math.max(1, Math.round(raw * (a.scaleTier ? setTier : 1) * qMult));
+    affixes[a.stat] = roundAffixValue(a.stat, raw * (a.scaleTier ? setTier : 1) * qMult);
   }
   return affixes;
 }
 
-/** 副词条 roll 区间（不含强化加成）；stat 不在词条池时返回 null */
+/** 副词条 roll 区间（不含强化加成）；stat 不在词条池时返回 null。百分比词条为两位小数区间 */
 export function getAffixRollRange(stat: string, quality: string, setTier: number): [number, number] | null {
   const def = AFFIX_POOL.find((a) => a.stat === stat);
   if (!def) return null;
   const qMult = QUALITY_MULT[quality] ?? 1;
   const t = def.scaleTier ? Math.max(1, setTier || 1) : 1;
+  if (PCT_AFFIX_STATS.has(stat)) {
+    return [Math.max(0.01, round2(def.min * t * qMult)), Math.max(0.01, round2(def.max * t * qMult))];
+  }
   return [
     Math.max(1, Math.round(def.min * t * qMult)),
     Math.max(1, Math.round(def.max * t * qMult)),
@@ -105,9 +128,12 @@ export function getMainRollRange(base: number): [number, number] {
   return [Math.max(1, Math.round(base * 0.9)), Math.max(1, Math.round(base * 1.1))];
 }
 
-/** 强化加成对区间的同步换算（与 getEffectiveStats 的 v + ceil(v×0.1×lv) 一致） */
-export function applyEnhanceToRange(range: [number, number], lv: number): [number, number] {
+/** 强化加成对区间的同步换算（与 applyEnhance 一致）；stat 为百分比词条时按乘法保留小数 */
+export function applyEnhanceToRange(range: [number, number], lv: number, stat?: string): [number, number] {
   if (lv <= 0) return range;
+  if (stat && PCT_AFFIX_STATS.has(stat)) {
+    return [applyEnhance(stat, range[0], lv), applyEnhance(stat, range[1], lv)];
+  }
   return [range[0] + Math.ceil(range[0] * 0.1 * lv), range[1] + Math.ceil(range[1] * 0.1 * lv)];
 }
 
