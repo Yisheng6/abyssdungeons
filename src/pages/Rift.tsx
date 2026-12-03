@@ -87,6 +87,10 @@ export default function Rift() {
         if (st.levelUps > 0) addLog(`★ 升级！等级提升 ${st.levelUps} 级，全属性成长 ★`)
         for (const it of st.items) addLog(`获得 ${it.name}×${it.quantity}`)
       }
+      // 谢幕停顿：让最后一击的血条清空/怪物倒下动画播完再进入下一层
+      if (!battleHijacked('rift')) {
+        await new Promise((r) => setTimeout(r, 1600))
+      }
     } finally {
       releaseBattle('rift')
     }

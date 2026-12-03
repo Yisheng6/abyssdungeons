@@ -71,6 +71,10 @@ export default function Weekly() {
         },
       })
       settle = res.settle
+      // 谢幕停顿：让最后一击的结算画面播完再离开战斗舞台
+      if (!battleHijacked('weekly')) {
+        await new Promise((r) => setTimeout(r, 1600))
+      }
     } finally {
       releaseBattle('weekly')
     }
