@@ -18,11 +18,11 @@ export function confirmSwitchBattle(target: 'explore' | 'lawful' | 'rift' | 'wee
   // 残留的持久化状态（如刷新后 isAutoExploring 仍为 true 但 battleMode 已丢失）：
   // 直接清理旧战斗标记并放行，否则旧探索循环会继续清掉新战斗的敌人
   if (!cur) {
-    useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, inCombat: false, freshBuildPending: true })
+    useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, inCombat: false, lockedBuild: null, freshBuildPending: true })
     return true
   }
   if (!window.confirm(`当前正在「${MODE_NAMES[cur]}」战斗中，是否结束它并切换为「${MODE_NAMES[target]}」？`)) return false
-  useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, battleMode: target, freshBuildPending: true })
+  useGameStore.setState({ isAutoExploring: false, lawfulInBattle: false, riftInBattle: false, battleMode: target, lockedBuild: null, freshBuildPending: true })
   return true
 }
 

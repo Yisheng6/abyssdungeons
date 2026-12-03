@@ -365,7 +365,7 @@ export default function CharacterPanel() {
                 const pctRows = ([['atkPct', '攻击力', player.atk], ['defPct', '防御力', player.def], ['magPct', '魔法力', player.mag], ['mdefPct', '魔防', player.mdef]] as const)
                   .filter(([k]) => (cm[k] || 0) > 0)
                   .map(([k, name, base]) => ({ key: k, label: t('{name}（词条 +{n}%）', { name: t(name), n: cm[k] }), value: `${base} → ${Math.floor(base * (1 + (cm[k] || 0) / 100))}` }))
-                const combatNames: Record<string, string> = { critRate: '暴击率', critDmg: '暴击伤害', lifesteal: '吸血', reflect: '反伤', elemDmg: '附加元素伤害', physRes: '物理异常抗性（词条）', magRes: '精神异常抗性（词条）' }
+                const combatNames: Record<string, string> = { critRate: '暴击率', critDmg: '暴击伤害', comboRate: '连击率', lifesteal: '吸血', reflect: '反伤', elemDmg: '附加元素伤害', physRes: '物理异常抗性（词条）', magRes: '精神异常抗性（词条）' }
                 const utilNames: Record<string, string> = { expGain: '经验获取', goldGain: '金币获取', killHeal: '击杀回血', killMp: '击杀回蓝' }
                 const combatRows = Object.entries(combatNames).filter(([k]) => (cm[k] || 0) > 0)
                   .map(([k, name]) => ({ key: k, label: t(name), value: PCT_AFFIX_KEYS.has(k) ? `+${cm[k]}%` : `+${cm[k]}` }))

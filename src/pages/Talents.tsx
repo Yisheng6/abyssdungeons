@@ -12,7 +12,7 @@ export default function Talents() {
   const t = useT()
   const player = useGameStore((s) => s.player)
   const talents = useGameStore((s) => s.talents)
-  const inCombat = useGameStore((s) => s.inCombat)
+  const buildLocked = useGameStore((s) => s.lockedBuild != null)
   const [msg, setMsg] = useState('')
 
   if (!player) {
@@ -94,7 +94,7 @@ export default function Talents() {
         </div>
       </div>
 
-      {inCombat && (
+      {buildLocked && (
         <div className="flex-shrink-0 rounded border px-3 py-1.5 text-[11px]" style={{ borderColor: '#C9A84C', color: '#C9A84C' }}>
           {t('战斗会话中 · 天赋修改已保存，将在停止战斗或切换玩法后生效')}
         </div>

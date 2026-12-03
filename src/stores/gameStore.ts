@@ -152,7 +152,7 @@ export function getItemDisplayName(item: Item): string {
 export const PCT_AFFIX_KEYS = PCT_AFFIX_STATS
 
 /** 战斗修正类词条键（传入 combatTurn 的 player.mods） */
-const COMBAT_MOD_KEYS = ['atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg', 'lifesteal', 'reflect', 'elemDmg', 'physRes', 'magRes']
+const COMBAT_MOD_KEYS = ['atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg', 'comboRate', 'lifesteal', 'reflect', 'elemDmg', 'physRes', 'magRes']
 /** 收益类词条键（经验/金币/击杀回复） */
 const UTILITY_MOD_KEYS = ['expGain', 'goldGain', 'killHeal', 'killMp']
 
@@ -169,6 +169,8 @@ export function getEquipmentAffixMods(equipment: Equipment): { combat: Record<st
       else if (UTILITY_MOD_KEYS.includes(k)) utility[k] = (utility[k] || 0) + eff
     }
   }
+  // 连击率全身聚合后仍封顶 30%（设计区间 10%~30%）
+  if (combat.comboRate) combat.comboRate = Math.min(30, combat.comboRate)
   return { combat, utility }
 }
 
@@ -273,7 +275,7 @@ export const SLOT_NAMES: Record<string, string> = {
 export const STAT_NAMES: Record<string, string> = {
   hp: '生命值', mp: '法力值', atk: '攻击力', def: '防御力', mag: '魔法力', mdef: '魔防', agi: '敏捷', luk: '幸运', con: '体质', wil: '意志',
   atkPct: '攻击力%', defPct: '防御力%', magPct: '魔法力%', mdefPct: '魔防%',
-  critRate: '暴击率', critDmg: '暴击伤害', lifesteal: '吸血', reflect: '反伤', elemDmg: '附加元素伤害',
+  critRate: '暴击率', critDmg: '暴击伤害', comboRate: '连击率', lifesteal: '吸血', reflect: '反伤', elemDmg: '附加元素伤害',
   expGain: '经验获取', goldGain: '金币获取', killHeal: '击杀回血', killMp: '击杀回蓝',
   physRes: '物理异常抗性', magRes: '精神异常抗性',
 }
@@ -1652,12 +1654,32 @@ function captureBuildLock(p: Player): NonNullable<GameState['lockedBuild']> {
   for (const k of BUILD_LOCK_KEYS) stats[k] = (p as unknown as Record<string, number>)[k] || 0
   return { stats, skills: [...(p.skills || [])], mods: { ...getPlayerMods().combat } }
 }
+// 连续两场战斗之间会有短暂的标记间隙（战斗结束 → 下一场开战），
+// 这里加解锁宽限：只有所有战斗标记持续清零超过宽限期，才认为本次玩法会话结束。
+// 切换玩法时 confirmSwitchBattle 会主动清空 lockedBuild，因此跨玩法仍即时换构筑。
+const BUILD_UNLOCK_GRACE_MS = 2500
+let buildUnlockTimer: ReturnType<typeof setTimeout> | null = null
 useGameStore.subscribe((s) => {
   const locked = s.inCombat || s.isAutoExploring || s.riftInBattle || s.lawfulInBattle
-  if (locked && !s.lockedBuild && s.player) {
-    useGameStore.setState({ lockedBuild: captureBuildLock(s.player) })
-  } else if (!locked && s.lockedBuild) {
-    useGameStore.setState({ lockedBuild: null, freshBuildPending: true })
+  if (locked) {
+    if (buildUnlockTimer) {
+      clearTimeout(buildUnlockTimer)
+      buildUnlockTimer = null
+    }
+    if (!s.lockedBuild && s.player) {
+      useGameStore.setState({ lockedBuild: captureBuildLock(s.player) })
+    }
+    return
+  }
+  if (s.lockedBuild && !buildUnlockTimer) {
+    buildUnlockTimer = setTimeout(() => {
+      buildUnlockTimer = null
+      const cur = useGameStore.getState()
+      const stillLocked = cur.inCombat || cur.isAutoExploring || cur.riftInBattle || cur.lawfulInBattle
+      if (!stillLocked && cur.lockedBuild) {
+        useGameStore.setState({ lockedBuild: null, freshBuildPending: true })
+      }
+    }, BUILD_UNLOCK_GRACE_MS)
   }
 })
 

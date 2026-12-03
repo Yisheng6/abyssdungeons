@@ -151,7 +151,7 @@ const EN: Record<string, string> = {
   '{name}（词条 +{n}%）': '{name} (affix +{n}%)',
   '战斗特效': 'Combat Effects',
   '收益加成': 'Gain Bonuses',
-  '暴击率': 'Crit Rate', '暴击伤害': 'Crit Damage', '吸血': 'Lifesteal',
+  '暴击率': 'Crit Rate', '暴击伤害': 'Crit Damage', '连击率': 'Combo Rate', '吸血': 'Lifesteal',
   '反伤': 'Reflect', '附加元素伤害': 'Bonus Elemental Damage',
   '物理异常抗性（词条）': 'Phys Resist (affix)', '精神异常抗性（词条）': 'Mental Resist (affix)',
   '经验获取': 'EXP Gain', '金币获取': 'Gold Gain', '击杀回血': 'Heal on Kill', '击杀回蓝': 'MP on Kill',

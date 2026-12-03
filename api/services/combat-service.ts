@@ -49,7 +49,7 @@ export interface Combatant {
   /** 装备词条提供的战斗修正（仅玩家携带，数值为百分比点数或固定值） */
   mods?: {
     atkPct?: number; defPct?: number; magPct?: number; mdefPct?: number;
-    critRate?: number; critDmg?: number; lifesteal?: number; reflect?: number;
+    critRate?: number; critDmg?: number; comboRate?: number; lifesteal?: number; reflect?: number;
     elemDmg?: number; physRes?: number; magRes?: number;
   };
   skills: string[];
@@ -369,6 +369,13 @@ export function resolveCombat(
               player.hp = Math.min(player.maxHp, player.hp + heal);
               logs.push(`吸血效果恢复了你 ${heal} 点生命。`);
             }
+          }
+          // 连击词条：仅普通攻击触发，追加一次 60% 伤害的攻击；不暴击、不连锁、不重复吸血
+          const comboRate = Math.min(30, (m.comboRate as number) || 0);
+          if (target.hp > 0 && comboRate > 0 && rng.next() < comboRate / 100) {
+            const extra = Math.max(1, Math.floor((effAtk(player) - effDef(target)) * 0.6));
+            target.hp = Math.max(0, target.hp - extra);
+            logs.push(`连击！你追加了一次攻击，对 ${target.name} 造成 ${extra} 点伤害。`);
           }
           if (target.hp <= 0) logs.push(`${target.name} 被击败了！`);
           break;

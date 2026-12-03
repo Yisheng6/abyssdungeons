@@ -10,21 +10,33 @@ export interface AffixDef { stat: string; min: number; max: number; scaleTier?: 
 /** 百分比类词条（roll 与强化保留两位小数；其余词条保持整数） */
 export const PCT_AFFIX_STATS = new Set([
   'atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg',
-  'lifesteal', 'reflect', 'expGain', 'goldGain', 'physRes', 'magRes',
+  'lifesteal', 'reflect', 'expGain', 'goldGain', 'physRes', 'magRes', 'comboRate',
 ]);
+
+/** 词条最终值上限（防止品质/强化把概率类词条推出设计区间） */
+export const AFFIX_VALUE_CAPS: Record<string, number> = {
+  comboRate: 30, // 连击率设计区间 10% ~ 30%
+};
+
+const capAffixValue = (stat: string, v: number): number => {
+  const cap = AFFIX_VALUE_CAPS[stat];
+  return cap == null ? v : Math.min(cap, v);
+};
 
 /** 保留两位小数 */
 export const round2 = (v: number): number => Math.round(v * 100) / 100;
 
-/** 词条 roll 后取整规则：百分比两位小数，其余整数 */
+/** 词条 roll 后取整规则：百分比两位小数，其余整数；再应用最终值上限 */
 export function roundAffixValue(stat: string, v: number): number {
-  return PCT_AFFIX_STATS.has(stat) ? Math.max(0.01, round2(v)) : Math.max(1, Math.round(v));
+  const base = PCT_AFFIX_STATS.has(stat) ? Math.max(0.01, round2(v)) : Math.max(1, Math.round(v));
+  return capAffixValue(stat, base);
 }
 
-/** 强化加成：每级 +10%。百分比词条按乘法保留两位小数，其余按原整数规则 */
+/** 强化加成：每级 +10%。百分比词条按乘法保留两位小数，其余按原整数规则；同样受最终值上限约束 */
 export function applyEnhance(stat: string, v: number, lv: number): number {
-  if (lv <= 0) return v;
-  return PCT_AFFIX_STATS.has(stat) ? round2(v * (1 + 0.1 * lv)) : v + Math.ceil(v * 0.1 * lv);
+  if (lv <= 0) return capAffixValue(stat, v);
+  const out = PCT_AFFIX_STATS.has(stat) ? round2(v * (1 + 0.1 * lv)) : v + Math.ceil(v * 0.1 * lv);
+  return capAffixValue(stat, out);
 }
 
 export const AFFIX_POOL: AffixDef[] = [
@@ -44,6 +56,7 @@ export const AFFIX_POOL: AffixDef[] = [
   { stat: 'mdefPct', min: 3, max: 9, weight: 7 },
   { stat: 'critRate', min: 2, max: 6, weight: 7 },
   { stat: 'critDmg', min: 10, max: 30, weight: 7 },
+  { stat: 'comboRate', min: 10, max: 30, weight: 4 },
   { stat: 'lifesteal', min: 2, max: 6, weight: 5 },
   { stat: 'elemDmg', min: 4, max: 12, scaleTier: true, weight: 6 },
   { stat: 'reflect', min: 4, max: 12, weight: 4 },
@@ -114,12 +127,9 @@ export function getAffixRollRange(stat: string, quality: string, setTier: number
   if (!def) return null;
   const qMult = QUALITY_MULT[quality] ?? 1;
   const t = def.scaleTier ? Math.max(1, setTier || 1) : 1;
-  if (PCT_AFFIX_STATS.has(stat)) {
-    return [Math.max(0.01, round2(def.min * t * qMult)), Math.max(0.01, round2(def.max * t * qMult))];
-  }
   return [
-    Math.max(1, Math.round(def.min * t * qMult)),
-    Math.max(1, Math.round(def.max * t * qMult)),
+    roundAffixValue(stat, def.min * t * qMult),
+    roundAffixValue(stat, def.max * t * qMult),
   ];
 }
 

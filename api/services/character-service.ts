@@ -27,7 +27,7 @@ const CLASS_CON_WIL_GROWTH: Record<string, { con: number; wil: number }> = {
   ranger:   { con: 1, wil: 1 },
 };
 
-export const COMBAT_MOD_KEYS = ['atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg', 'lifesteal', 'reflect', 'elemDmg', 'physRes', 'magRes'];
+export const COMBAT_MOD_KEYS = ['atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg', 'comboRate', 'lifesteal', 'reflect', 'elemDmg', 'physRes', 'magRes'];
 export const UTILITY_MOD_KEYS = ['expGain', 'goldGain', 'killHeal', 'killMp'];
 
 /** 与客户端一致：升级所需经验 */
@@ -177,6 +177,8 @@ export function recomputePlayer(p: any, equipment: Record<string, any>, talents?
   const talentMods = getTalentMods(talents?.[p.classId], p.classId);
   for (const [k, v] of Object.entries(talentMods.combat)) combatMods[k] = (combatMods[k] || 0) + v;
   for (const [k, v] of Object.entries(talentMods.utility)) utilityMods[k] = (utilityMods[k] || 0) + v;
+  // 连击率全身聚合后封顶 30%（设计区间 10%~30%）
+  if (combatMods.comboRate) combatMods.comboRate = Math.min(30, combatMods.comboRate);
 
   return { stats, combatMods, utilityMods };
 }

@@ -10,6 +10,7 @@
  */
 
 import { getConfigSync } from "./config-service";
+import { AFFIX_POOL, roundAffixValue } from "../../src/lib/affixes";
 
 interface QualityDef {
   id: string; name: string; extraStatsMin: number; extraStatsMax: number; dropWeight: number;
@@ -25,47 +26,7 @@ export interface RolledEquipment {
   displayName: string;
 }
 
-/**
- * 词条池（PoE/暗黑式分组）：weight 为抽取权重；
- * scaleTier=true 的固定值词条 × 套装阶级缩放；pct 类存百分比点数（如 6 = +6%）。
- */
-interface AffixDef { stat: string; min: number; max: number; scaleTier?: boolean; weight: number }
-
-const AFFIX_POOL: AffixDef[] = [
-  // ─── 生命/法力（D3：+最大生命 / +法力）───
-  { stat: "hp", min: 10, max: 20, scaleTier: true, weight: 12 },
-  { stat: "mp", min: 6, max: 14, scaleTier: true, weight: 8 },
-  // ─── 基础属性（PoE：附加属性点）───
-  { stat: "atk", min: 2, max: 5, scaleTier: true, weight: 10 },
-  { stat: "def", min: 2, max: 5, scaleTier: true, weight: 10 },
-  { stat: "mag", min: 2, max: 5, scaleTier: true, weight: 10 },
-  { stat: "mdef", min: 2, max: 5, scaleTier: true, weight: 10 },
-  { stat: "agi", min: 1, max: 4, scaleTier: true, weight: 6 },
-  { stat: "luk", min: 1, max: 4, scaleTier: true, weight: 6 },
-  { stat: "con", min: 1, max: 4, scaleTier: true, weight: 6 },
-  { stat: "wil", min: 1, max: 4, scaleTier: true, weight: 6 },
-  // ─── 伤害/防御提高（D3：伤害提高 X%）───
-  { stat: "atkPct", min: 3, max: 9, weight: 8 },
-  { stat: "magPct", min: 3, max: 9, weight: 8 },
-  { stat: "defPct", min: 3, max: 9, weight: 7 },
-  { stat: "mdefPct", min: 3, max: 9, weight: 7 },
-  // ─── 暴击（PoE：暴击几率 / 暴击加成）───
-  { stat: "critRate", min: 2, max: 6, weight: 7 },
-  { stat: "critDmg", min: 10, max: 30, weight: 7 },
-  // ─── 攻击特效 ───
-  { stat: "lifesteal", min: 2, max: 6, weight: 5 },   // 生命偷取
-  { stat: "elemDmg", min: 4, max: 12, scaleTier: true, weight: 6 }, // 附加元素伤害
-  // ─── 防御特效 ───
-  { stat: "reflect", min: 4, max: 12, weight: 4 },    // 荆棘（反伤）
-  { stat: "physRes", min: 3, max: 9, weight: 5 },     // 物理异常抗性
-  { stat: "magRes", min: 3, max: 9, weight: 5 },      // 精神异常抗性
-  // ─── 击杀回复（D3：击杀回复生命/法力）───
-  { stat: "killHeal", min: 8, max: 20, scaleTier: true, weight: 4 },
-  { stat: "killMp", min: 5, max: 12, scaleTier: true, weight: 3 },
-  // ─── 收益（D3：金币寻获 / 经验加成，稀有词条）───
-  { stat: "goldGain", min: 5, max: 15, weight: 3 },
-  { stat: "expGain", min: 5, max: 15, weight: 3 },
-];
+/** 词条池与取整规则统一复用客户端 src/lib/affixes.ts，避免前后端词条池漂移 */
 
 /** 品质词条数值倍率（品质越高 roll 值越高，类似 PoE 的词缀阶级） */
 const QUALITY_MULT: Record<string, number> = {
