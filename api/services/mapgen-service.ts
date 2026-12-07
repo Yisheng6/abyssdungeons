@@ -96,7 +96,7 @@ class SeededRNG {
  *
  *  Rounding: Math.round() (四舍五入)
  */
-function scaleMonsterStats(
+export function scaleMonsterStats(
   base: Record<string, number>,
   options: {
     layer: number;

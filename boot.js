@@ -5142,15 +5142,15 @@ var require_utils2 = __commonJS({
     exports.packObject = packObject;
     function timeout(callback, timeout2) {
       let timer = null;
-      const run3 = function() {
+      const run4 = function() {
         if (timer) {
           clearTimeout(timer);
           timer = null;
           callback.apply(this, arguments);
         }
       };
-      timer = setTimeout(run3, timeout2, new Error("timeout"));
-      return run3;
+      timer = setTimeout(run4, timeout2, new Error("timeout"));
+      return run4;
     }
     exports.timeout = timeout;
     function convertObjectToArray(obj) {
@@ -11369,7 +11369,8 @@ var init_config_service = __esm({
       skills: "skills.json",
       items: "items.json",
       monsters: "monsters.json",
-      dungeons: "dungeons.json"
+      dungeons: "dungeons.json",
+      raid: "raid.json"
     };
     memoryCache = /* @__PURE__ */ new Map();
     ELEMENT_WEAKNESS = {
@@ -46740,7 +46741,7 @@ var require_websocket2 = __commonJS({
     var http = __require("http");
     var net = __require("net");
     var tls = __require("tls");
-    var { randomBytes: randomBytes5, createHash } = __require("crypto");
+    var { randomBytes: randomBytes6, createHash } = __require("crypto");
     var { Duplex, Readable: Readable3 } = __require("stream");
     var { URL: URL2 } = __require("url");
     var PerMessageDeflate = require_permessage_deflate();
@@ -47278,7 +47279,7 @@ var require_websocket2 = __commonJS({
         }
       }
       const defaultPort = isSecure ? 443 : 80;
-      const key3 = randomBytes5(16).toString("base64");
+      const key3 = randomBytes6(16).toString("base64");
       const request = isSecure ? https.request : http.request;
       const protocolSet = /* @__PURE__ */ new Set();
       let perMessageDeflate;
@@ -50846,14 +50847,14 @@ var require_client2 = __commonJS({
        * @param {Object} auth - the auth parameters
        * @private
        */
-      connect(name, auth4 = {}) {
+      connect(name, auth5 = {}) {
         if (this.server._nsps.has(name)) {
           debug("connecting to namespace %s", name);
-          return this.doConnect(name, auth4);
+          return this.doConnect(name, auth5);
         }
-        this.server._checkNamespace(name, auth4, (dynamicNspName) => {
+        this.server._checkNamespace(name, auth5, (dynamicNspName) => {
           if (dynamicNspName) {
-            this.doConnect(name, auth4);
+            this.doConnect(name, auth5);
           } else {
             debug("creation of namespace %s was denied", name);
             this._packet({
@@ -50874,9 +50875,9 @@ var require_client2 = __commonJS({
        *
        * @private
        */
-      doConnect(name, auth4) {
+      doConnect(name, auth5) {
         const nsp = this.server.of(name);
-        nsp._add(this, auth4, (socket) => {
+        nsp._add(this, auth5, (socket) => {
           this.sockets.set(socket.id, socket);
           this.nsps.set(nsp.name, socket);
           if (this.connectTimeout) {
@@ -51595,7 +51596,7 @@ var require_socket2 = __commonJS({
        * @param {Object} auth
        * @package
        */
-      constructor(nsp, client, auth4, previousSession) {
+      constructor(nsp, client, auth5, previousSession) {
         super();
         this.nsp = nsp;
         this.client = client;
@@ -51629,7 +51630,7 @@ var require_socket2 = __commonJS({
             this.pid = base64id_1.default.generateId();
           }
         }
-        this.handshake = this.buildHandshake(auth4);
+        this.handshake = this.buildHandshake(auth5);
         this.on("error", noop2);
       }
       /**
@@ -51637,7 +51638,7 @@ var require_socket2 = __commonJS({
        *
        * @private
        */
-      buildHandshake(auth4) {
+      buildHandshake(auth5) {
         var _a, _b, _c, _d;
         return {
           headers: ((_a = this.request) === null || _a === void 0 ? void 0 : _a.headers) || {},
@@ -51650,7 +51651,7 @@ var require_socket2 = __commonJS({
           url: (_c = this.request) === null || _c === void 0 ? void 0 : _c.url,
           // @ts-ignore
           query: ((_d = this.request) === null || _d === void 0 ? void 0 : _d._query) || {},
-          auth: auth4
+          auth: auth5
         };
       }
       /**
@@ -52234,16 +52235,16 @@ var require_socket2 = __commonJS({
         if (!this.fns.length)
           return fn();
         const fns = this.fns.slice(0);
-        function run3(i) {
+        function run4(i) {
           fns[i](event, (err) => {
             if (err)
               return fn(err);
             if (!fns[i + 1])
               return fn();
-            run3(i + 1);
+            run4(i + 1);
           });
         }
-        run3(0);
+        run4(0);
       }
       /**
        * Whether the socket is currently disconnected
@@ -52540,16 +52541,16 @@ var require_namespace = __commonJS({
         if (!this._fns.length)
           return fn();
         const fns = this._fns.slice(0);
-        function run3(i) {
+        function run4(i) {
           fns[i](socket, (err) => {
             if (err)
               return fn(err);
             if (!fns[i + 1])
               return fn();
-            run3(i + 1);
+            run4(i + 1);
           });
         }
-        run3(0);
+        run4(0);
       }
       /**
        * Targets a room when emitting.
@@ -52614,10 +52615,10 @@ var require_namespace = __commonJS({
        * @return {Socket}
        * @private
        */
-      async _add(client, auth4, fn) {
+      async _add(client, auth5, fn) {
         var _a;
         debug("adding socket to nsp %s", this.name);
-        const socket = await this._createSocket(client, auth4);
+        const socket = await this._createSocket(client, auth5);
         this._preConnectSockets.set(socket.id, socket);
         if (
           // @ts-ignore
@@ -52648,9 +52649,9 @@ var require_namespace = __commonJS({
           });
         });
       }
-      async _createSocket(client, auth4) {
-        const sessionId = auth4.pid;
-        const offset = auth4.offset;
+      async _createSocket(client, auth5) {
+        const sessionId = auth5.pid;
+        const offset = auth5.offset;
         if (
           // @ts-ignore
           this.server.opts.connectionStateRecovery && typeof sessionId === "string" && typeof offset === "string"
@@ -52663,10 +52664,10 @@ var require_namespace = __commonJS({
           }
           if (session) {
             debug("connection state recovered for sid %s", session.sid);
-            return new socket_1.Socket(this, client, auth4, session);
+            return new socket_1.Socket(this, client, auth5, session);
           }
         }
-        return new socket_1.Socket(this, client, auth4);
+        return new socket_1.Socket(this, client, auth5);
       }
       _doConnect(socket, fn) {
         this._preConnectSockets.delete(socket.id);
@@ -54496,18 +54497,18 @@ var require_dist3 = __commonJS({
        *
        * @private
        */
-      _checkNamespace(name, auth4, fn) {
+      _checkNamespace(name, auth5, fn) {
         if (this.parentNsps.size === 0)
           return fn(false);
         const keysIterator = this.parentNsps.keys();
-        const run3 = () => {
+        const run4 = () => {
           const nextFn = keysIterator.next();
           if (nextFn.done) {
             return fn(false);
           }
-          nextFn.value(name, auth4, (err, allow) => {
+          nextFn.value(name, auth5, (err, allow) => {
             if (err || !allow) {
-              return run3();
+              return run4();
             }
             if (this._nsps.has(name)) {
               debug("dynamic namespace %s already exists", name);
@@ -54518,7 +54519,7 @@ var require_dist3 = __commonJS({
             fn(namespace);
           });
         };
-        run3();
+        run4();
       }
       path(v) {
         if (!arguments.length)
@@ -58591,15 +58592,15 @@ var require_wrapAsyncGenerator = __commonJS2({ "../../node_modules/.pnpm/@oxc-pr
             if (!o.k || t$2.done) return resume(i, t$2);
             t$2 = e[i](t$2).value;
           }
-          settle(n.done ? "return" : "normal", t$2);
+          settle2(n.done ? "return" : "normal", t$2);
         }, function(e$1) {
           resume("throw", e$1);
         });
       } catch (e$1) {
-        settle("throw", e$1);
+        settle2("throw", e$1);
       }
     }
-    function settle(e$1, n) {
+    function settle2(e$1, n) {
       switch (e$1) {
         case "return":
           r.resolve({
@@ -60186,8 +60187,8 @@ function find(record, predicate) {
   }
   return void 0;
 }
-function forEach(record, run3) {
-  Object.entries(record).forEach(([key3, value]) => run3(value, key3));
+function forEach(record, run4) {
+  Object.entries(record).forEach(([key3, value]) => run4(value, key3));
 }
 function includes(arr, value) {
   return arr.indexOf(value) !== -1;
@@ -66176,39 +66177,41 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
     victory = true;
     ended = true;
     const layer = options?.layer || 1;
-    const luckDropBoost = 1 + player.luk * 0.01;
-    const luckGoldBoost = 1 + player.luk * 0.02;
-    for (const enemy of enemies) {
-      if (enemy.hp <= 0) {
-        const enemyDrop = options?.enemyDropTables?.find((ed) => ed.enemyId === enemy.id);
-        if (enemyDrop?.dropTable) {
-          for (const drop of enemyDrop.dropTable) {
-            if (drop.minLayer && layer < drop.minLayer) continue;
-            if (rng.next() * 100 < drop.chance * luckDropBoost * 0.5) {
-              let qty = drop.quantityMin + Math.floor(rng.next() * (drop.quantityMax - drop.quantityMin + 1));
-              if (drop.type === "currency") qty = Math.floor(qty * luckGoldBoost);
-              drops.push(rollEquipmentDrop({
-                itemId: drop.itemId,
-                name: drop.name,
-                type: drop.type,
-                quantity: qty,
-                quality: drop.quality
-              }, () => rng.next()));
+    if (!options?.skipDrops) {
+      const luckDropBoost = 1 + player.luk * 0.01;
+      const luckGoldBoost = 1 + player.luk * 0.02;
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0) {
+          const enemyDrop = options?.enemyDropTables?.find((ed) => ed.enemyId === enemy.id);
+          if (enemyDrop?.dropTable) {
+            for (const drop of enemyDrop.dropTable) {
+              if (drop.minLayer && layer < drop.minLayer) continue;
+              if (rng.next() * 100 < drop.chance * luckDropBoost * 0.5) {
+                let qty = drop.quantityMin + Math.floor(rng.next() * (drop.quantityMax - drop.quantityMin + 1));
+                if (drop.type === "currency") qty = Math.floor(qty * luckGoldBoost);
+                drops.push(rollEquipmentDrop({
+                  itemId: drop.itemId,
+                  name: drop.name,
+                  type: drop.type,
+                  quantity: qty,
+                  quality: drop.quality
+                }, () => rng.next()));
+              }
             }
           }
-        }
-        const globalDrops = rollDrops(enemy.id, layer, () => rng.next());
-        drops.push(...globalDrops.map((d) => rollEquipmentDrop(d, () => rng.next())));
-        if (enemy.id.startsWith("boss_")) {
-          drops.push(bossGuaranteedDrop(layer, () => rng.next()));
+          const globalDrops = rollDrops(enemy.id, layer, () => rng.next());
+          drops.push(...globalDrops.map((d) => rollEquipmentDrop(d, () => rng.next())));
+          if (enemy.id.startsWith("boss_")) {
+            drops.push(bossGuaranteedDrop(layer, () => rng.next()));
+          }
         }
       }
-    }
-    if (drops.length > 0) {
-      logs.push(`\u83B7\u5F97\u6389\u843D: ${drops.map((d) => `${d.name}\xD7${d.quantity}`).join(", ")}`);
+      if (drops.length > 0) {
+        logs.push(`\u83B7\u5F97\u6389\u843D: ${drops.map((d) => `${d.name}\xD7${d.quantity}`).join(", ")}`);
+      }
     }
   }
-  if (!ended) {
+  if (!ended && !options?.skipEnemies) {
     for (const enemy of enemies) {
       if (enemy.hp <= 0) continue;
       const enemySkipped = processStatuses(enemy, rng, logs, false);
@@ -67333,10 +67336,10 @@ async function tickBattle(username, battleId, action) {
       return sum + ((e.maxHp || 0) >= 500 ? base * 2 : base);
     }, 0));
   }
-  let settle = null;
+  let settle2 = null;
   if (ended && (victory || s.mode === "weekly")) {
     try {
-      settle = await settleBattle(
+      settle2 = await settleBattle(
         username,
         { mode: s.mode, layer: s.layer, enemies: s.enemies },
         drops,
@@ -67362,7 +67365,7 @@ async function tickBattle(username, battleId, action) {
     drops,
     expGain,
     round: s.round,
-    settle
+    settle: settle2
   };
 }
 async function abandonBattle(username) {
@@ -68103,6 +68106,563 @@ var adminRouter = createRouter({
   })
 });
 
+// api/routers/raid-router.ts
+init_auth_service();
+
+// api/services/raid-service.ts
+init_redis_service();
+import { randomBytes as randomBytes5 } from "crypto";
+init_config_service();
+var ROOM_TTL = 1800;
+var MAX_LOGS = 200;
+var LOCK_MS = 500;
+var roomKey = (id) => `raid:room:${id}`;
+var logKey = (id) => `raid:room:${id}:log`;
+var seqKey = (id) => `raid:room:${id}:seq`;
+var lockKey = (id) => `raid:room:${id}:lock`;
+var codeKey = (code) => `raid:code:${code}`;
+var playerKey = (username) => `raid:player:${username.toLowerCase()}`;
+function getRaidDungeons() {
+  const data = getConfigSync("raid");
+  return data.dungeons || [];
+}
+function getRaidDungeon(id) {
+  return getRaidDungeons().find((d) => d.id === id);
+}
+async function loadRoom(id) {
+  try {
+    const raw2 = await getRedis().get(roomKey(id));
+    return raw2 ? JSON.parse(raw2) : null;
+  } catch {
+    return null;
+  }
+}
+async function storeRoom(room) {
+  await getRedis().setex(roomKey(room.id), ROOM_TTL, JSON.stringify(room));
+}
+async function pushLog(roomId, round, texts) {
+  if (texts.length === 0) return;
+  const redis2 = getRedis();
+  for (const text2 of texts) {
+    const seq = await redis2.incr(seqKey(roomId));
+    await redis2.rpush(logKey(roomId), JSON.stringify({ seq, round, text: text2 }));
+  }
+  await redis2.ltrim(logKey(roomId), -MAX_LOGS, -1);
+  await redis2.expire(logKey(roomId), ROOM_TTL);
+  await redis2.expire(seqKey(roomId), ROOM_TTL);
+}
+function genInviteCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  const bytes = randomBytes5(6);
+  for (let i = 0; i < 6; i++) code += chars[bytes[i] % chars.length];
+  return code;
+}
+async function createRoom(username, dungeonId) {
+  const dungeon = getRaidDungeon(dungeonId);
+  if (!dungeon) throw new Error("\u526F\u672C\u4E0D\u5B58\u5728");
+  const existing = await getRedis().get(playerKey(username));
+  if (existing) throw new Error("\u4F60\u5DF2\u5728\u4E00\u4E2A\u961F\u4F0D\u4E2D\uFF0C\u8BF7\u5148\u79BB\u5F00");
+  const snap = await getBuildSnapshot(username, false);
+  if (!snap) throw new Error("NO_CHARACTER");
+  if (snap.level < dungeon.minLevel) throw new Error(`\u7B49\u7EA7\u4E0D\u8DB3\uFF0C\u9700\u8981 Lv.${dungeon.minLevel}`);
+  const roomId = randomBytes5(8).toString("hex");
+  const inviteCode = genInviteCode();
+  const room = {
+    id: roomId,
+    inviteCode,
+    leader: username,
+    dungeonId,
+    status: "waiting",
+    round: 0,
+    createdAt: Date.now(),
+    members: [{
+      username,
+      name: snap.player.name || username,
+      level: snap.level,
+      slot: 1,
+      alive: true,
+      damageDone: 0,
+      actedRound: -1
+    }]
+  };
+  const redis2 = getRedis();
+  await storeRoom(room);
+  await redis2.setex(codeKey(inviteCode), ROOM_TTL, roomId);
+  await redis2.setex(playerKey(username), ROOM_TTL, roomId);
+  await pushLog(roomId, 0, [`${snap.player.name || username} \u521B\u5EFA\u4E86\u961F\u4F0D\u300C${dungeon.name}\u300D`]);
+  return { roomId, inviteCode };
+}
+async function joinRoom(username, inviteCode) {
+  const redis2 = getRedis();
+  const roomId = await redis2.get(codeKey(inviteCode.toUpperCase()));
+  if (!roomId) throw new Error("\u9080\u8BF7\u7801\u65E0\u6548\u6216\u623F\u95F4\u5DF2\u8FC7\u671F");
+  const room = await loadRoom(roomId);
+  if (!room) throw new Error("\u623F\u95F4\u4E0D\u5B58\u5728");
+  if (room.status !== "waiting") throw new Error("\u6218\u6597\u5DF2\u5F00\u59CB\uFF0C\u65E0\u6CD5\u52A0\u5165");
+  const existing = await redis2.get(playerKey(username));
+  if (existing && existing !== roomId) throw new Error("\u4F60\u5DF2\u5728\u5176\u4ED6\u961F\u4F0D\u4E2D");
+  if (existing === roomId) {
+    const m = room.members.find((x) => x.username === username);
+    return { roomId, slot: m?.slot ?? 0 };
+  }
+  const dungeon = getRaidDungeon(room.dungeonId);
+  if (room.members.length >= dungeon.maxMembers) throw new Error("\u961F\u4F0D\u5DF2\u6EE1");
+  const snap = await getBuildSnapshot(username, false);
+  if (!snap) throw new Error("NO_CHARACTER");
+  if (snap.level < dungeon.minLevel) throw new Error(`\u7B49\u7EA7\u4E0D\u8DB3\uFF0C\u9700\u8981 Lv.${dungeon.minLevel}`);
+  const used = new Set(room.members.map((m) => m.slot));
+  let slot = 1;
+  while (used.has(slot)) slot++;
+  room.members.push({
+    username,
+    name: snap.player.name || username,
+    level: snap.level,
+    slot,
+    alive: true,
+    damageDone: 0,
+    actedRound: -1
+  });
+  await storeRoom(room);
+  await redis2.setex(playerKey(username), ROOM_TTL, roomId);
+  await pushLog(roomId, 0, [`${snap.player.name || username} \u52A0\u5165\u4E86\u961F\u4F0D\uFF08${slot} \u53F7\u4F4D\uFF09`]);
+  return { roomId, slot };
+}
+async function leaveRoom(username) {
+  const redis2 = getRedis();
+  const roomId = await redis2.get(playerKey(username));
+  if (!roomId) return { disbanded: false };
+  const room = await loadRoom(roomId);
+  await redis2.del(playerKey(username));
+  if (!room) return { disbanded: false };
+  if (room.status === "fighting") throw new Error("\u6218\u6597\u4E2D\u65E0\u6CD5\u79BB\u5F00\uFF0C\u8BF7\u9009\u62E9\u8BA4\u8F93");
+  if (room.leader === username) {
+    for (const m of room.members) await redis2.del(playerKey(m.username));
+    await redis2.del(roomKey(room.id), logKey(room.id), seqKey(room.id), codeKey(room.inviteCode));
+    return { disbanded: true };
+  }
+  room.members = room.members.filter((m) => m.username !== username);
+  await storeRoom(room);
+  await pushLog(room.id, room.round, [`${username} \u79BB\u5F00\u4E86\u961F\u4F0D`]);
+  return { disbanded: false };
+}
+async function setSlot(username, slot) {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) throw new Error("\u4F60\u4E0D\u5728\u4EFB\u4F55\u961F\u4F0D\u4E2D");
+  const room = await loadRoom(roomId);
+  if (!room) throw new Error("\u623F\u95F4\u4E0D\u5B58\u5728");
+  if (room.status !== "waiting") throw new Error("\u6218\u6597\u5DF2\u5F00\u59CB\uFF0C\u65E0\u6CD5\u8C03\u6574\u7AD9\u4F4D");
+  const me = room.members.find((m) => m.username === username);
+  if (!me) throw new Error("\u4F60\u4E0D\u5728\u6B64\u961F\u4F0D\u4E2D");
+  if (me.slot === slot) return;
+  const other = room.members.find((m) => m.slot === slot);
+  if (other) other.slot = me.slot;
+  me.slot = slot;
+  await storeRoom(room);
+  await pushLog(room.id, room.round, [`${me.name} \u8C03\u6574\u5230 ${slot} \u53F7\u4F4D`]);
+}
+async function startRaid(username) {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) throw new Error("\u4F60\u4E0D\u5728\u4EFB\u4F55\u961F\u4F0D\u4E2D");
+  const room = await loadRoom(roomId);
+  if (!room) throw new Error("\u623F\u95F4\u4E0D\u5B58\u5728");
+  if (room.leader !== username) throw new Error("\u53EA\u6709\u961F\u957F\u53EF\u4EE5\u5F00\u59CB\u6218\u6597");
+  if (room.status !== "waiting") throw new Error("\u6218\u6597\u5DF2\u5F00\u59CB");
+  const dungeon = getRaidDungeon(room.dungeonId);
+  const logs = [];
+  for (const m of room.members) {
+    const snap = await getBuildSnapshot(m.username, true);
+    if (!snap) throw new Error(`${m.name} \u7684\u89D2\u8272\u6570\u636E\u5F02\u5E38\uFF0C\u65E0\u6CD5\u5F00\u6218`);
+    m.snapshot = { ...snap.player, isPlayer: true, hp: snap.player.maxHp, mp: snap.player.maxMp, statuses: [], cooldowns: {} };
+    m.alive = true;
+    m.damageDone = 0;
+    m.actedRound = -1;
+    m.action = void 0;
+    m.result = void 0;
+    logs.push(`${m.name}\uFF08Lv.${snap.level}\uFF0C${m.slot} \u53F7\u4F4D\uFF09\u51C6\u5907\u5C31\u7EEA`);
+  }
+  const bossTpl = getEnemyById(dungeon.bossId);
+  if (!bossTpl) throw new Error("\u526F\u672C BOSS \u914D\u7F6E\u7F3A\u5931");
+  const scaled = scaleMonsterStats(bossTpl.baseStats, {
+    layer: dungeon.layer,
+    isElite: false,
+    isBoss: true,
+    perLayerGrowth: 0.1
+  });
+  const hpMult = 1 + dungeon.hpScalePerExtraMember * (room.members.length - 1);
+  room.boss = {
+    id: bossTpl.id,
+    uid: `${bossTpl.id}#raid`,
+    name: bossTpl.name,
+    ...scaled,
+    hp: Math.round(scaled.hp * hpMult),
+    maxHp: Math.round(scaled.maxHp * hpMult),
+    skills: bossTpl.skills,
+    element: bossTpl.element,
+    aiType: bossTpl.aiType,
+    isPlayer: false,
+    statuses: []
+  };
+  room.status = "fighting";
+  room.round = 0;
+  room.startedAt = Date.now();
+  room.lastRoundAt = Date.now();
+  await storeRoom(room);
+  await pushLog(room.id, 0, [
+    `\u2550\u2550\u2550 ${dungeon.name} \xB7 \u6218\u6597\u5F00\u59CB \u2550\u2550\u2550`,
+    ...logs,
+    `${room.boss.name} \u51FA\u73B0\u4E86\uFF01\uFF08HP ${room.boss.maxHp.toLocaleString()}\uFF09`
+  ]);
+}
+async function submitAction(username, action) {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) throw new Error("\u4F60\u4E0D\u5728\u4EFB\u4F55\u961F\u4F0D\u4E2D");
+  await maybeAdvanceRound(roomId);
+  const room = await loadRoom(roomId);
+  if (!room || room.status !== "fighting") throw new Error("\u6218\u6597\u4E0D\u5728\u8FDB\u884C\u4E2D");
+  const me = room.members.find((m) => m.username === username);
+  if (!me || !me.alive || !me.snapshot || me.snapshot.hp <= 0) throw new Error("\u4F60\u5DF2\u9635\u4EA1\uFF0C\u89C2\u6218\u4E2D");
+  if (me.actedRound === room.round) throw new Error("\u672C\u56DE\u5408\u5DF2\u63D0\u4EA4\u8FC7\u884C\u52A8");
+  if (!["attack", "skill", "defend"].includes(action.type)) throw new Error("\u4E0D\u652F\u6301\u7684\u52A8\u4F5C");
+  me.action = { type: action.type, skillId: action.skillId, targetId: room.boss?.uid };
+  me.actedRound = room.round;
+  await storeRoom(room);
+  return { round: room.round };
+}
+async function abandonRaid(username) {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) return;
+  const room = await loadRoom(roomId);
+  if (!room) {
+    await getRedis().del(playerKey(username));
+    return;
+  }
+  const me = room.members.find((m) => m.username === username);
+  if (me && room.status === "fighting") {
+    me.alive = false;
+    if (me.snapshot) me.snapshot.hp = 0;
+    await storeRoom(room);
+    await pushLog(room.id, room.round, [`${me.name} \u8BA4\u8F93\u4E86\uFF0C\u9000\u51FA\u6218\u6597`]);
+    if (room.members.every((m) => !m.alive)) await settle(room, false);
+  } else if (room.status !== "fighting") {
+    await leaveRoom(username);
+    return;
+  }
+  await getRedis().del(playerKey(username));
+}
+async function maybeAdvanceRound(roomId) {
+  const redis2 = getRedis();
+  let room = await loadRoom(roomId);
+  if (!room || room.status !== "fighting" || !room.boss) return;
+  const dungeon = getRaidDungeon(room.dungeonId);
+  if (Date.now() - (room.lastRoundAt || 0) < dungeon.roundIntervalMs) return;
+  const gotLock = await redis2.set(lockKey(roomId), "1", "PX", LOCK_MS, "NX");
+  if (!gotLock) return;
+  try {
+    room = await loadRoom(roomId);
+    if (!room || room.status !== "fighting" || !room.boss) return;
+    if (Date.now() - (room.lastRoundAt || 0) < dungeon.roundIntervalMs) return;
+    await advanceRound(room, dungeon);
+  } finally {
+    await redis2.del(lockKey(roomId)).catch(() => void 0);
+  }
+}
+async function advanceRound(room, dungeon) {
+  const boss = room.boss;
+  const round = room.round + 1;
+  const seedBase = Date.now() ^ round * 7919;
+  const logs = [`\u2500\u2500 \u7B2C ${round} \u56DE\u5408 \u2500\u2500`];
+  const fighters = room.members.filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0).sort((a, b) => a.slot - b.slot);
+  for (const m of fighters) {
+    if (boss.hp <= 0) break;
+    const snap = m.snapshot;
+    const action = m.actedRound === room.round && m.action ? m.action : { type: "attack" };
+    const bossHpBefore = boss.hp;
+    m.defending = action.type === "defend";
+    const r = resolveCombat(snap, [boss], action, seedBase + m.slot, {
+      layer: dungeon.layer,
+      skipEnemies: true,
+      // BOSS 回合由下方按站位规则统一处理
+      skipDrops: true
+      // 掉落由结算阶段逐人独立 roll
+    });
+    const dealt = Math.max(0, bossHpBefore - boss.hp);
+    m.damageDone += dealt;
+    for (const l of r.logs) logs.push(`\u3010${m.name}\u3011${l}`);
+  }
+  if (boss.hp <= 0) {
+    logs.push(`${boss.name} \u8F70\u7136\u5012\u4E0B\uFF01\u6218\u6597\u80DC\u5229\uFF01`);
+    await pushLog(room.id, round, logs);
+    await settle(room, true);
+    return;
+  }
+  const bossRng = new SimpleRNG(seedBase ^ 2654435769);
+  const statusLogs = [];
+  const bossSkipped = processStatuses(boss, bossRng, statusLogs, false);
+  logs.push(...statusLogs);
+  if (boss.hp <= 0) {
+    logs.push(`${boss.name} \u88AB\u6301\u7EED\u4F24\u5BB3\u51FB\u5012\u4E86\uFF01\u6218\u6597\u80DC\u5229\uFF01`);
+    await pushLog(room.id, round, logs);
+    await settle(room, true);
+    return;
+  }
+  if (!bossSkipped) {
+    const bossLogs = bossTurn(room, dungeon, bossRng);
+    logs.push(...bossLogs);
+  }
+  room.round = round;
+  room.lastRoundAt = Date.now();
+  if (room.members.every((m) => !m.alive || !m.snapshot || m.snapshot.hp <= 0)) {
+    logs.push("\u5168\u706D\u2026\u2026\u8BA8\u4F10\u5931\u8D25\u3002");
+    await pushLog(room.id, round, logs);
+    await settle(room, false);
+    return;
+  }
+  if (round >= dungeon.maxRounds) {
+    logs.push(`\u8D85\u8FC7 ${dungeon.maxRounds} \u56DE\u5408\uFF0C${boss.name} \u6323\u8131\u4E86\u675F\u7F1A\u2026\u2026\u8BA8\u4F10\u5931\u8D25\u3002`);
+    await pushLog(room.id, round, logs);
+    await settle(room, false);
+    return;
+  }
+  await storeRoom(room);
+  await pushLog(room.id, round, logs);
+}
+function bossTurn(room, dungeon, rng) {
+  const boss = room.boss;
+  const logs = [];
+  const targets = room.members.filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0).sort((a, b) => a.slot - b.slot);
+  if (targets.length === 0) return logs;
+  let victims;
+  switch (dungeon.targetRule) {
+    case "front":
+      victims = [targets[0]];
+      break;
+    case "back":
+      victims = [targets[targets.length - 1]];
+      break;
+    case "random":
+      victims = [targets[Math.floor(rng.next() * targets.length)]];
+      break;
+    case "aoe":
+      victims = targets;
+      break;
+    default:
+      victims = [targets[0]];
+  }
+  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x) => !!x);
+  const skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+  for (const victim of victims) {
+    const snap = victim.snapshot;
+    if (rng.next() < Math.min((snap.agi || 0) * 3e-3, 0.3)) {
+      logs.push(`${victim.name} \u95EA\u907F\u4E86 ${boss.name} \u7684\u653B\u51FB\uFF01`);
+      continue;
+    }
+    const defPct = (snap.mods?.defPct || 0) / 100;
+    const mdefPct = (snap.mods?.mdefPct || 0) / 100;
+    let damage;
+    if (skill) {
+      const dmgStr = skill.damage || "atk*1";
+      const mult = parseFloat(dmgStr.split("*")[1]) || 1;
+      const isMag = dmgStr.includes("mag*");
+      const raw2 = (isMag ? boss.mag || 1 : boss.atk) * mult;
+      const def = isMag ? snap.mdef * (1 + mdefPct) : snap.def * (1 + defPct);
+      damage = Math.max(1, Math.floor(raw2 - def));
+      damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
+      if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
+      snap.hp = Math.max(0, snap.hp - damage);
+      logs.push(`${boss.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF0C\u5BF9 ${victim.name} \u9020\u6210 ${damage} \u70B9\u4F24\u5BB3\uFF01`);
+      if (skill.status && snap.hp > 0) {
+        const st = skill.status;
+        const resist = Math.min((snap.con || 0) * 6e-3 + (snap.mods?.physRes || 0) / 100, 0.6);
+        if (rng.next() < st.chance * (1 - resist)) {
+          snap.statuses = (snap.statuses || []).filter((x) => x.id !== st.id);
+          snap.statuses.push({ id: st.id, name: st.id, kind: "physical", turns: st.turns ?? 2 });
+          logs.push(`${victim.name} \u9677\u5165\u300C${st.id}\u300D\u72B6\u6001\uFF01`);
+        }
+      }
+    } else {
+      const def = snap.def * (1 + defPct);
+      damage = Math.max(1, Math.floor(boss.atk - def));
+      damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
+      if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
+      snap.hp = Math.max(0, snap.hp - damage);
+      logs.push(`${boss.name} \u5BF9 ${victim.name} \u9020\u6210 ${damage} \u70B9\u4F24\u5BB3\u3002`);
+    }
+    const reflect = snap.mods?.reflect || 0;
+    if (reflect > 0 && damage > 0) {
+      const refl = Math.floor(damage * reflect / 100);
+      if (refl > 0) {
+        boss.hp = Math.max(0, boss.hp - refl);
+        victim.damageDone += refl;
+        logs.push(`\u8346\u68D8\u53CD\u4F24\uFF1A${boss.name} \u53D7\u5230 ${refl} \u70B9\u53CD\u5F39\u4F24\u5BB3\uFF01`);
+      }
+    }
+    if (snap.hp <= 0 && victim.alive) {
+      victim.alive = false;
+      logs.push(`${victim.name} \u5012\u4E0B\u4E86\uFF01`);
+    }
+  }
+  return logs;
+}
+async function settle(room, victory) {
+  room.status = "settled";
+  room.victory = victory;
+  const dungeon = getRaidDungeon(room.dungeonId);
+  const boss = room.boss;
+  const totalDmg = Math.max(1, room.members.reduce((s, m) => s + m.damageDone, 0));
+  for (const m of room.members) {
+    const share = m.damageDone / totalDmg;
+    const shareBonus = victory ? Math.min(0.5, Math.max(0, share - 1 / room.members.length) * 2) : 0;
+    const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
+    try {
+      const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
+      const result = await settleBattle(
+        m.username,
+        { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
+        drops,
+        { victory, baseExp }
+      );
+      m.result = result || void 0;
+    } catch {
+    }
+    await getRedis().setex(playerKey(m.username), 300, room.id);
+  }
+  await storeRoom(room);
+  await pushLog(room.id, room.round, [
+    victory ? `\u2550\u2550\u2550 \u8BA8\u4F10\u6210\u529F\uFF01\u5956\u52B1\u5DF2\u53D1\u653E\uFF08\u4F24\u5BB3\u5360\u6BD4\u8D8A\u9AD8\u5956\u52B1\u8D8A\u591A\uFF09\u2550\u2550\u2550` : `\u2550\u2550\u2550 \u8BA8\u4F10\u5931\u8D25\uFF0C\u83B7\u5F97\u4E86\u5C11\u91CF\u5B89\u6170\u5956\u52B1 \u2550\u2550\u2550`,
+    ...room.members.map((m) => `${m.name} \u603B\u4F24\u5BB3 ${m.damageDone.toLocaleString()}\uFF08${Math.round(m.damageDone / totalDmg * 100)}%\uFF09`)
+  ]);
+}
+async function getRaidState(username, afterSeq) {
+  const redis2 = getRedis();
+  const roomId = await redis2.get(playerKey(username));
+  if (!roomId) return { inRoom: false, logs: [] };
+  await maybeAdvanceRound(roomId);
+  const room = await loadRoom(roomId);
+  if (!room) return { inRoom: false, logs: [] };
+  const rawLogs = await redis2.lrange(logKey(room.id), 0, -1);
+  const logs = rawLogs.map((l) => {
+    try {
+      return JSON.parse(l);
+    } catch {
+      return null;
+    }
+  }).filter((l) => !!l && l.seq > afterSeq);
+  const me = room.members.find((m) => m.username === username);
+  const fighters = room.members.filter((m) => m.snapshot);
+  return {
+    inRoom: true,
+    room: {
+      id: room.id,
+      inviteCode: room.inviteCode,
+      leader: room.leader,
+      dungeonId: room.dungeonId,
+      status: room.status,
+      round: room.round,
+      victory: room.victory,
+      members: room.members.sort((a, b) => a.slot - b.slot).map((m) => ({
+        username: m.username,
+        name: m.name,
+        level: m.level,
+        slot: m.slot,
+        alive: m.alive,
+        isLeader: m.username === room.leader
+      })),
+      boss: room.boss ? {
+        name: room.boss.name,
+        hp: room.boss.hp,
+        maxHp: room.boss.maxHp,
+        statuses: room.boss.statuses || []
+      } : void 0,
+      formation: fighters.sort((a, b) => a.slot - b.slot).map((m) => ({
+        slot: m.slot,
+        name: m.name,
+        hp: m.snapshot.hp,
+        maxHp: m.snapshot.maxHp,
+        alive: m.alive
+      })),
+      myActionSubmitted: me ? me.actedRound === room.round : false,
+      myAlive: me ? me.alive && (me.snapshot?.hp ?? 0) > 0 : false,
+      result: me?.result
+    },
+    logs
+  };
+}
+
+// api/routers/raid-router.ts
+async function auth4(token) {
+  try {
+    return await requireAccount(token);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    throw new TRPCError({ code: msg === "FORBIDDEN" ? "FORBIDDEN" : "UNAUTHORIZED", message: "\u767B\u5F55\u72B6\u6001\u65E0\u6548" });
+  }
+}
+async function run3(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "\u64CD\u4F5C\u5931\u8D25";
+    throw new TRPCError({ code: "BAD_REQUEST", message: msg });
+  }
+}
+var raidRouter = createRouter({
+  // 副本列表（大厅展示）
+  dungeons: publicQuery.query(() => getRaidDungeons()),
+  // 创建房间（自动占 1 号位，返回邀请码）
+  create: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), dungeonId: external_exports.string().min(1).max(32) })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    return run3(() => createRoom(username, input.dungeonId));
+  }),
+  // 邀请码加入
+  join: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), inviteCode: external_exports.string().min(4).max(8) })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    return run3(() => joinRoom(username, input.inviteCode));
+  }),
+  // 离开（waiting 专用；队长离开 = 解散）
+  leave: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    return run3(() => leaveRoom(username));
+  }),
+  // 调整站位（waiting 专用，只能移动自己，目标位有人则互换）
+  setSlot: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), slot: external_exports.number().int().min(1).max(4) })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    await run3(() => setSlot(username, input.slot));
+    return { success: true };
+  }),
+  // 锁阵开打（仅队长）
+  start: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    await run3(() => startRaid(username));
+    return { success: true };
+  }),
+  // 提交本回合动作（只记录意图，心跳统一结算）
+  act: publicQuery.input(external_exports.object({
+    token: external_exports.string().min(1).max(128),
+    action: external_exports.object({
+      type: external_exports.enum(["attack", "skill", "defend"]),
+      skillId: external_exports.string().optional()
+    })
+  })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    return run3(() => submitAction(username, input.action));
+  }),
+  // 认输（fighting 中个人退出，视为阵亡观战）
+  abandon: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).mutation(async ({ input }) => {
+    const username = await auth4(input.token);
+    await run3(() => abandonRaid(username));
+    return { success: true };
+  }),
+  // 状态轮询：waiting 3s / fighting 2s；afterSeq 增量拉播报
+  state: publicQuery.input(external_exports.object({
+    token: external_exports.string().min(1).max(128),
+    afterSeq: external_exports.number().int().min(0).default(0)
+  })).query(async ({ input }) => {
+    const username = await auth4(input.token);
+    return getRaidState(username, input.afterSeq);
+  })
+});
+
 // api/router.ts
 var appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -68116,7 +68676,8 @@ var appRouter = createRouter({
   chat: chatRouter,
   weekly: weeklyRouter,
   mail: mailRouter,
-  admin: adminRouter
+  admin: adminRouter,
+  raid: raidRouter
 });
 
 // node_modules/hono/dist/utils/cookie.js

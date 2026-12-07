@@ -86,7 +86,7 @@ export interface CombatResult {
 // 注意：必须用 Math.imul 取精确低 32 位乘积——直接做 seed*1103515245 会得到 ~2^61 的浮点数，
 // 超出 float64 精度（2^53），每次迭代丢失低 9 位信息，导致不同种子的随机流在十余步后收敛撞车
 // （曾造成两名玩家相隔 13 小时掉落的装备词条完全相同）
-class SimpleRNG {
+export class SimpleRNG {
   private seed: number;
   constructor(seed: number) { this.seed = seed >>> 0; }
   next(): number {
@@ -184,7 +184,7 @@ function tryApplyStatus(target: Combatant, statusId: string, chance: number, tur
 }
 
 /** 回合开始时的状态结算；返回 true = 本回合无法行动 */
-function processStatuses(c: Combatant, rng: SimpleRNG, logs: string[], isPlayerSide: boolean): boolean {
+export function processStatuses(c: Combatant, rng: SimpleRNG, logs: string[], isPlayerSide: boolean): boolean {
   if (!c.statuses || c.statuses.length === 0) return false;
   let skip = false;
   const who = isPlayerSide ? "你" : c.name;
@@ -298,6 +298,10 @@ export function resolveCombat(
         quantityMin: number; quantityMax: number; quality: string; minLayer?: number;
       }>;
     }>;
+    /** 组队副本：跳过敌方回合（BOSS 行动由 raid-service 按站位规则统一结算） */
+    skipEnemies?: boolean;
+    /** 组队副本：跳过掉落 roll（奖励由 raid-service 按成员独立结算） */
+    skipDrops?: boolean;
   }
 ): { logs: string[]; player: Combatant; enemies: Combatant[]; ended: boolean; victory: boolean; fled: boolean; drops: DropResult[] } {
   const rng = new SimpleRNG(turnSeed);
@@ -606,6 +610,7 @@ export function resolveCombat(
 
     // Generate drops from defeated enemies（幸运提升掉落率和货币数量）
     const layer = options?.layer || 1;
+    if (!options?.skipDrops) {
     const luckDropBoost = 1 + player.luk * 0.01;
     const luckGoldBoost = 1 + player.luk * 0.02;
     for (const enemy of enemies) {
@@ -636,10 +641,11 @@ export function resolveCombat(
     if (drops.length > 0) {
       logs.push(`获得掉落: ${drops.map((d) => `${d.name}×${d.quantity}`).join(", ")}`);
     }
+    }
   }
 
   // Enemy turns
-  if (!ended) {
+  if (!ended && !options?.skipEnemies) {
     for (const enemy of enemies) {
       if (enemy.hp <= 0) continue;
 

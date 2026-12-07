@@ -21,6 +21,7 @@ const CONFIG_FILES = {
   items: "items.json",
   monsters: "monsters.json",
   dungeons: "dungeons.json",
+  raid: "raid.json",
 } as const;
 
 // ─── In-memory cache (process lifetime) ───

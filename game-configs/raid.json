@@ -1,0 +1,52 @@
+{
+  "dungeons": [
+    {
+      "id": "raid_golem",
+      "name": "矿脉深处",
+      "description": "矿脉巨像被深渊气息侵蚀，组队讨伐可获得大量奖励。",
+      "bossId": "boss_golem_ore",
+      "layer": 10,
+      "minLevel": 10,
+      "maxMembers": 4,
+      "hpScalePerExtraMember": 0.8,
+      "targetRule": "front",
+      "roundIntervalMs": 3000,
+      "maxRounds": 60,
+      "baseExp": 800,
+      "baseGold": 500,
+      "dailyLimit": 3
+    },
+    {
+      "id": "raid_frost",
+      "name": "冰霜王座",
+      "description": "冰霜女王的刺客侍从会直取后排，注意保护你的脆皮队友。",
+      "bossId": "boss_frost_queen",
+      "layer": 25,
+      "minLevel": 25,
+      "maxMembers": 4,
+      "hpScalePerExtraMember": 0.8,
+      "targetRule": "back",
+      "roundIntervalMs": 3000,
+      "maxRounds": 60,
+      "baseExp": 3000,
+      "baseGold": 1800,
+      "dailyLimit": 3
+    },
+    {
+      "id": "raid_void",
+      "name": "虚空王庭",
+      "description": "虚空暴君的全屏湮灭无处可躲，唯有集火速杀。",
+      "bossId": "boss_void_tyrant",
+      "layer": 50,
+      "minLevel": 50,
+      "maxMembers": 4,
+      "hpScalePerExtraMember": 0.8,
+      "targetRule": "aoe",
+      "roundIntervalMs": 3000,
+      "maxRounds": 45,
+      "baseExp": 12000,
+      "baseGold": 6000,
+      "dailyLimit": 3
+    }
+  ]
+}

@@ -1,0 +1,590 @@
+// ═══════════════════════════════════════════════
+// Raid Service - 组队副本（房间 + 站位 + 服务端回合心跳）
+// ═══════════════════════════════════════════════
+// 架构要点：
+// - 房间状态整体 JSON 存 Redis（raid:room:{id}）， mutations 快速完成，
+//   回合计算用 SET NX PX 分布式锁防多进程重复结算；
+// - 无全局定时器：由客户端 state 轮询驱动懒结算（maybeAdvanceRound），
+//   房间无人时自然停摆，零 CPU 空转；
+// - 玩家回合复用 resolveCombat（skipEnemies + skipDrops），
+//   BOSS 回合按 dungeon.targetRule（front/back/aoe/random）索敌；
+// - 锁阵：开打时逐成员 getBuildSnapshot(fresh=true)，战斗中换装/天赋不生效；
+// - 结算复用 settleBattle，每人独立 roll 掉落，经验/金币按伤害占比加成。
+// ═══════════════════════════════════════════════
+
+import { randomBytes } from "crypto";
+import { getRedis } from "./redis-service";
+import { resolveCombat, processStatuses, SimpleRNG, type Combatant, type CombatAction } from "./combat-service";
+import { getBuildSnapshot } from "./build-lock-service";
+import { getEnemyById, getMonsterSkillById, getConfigSync, rollDrops } from "./config-service";
+import { scaleMonsterStats } from "./mapgen-service";
+import { settleBattle, type SettleResult } from "./battle-settle-service";
+
+// ─── 常量 ───
+const ROOM_TTL = 1800;          // 房间 30 分钟过期
+const MAX_LOGS = 200;           // 播报队列上限（LTRIM）
+const LOCK_MS = 500;            // 回合计算分布式锁持有时间
+
+// ─── 类型 ───
+export interface RaidDungeonConfig {
+  id: string; name: string; description: string;
+  bossId: string; layer: number; minLevel: number; maxMembers: number;
+  hpScalePerExtraMember: number;          // 每多一人 BOSS 血量 +80%
+  targetRule: "front" | "back" | "aoe" | "random";
+  roundIntervalMs: number; maxRounds: number;
+  baseExp: number; baseGold: number; dailyLimit: number;
+}
+
+interface RaidMember {
+  username: string; name: string; level: number; slot: number;
+  alive: boolean;
+  damageDone: number;
+  action?: CombatAction;                  // 本回合已提交的动作
+  actedRound: number;                     // 动作对应的回合号（防重复提交）
+  snapshot?: Combatant;                   // 锁阵快照（战斗中实时 hp/mp/statuses/cooldowns）
+  defending?: boolean;                    // 本回合防御姿态（伤害减半）
+  result?: SettleResult;                  // 结算后写入，state 接口返回给本人
+}
+
+interface RaidRoom {
+  id: string; inviteCode: string; leader: string; dungeonId: string;
+  status: "waiting" | "fighting" | "settled";
+  round: number; createdAt: number; startedAt?: number; lastRoundAt?: number;
+  victory?: boolean;
+  members: RaidMember[];
+  boss?: Combatant;
+}
+
+interface RaidLogEntry { seq: number; round: number; text: string }
+
+// ─── Redis 键 ───
+const roomKey = (id: string) => `raid:room:${id}`;
+const logKey = (id: string) => `raid:room:${id}:log`;
+const seqKey = (id: string) => `raid:room:${id}:seq`;
+const lockKey = (id: string) => `raid:room:${id}:lock`;
+const codeKey = (code: string) => `raid:code:${code}`;
+const playerKey = (username: string) => `raid:player:${username.toLowerCase()}`;
+
+// ─── 配置 ───
+export function getRaidDungeons(): RaidDungeonConfig[] {
+  const data = getConfigSync("raid") as { dungeons?: RaidDungeonConfig[] };
+  return data.dungeons || [];
+}
+export function getRaidDungeon(id: string): RaidDungeonConfig | undefined {
+  return getRaidDungeons().find((d) => d.id === id);
+}
+
+// ─── 底层存取 ───
+async function loadRoom(id: string): Promise<RaidRoom | null> {
+  try {
+    const raw = await getRedis().get(roomKey(id));
+    return raw ? (JSON.parse(raw) as RaidRoom) : null;
+  } catch { return null; }
+}
+
+async function storeRoom(room: RaidRoom): Promise<void> {
+  await getRedis().setex(roomKey(room.id), ROOM_TTL, JSON.stringify(room));
+}
+
+async function pushLog(roomId: string, round: number, texts: string[]): Promise<void> {
+  if (texts.length === 0) return;
+  const redis = getRedis();
+  for (const text of texts) {
+    const seq = await redis.incr(seqKey(roomId));
+    await redis.rpush(logKey(roomId), JSON.stringify({ seq, round, text } satisfies RaidLogEntry));
+  }
+  await redis.ltrim(logKey(roomId), -MAX_LOGS, -1);
+  await redis.expire(logKey(roomId), ROOM_TTL);
+  await redis.expire(seqKey(roomId), ROOM_TTL);
+}
+
+function genInviteCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 去掉易混淆字符
+  let code = "";
+  const bytes = randomBytes(6);
+  for (let i = 0; i < 6; i++) code += chars[bytes[i] % chars.length];
+  return code;
+}
+
+// ═══════════════════════════════════════════════
+// 房间生命周期
+// ═══════════════════════════════════════════════
+
+/** 创建房间：队长自动占 1 号位 */
+export async function createRoom(username: string, dungeonId: string): Promise<{ roomId: string; inviteCode: string }> {
+  const dungeon = getRaidDungeon(dungeonId);
+  if (!dungeon) throw new Error("副本不存在");
+
+  const existing = await getRedis().get(playerKey(username));
+  if (existing) throw new Error("你已在一个队伍中，请先离开");
+
+  const snap = await getBuildSnapshot(username, false);
+  if (!snap) throw new Error("NO_CHARACTER");
+  if (snap.level < dungeon.minLevel) throw new Error(`等级不足，需要 Lv.${dungeon.minLevel}`);
+
+  const roomId = randomBytes(8).toString("hex");
+  const inviteCode = genInviteCode();
+  const room: RaidRoom = {
+    id: roomId, inviteCode, leader: username, dungeonId,
+    status: "waiting", round: 0, createdAt: Date.now(),
+    members: [{
+      username, name: snap.player.name || username, level: snap.level,
+      slot: 1, alive: true, damageDone: 0, actedRound: -1,
+    }],
+  };
+  const redis = getRedis();
+  await storeRoom(room);
+  await redis.setex(codeKey(inviteCode), ROOM_TTL, roomId);
+  await redis.setex(playerKey(username), ROOM_TTL, roomId);
+  await pushLog(roomId, 0, [`${snap.player.name || username} 创建了队伍「${dungeon.name}」`]);
+  return { roomId, inviteCode };
+}
+
+/** 邀请码加入：自动分配最小空位 */
+export async function joinRoom(username: string, inviteCode: string): Promise<{ roomId: string; slot: number }> {
+  const redis = getRedis();
+  const roomId = await redis.get(codeKey(inviteCode.toUpperCase()));
+  if (!roomId) throw new Error("邀请码无效或房间已过期");
+  const room = await loadRoom(roomId);
+  if (!room) throw new Error("房间不存在");
+  if (room.status !== "waiting") throw new Error("战斗已开始，无法加入");
+
+  const existing = await redis.get(playerKey(username));
+  if (existing && existing !== roomId) throw new Error("你已在其他队伍中");
+  if (existing === roomId) {
+    const m = room.members.find((x) => x.username === username);
+    return { roomId, slot: m?.slot ?? 0 };
+  }
+
+  const dungeon = getRaidDungeon(room.dungeonId)!;
+  if (room.members.length >= dungeon.maxMembers) throw new Error("队伍已满");
+
+  const snap = await getBuildSnapshot(username, false);
+  if (!snap) throw new Error("NO_CHARACTER");
+  if (snap.level < dungeon.minLevel) throw new Error(`等级不足，需要 Lv.${dungeon.minLevel}`);
+
+  const used = new Set(room.members.map((m) => m.slot));
+  let slot = 1;
+  while (used.has(slot)) slot++;
+
+  room.members.push({
+    username, name: snap.player.name || username, level: snap.level,
+    slot, alive: true, damageDone: 0, actedRound: -1,
+  });
+  await storeRoom(room);
+  await redis.setex(playerKey(username), ROOM_TTL, roomId);
+  await pushLog(roomId, 0, [`${snap.player.name || username} 加入了队伍（${slot} 号位）`]);
+  return { roomId, slot };
+}
+
+/** 离开：waiting 状态专用；队长离开 = 解散 */
+export async function leaveRoom(username: string): Promise<{ disbanded: boolean }> {
+  const redis = getRedis();
+  const roomId = await redis.get(playerKey(username));
+  if (!roomId) return { disbanded: false };
+  const room = await loadRoom(roomId);
+  await redis.del(playerKey(username));
+  if (!room) return { disbanded: false };
+  if (room.status === "fighting") throw new Error("战斗中无法离开，请选择认输");
+
+  if (room.leader === username) {
+    for (const m of room.members) await redis.del(playerKey(m.username));
+    await redis.del(roomKey(room.id), logKey(room.id), seqKey(room.id), codeKey(room.inviteCode));
+    return { disbanded: true };
+  }
+  room.members = room.members.filter((m) => m.username !== username);
+  await storeRoom(room);
+  await pushLog(room.id, room.round, [`${username} 离开了队伍`]);
+  return { disbanded: false };
+}
+
+/** 换位：仅 waiting；只能移动自己；目标位有人则互换 */
+export async function setSlot(username: string, slot: number): Promise<void> {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) throw new Error("你不在任何队伍中");
+  const room = await loadRoom(roomId);
+  if (!room) throw new Error("房间不存在");
+  if (room.status !== "waiting") throw new Error("战斗已开始，无法调整站位");
+
+  const me = room.members.find((m) => m.username === username);
+  if (!me) throw new Error("你不在此队伍中");
+  if (me.slot === slot) return;
+  const other = room.members.find((m) => m.slot === slot);
+  if (other) other.slot = me.slot;
+  me.slot = slot;
+  await storeRoom(room);
+  await pushLog(room.id, room.round, [`${me.name} 调整到 ${slot} 号位`]);
+}
+
+/** 锁阵开打：仅队长。全员取服务端构筑快照，生成 BOSS，进入 fighting */
+export async function startRaid(username: string): Promise<void> {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) throw new Error("你不在任何队伍中");
+  const room = await loadRoom(roomId);
+  if (!room) throw new Error("房间不存在");
+  if (room.leader !== username) throw new Error("只有队长可以开始战斗");
+  if (room.status !== "waiting") throw new Error("战斗已开始");
+
+  const dungeon = getRaidDungeon(room.dungeonId)!;
+
+  // 全员锁阵：强制 fresh 重算快照，战斗中换装/换天赋不影响本场
+  const logs: string[] = [];
+  for (const m of room.members) {
+    const snap = await getBuildSnapshot(m.username, true);
+    if (!snap) throw new Error(`${m.name} 的角色数据异常，无法开战`);
+    m.snapshot = { ...snap.player, isPlayer: true, hp: snap.player.maxHp, mp: snap.player.maxMp, statuses: [], cooldowns: {} };
+    m.alive = true;
+    m.damageDone = 0;
+    m.actedRound = -1;
+    m.action = undefined;
+    m.result = undefined;
+    logs.push(`${m.name}（Lv.${snap.level}，${m.slot} 号位）准备就绪`);
+  }
+
+  // BOSS 生成：复用层数缩放，血量按人数加成
+  const bossTpl = getEnemyById(dungeon.bossId);
+  if (!bossTpl) throw new Error("副本 BOSS 配置缺失");
+  const scaled = scaleMonsterStats(bossTpl.baseStats, {
+    layer: dungeon.layer, isElite: false, isBoss: true, perLayerGrowth: 0.10,
+  });
+  const hpMult = 1 + dungeon.hpScalePerExtraMember * (room.members.length - 1);
+  room.boss = {
+    id: bossTpl.id, uid: `${bossTpl.id}#raid`, name: bossTpl.name,
+    ...scaled,
+    hp: Math.round(scaled.hp * hpMult), maxHp: Math.round(scaled.maxHp * hpMult),
+    skills: bossTpl.skills, element: bossTpl.element, aiType: bossTpl.aiType,
+    isPlayer: false, statuses: [],
+  };
+
+  room.status = "fighting";
+  room.round = 0;
+  room.startedAt = Date.now();
+  room.lastRoundAt = Date.now();
+  await storeRoom(room);
+  await pushLog(room.id, 0, [
+    `═══ ${dungeon.name} · 战斗开始 ═══`,
+    ...logs,
+    `${room.boss.name} 出现了！（HP ${room.boss.maxHp.toLocaleString()}）`,
+  ]);
+}
+
+/** 提交本回合动作（不立即结算，等心跳统一推进） */
+export async function submitAction(username: string, action: CombatAction): Promise<{ round: number }> {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) throw new Error("你不在任何队伍中");
+  await maybeAdvanceRound(roomId); // 先推进过期回合，保证 round 是最新的
+  const room = await loadRoom(roomId);
+  if (!room || room.status !== "fighting") throw new Error("战斗不在进行中");
+  const me = room.members.find((m) => m.username === username);
+  if (!me || !me.alive || !me.snapshot || me.snapshot.hp <= 0) throw new Error("你已阵亡，观战中");
+  if (me.actedRound === room.round) throw new Error("本回合已提交过行动");
+  if (!["attack", "skill", "defend"].includes(action.type)) throw new Error("不支持的动作");
+
+  me.action = { type: action.type, skillId: action.skillId, targetId: room.boss?.uid };
+  me.actedRound = room.round;
+  await storeRoom(room);
+  return { round: room.round };
+}
+
+/** 认输：个人退出战斗（视为阵亡观战），不影响队友 */
+export async function abandonRaid(username: string): Promise<void> {
+  const roomId = await getRedis().get(playerKey(username));
+  if (!roomId) return;
+  const room = await loadRoom(roomId);
+  if (!room) { await getRedis().del(playerKey(username)); return; }
+  const me = room.members.find((m) => m.username === username);
+  if (me && room.status === "fighting") {
+    me.alive = false;
+    if (me.snapshot) me.snapshot.hp = 0;
+    await storeRoom(room);
+    await pushLog(room.id, room.round, [`${me.name} 认输了，退出战斗`]);
+    if (room.members.every((m) => !m.alive)) await settle(room, false);
+  } else if (room.status !== "fighting") {
+    await leaveRoom(username);
+    return;
+  }
+  await getRedis().del(playerKey(username));
+}
+
+// ═══════════════════════════════════════════════
+// 回合心跳（懒结算：由 state 轮询驱动，分布式锁防重复）
+// ═══════════════════════════════════════════════
+
+export async function maybeAdvanceRound(roomId: string): Promise<void> {
+  const redis = getRedis();
+  let room = await loadRoom(roomId);
+  if (!room || room.status !== "fighting" || !room.boss) return;
+  const dungeon = getRaidDungeon(room.dungeonId)!;
+  if (Date.now() - (room.lastRoundAt || 0) < dungeon.roundIntervalMs) return;
+
+  // 分布式锁：多进程/并发轮询只结算一次
+  const gotLock = await redis.set(lockKey(roomId), "1", "PX", LOCK_MS, "NX");
+  if (!gotLock) return;
+  try {
+    room = await loadRoom(roomId); // 锁内重读，避免基于过期状态结算
+    if (!room || room.status !== "fighting" || !room.boss) return;
+    if (Date.now() - (room.lastRoundAt || 0) < dungeon.roundIntervalMs) return;
+    await advanceRound(room, dungeon);
+  } finally {
+    await redis.del(lockKey(roomId)).catch(() => undefined);
+  }
+}
+
+async function advanceRound(room: RaidRoom, dungeon: RaidDungeonConfig): Promise<void> {
+  const boss = room.boss!;
+  const round = room.round + 1;
+  const seedBase = Date.now() ^ (round * 7919);
+  const logs: string[] = [`── 第 ${round} 回合 ──`];
+
+  // ── 玩家方行动（按站位顺序；未提交动作的成员自动普攻）──
+  const fighters = room.members
+    .filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0)
+    .sort((a, b) => a.slot - b.slot);
+
+  for (const m of fighters) {
+    if (boss.hp <= 0) break;
+    const snap = m.snapshot!;
+    const action: CombatAction = m.actedRound === room.round && m.action
+      ? m.action
+      : { type: "attack" }; // AI 托管：超时未操作自动普攻
+    const bossHpBefore = boss.hp;
+    m.defending = action.type === "defend";
+
+    const r = resolveCombat(snap, [boss], action, seedBase + m.slot, {
+      layer: dungeon.layer,
+      skipEnemies: true,  // BOSS 回合由下方按站位规则统一处理
+      skipDrops: true,    // 掉落由结算阶段逐人独立 roll
+    });
+    const dealt = Math.max(0, bossHpBefore - boss.hp);
+    m.damageDone += dealt;
+    // 播报加玩家名前缀（resolveCombat 内部以"你"为主语）
+    for (const l of r.logs) logs.push(`【${m.name}】${l}`);
+  }
+
+  // ── 胜负判定 ──
+  if (boss.hp <= 0) {
+    logs.push(`${boss.name} 轰然倒下！战斗胜利！`);
+    await pushLog(room.id, round, logs);
+    await settle(room, true);
+    return;
+  }
+
+  // ── BOSS 回合：先结算状态（DoT 跳伤/眩晕跳过），再按 targetRule 索敌 ──
+  const bossRng = new SimpleRNG(seedBase ^ 0x9e3779b9);
+  const statusLogs: string[] = [];
+  const bossSkipped = processStatuses(boss, bossRng, statusLogs, false);
+  logs.push(...statusLogs);
+  if (boss.hp <= 0) {
+    logs.push(`${boss.name} 被持续伤害击倒了！战斗胜利！`);
+    await pushLog(room.id, round, logs);
+    await settle(room, true);
+    return;
+  }
+  if (!bossSkipped) {
+    const bossLogs = bossTurn(room, dungeon, bossRng);
+    logs.push(...bossLogs);
+  }
+
+  room.round = round;
+  room.lastRoundAt = Date.now();
+
+  if (room.members.every((m) => !m.alive || !m.snapshot || m.snapshot.hp <= 0)) {
+    logs.push("全灭……讨伐失败。");
+    await pushLog(room.id, round, logs);
+    await settle(room, false);
+    return;
+  }
+  if (round >= dungeon.maxRounds) {
+    logs.push(`超过 ${dungeon.maxRounds} 回合，${boss.name} 挣脱了束缚……讨伐失败。`);
+    await pushLog(room.id, round, logs);
+    await settle(room, false);
+    return;
+  }
+
+  await storeRoom(room);
+  await pushLog(room.id, round, logs);
+}
+
+/** BOSS 行动：front=打最前排存活者 back=打最后排 aoe=全体 random=随机 */
+function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): string[] {
+  const boss = room.boss!;
+  const logs: string[] = [];
+
+  const targets = room.members
+    .filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0)
+    .sort((a, b) => a.slot - b.slot);
+  if (targets.length === 0) return logs;
+
+  let victims: RaidMember[];
+  switch (dungeon.targetRule) {
+    case "front": victims = [targets[0]]; break;
+    case "back": victims = [targets[targets.length - 1]]; break;
+    case "random": victims = [targets[Math.floor(rng.next() * targets.length)]]; break;
+    case "aoe": victims = targets; break;
+    default: victims = [targets[0]];
+  }
+
+  // BOSS 技能：35% 概率释放（复用怪物技能表）
+  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x): x is NonNullable<typeof x> => !!x);
+  const skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+
+  for (const victim of victims) {
+    const snap = victim.snapshot!;
+    // 闪避（与单人战斗同公式：agi * 0.003，上限 0.3）
+    if (rng.next() < Math.min((snap.agi || 0) * 0.003, 0.3)) {
+      logs.push(`${victim.name} 闪避了 ${boss.name} 的攻击！`);
+      continue;
+    }
+    // 防御/魔防 + 防御姿态减半 + 词条减伤加成
+    const defPct = ((snap.mods?.defPct || 0) as number) / 100;
+    const mdefPct = ((snap.mods?.mdefPct || 0) as number) / 100;
+    let damage: number;
+    if (skill) {
+      const dmgStr = skill.damage || "atk*1";
+      const mult = parseFloat(dmgStr.split("*")[1]) || 1;
+      const isMag = dmgStr.includes("mag*");
+      const raw = (isMag ? (boss.mag || 1) : boss.atk) * mult;
+      const def = isMag ? snap.mdef * (1 + mdefPct) : snap.def * (1 + defPct);
+      damage = Math.max(1, Math.floor(raw - def));
+      damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
+      if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
+      snap.hp = Math.max(0, snap.hp - damage);
+      logs.push(`${boss.name} 使用了 ${skill.name}，对 ${victim.name} 造成 ${damage} 点伤害！`);
+      // 技能附带异常（简化抗性：物抗/魔抗直接减概率）
+      if (skill.status && snap.hp > 0) {
+        const st = skill.status;
+        const resist = Math.min(((snap.con || 0) * 0.006) + ((snap.mods?.physRes || 0) as number) / 100, 0.6);
+        if (rng.next() < st.chance * (1 - resist)) {
+          snap.statuses = (snap.statuses || []).filter((x) => x.id !== st.id);
+          snap.statuses!.push({ id: st.id, name: st.id, kind: "physical", turns: st.turns ?? 2 });
+          logs.push(`${victim.name} 陷入「${st.id}」状态！`);
+        }
+      }
+    } else {
+      const def = snap.def * (1 + defPct);
+      damage = Math.max(1, Math.floor(boss.atk - def));
+      damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
+      if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
+      snap.hp = Math.max(0, snap.hp - damage);
+      logs.push(`${boss.name} 对 ${victim.name} 造成 ${damage} 点伤害。`);
+    }
+    // 反伤词条
+    const reflect = (snap.mods?.reflect || 0) as number;
+    if (reflect > 0 && damage > 0) {
+      const refl = Math.floor(damage * reflect / 100);
+      if (refl > 0) {
+        boss.hp = Math.max(0, boss.hp - refl);
+        victim.damageDone += refl;
+        logs.push(`荆棘反伤：${boss.name} 受到 ${refl} 点反弹伤害！`);
+      }
+    }
+    if (snap.hp <= 0 && victim.alive) {
+      victim.alive = false;
+      logs.push(`${victim.name} 倒下了！`);
+    }
+  }
+  return logs;
+}
+
+// ═══════════════════════════════════════════════
+// 结算：复用 settleBattle，逐人独立结算（经验/金币按伤害占比加成）
+// ═══════════════════════════════════════════════
+
+async function settle(room: RaidRoom, victory: boolean): Promise<void> {
+  room.status = "settled";
+  room.victory = victory;
+  const dungeon = getRaidDungeon(room.dungeonId)!;
+  const boss = room.boss!;
+  const totalDmg = Math.max(1, room.members.reduce((s, m) => s + m.damageDone, 0));
+
+  for (const m of room.members) {
+    const share = m.damageDone / totalDmg;
+    // 伤害占比加成：占比 25% 为基准，超出部分最多 +50% 奖励
+    const shareBonus = victory ? Math.min(0.5, Math.max(0, share - 1 / room.members.length) * 2) : 0;
+    const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
+    try {
+      // 掉落逐人独立 roll（个人掉落表 + 全局池，配置内置减半率），避免抢装备
+      const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
+      const result = await settleBattle(
+        m.username,
+        { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
+        drops,
+        { victory, baseExp },
+      );
+      m.result = result || undefined;
+    } catch { /* 单人结算失败不影响全队 */ }
+    // 保留玩家→房间映射 5 分钟，供客户端拉取结算画面；查看结果后由 leave 清理
+    await getRedis().setex(playerKey(m.username), 300, room.id);
+  }
+
+  await storeRoom(room);
+  await pushLog(room.id, room.round, [
+    victory
+      ? `═══ 讨伐成功！奖励已发放（伤害占比越高奖励越多）═══`
+      : `═══ 讨伐失败，获得了少量安慰奖励 ═══`,
+    ...room.members.map((m) => `${m.name} 总伤害 ${m.damageDone.toLocaleString()}（${Math.round(m.damageDone / totalDmg * 100)}%）`),
+  ]);
+}
+
+// ═══════════════════════════════════════════════
+// 状态轮询视图（前端唯一同步通道）
+// ═══════════════════════════════════════════════
+
+export async function getRaidState(username: string, afterSeq: number): Promise<{
+  inRoom: boolean;
+  room?: {
+    id: string; inviteCode: string; leader: string; dungeonId: string;
+    status: string; round: number; victory?: boolean;
+    members: Array<{ username: string; name: string; level: number; slot: number; alive: boolean; isLeader: boolean }>;
+    boss?: { name: string; hp: number; maxHp: number; statuses: unknown[] };
+    formation: Array<{ slot: number; name: string; hp: number; maxHp: number; alive: boolean }>;
+    myActionSubmitted: boolean; myAlive: boolean;
+    result?: SettleResult;
+  };
+  logs: RaidLogEntry[];
+}> {
+  const redis = getRedis();
+  const roomId = await redis.get(playerKey(username));
+  if (!roomId) return { inRoom: false, logs: [] };
+
+  await maybeAdvanceRound(roomId); // 懒心跳：轮询驱动回合推进
+
+  const room = await loadRoom(roomId);
+  if (!room) return { inRoom: false, logs: [] };
+
+  const rawLogs = await redis.lrange(logKey(room.id), 0, -1);
+  const logs = rawLogs
+    .map((l) => { try { return JSON.parse(l) as RaidLogEntry; } catch { return null; } })
+    .filter((l): l is RaidLogEntry => !!l && l.seq > afterSeq);
+
+  const me = room.members.find((m) => m.username === username);
+  const fighters = room.members.filter((m) => m.snapshot);
+
+  return {
+    inRoom: true,
+    room: {
+      id: room.id, inviteCode: room.inviteCode, leader: room.leader,
+      dungeonId: room.dungeonId, status: room.status, round: room.round, victory: room.victory,
+      members: room.members
+        .sort((a, b) => a.slot - b.slot)
+        .map((m) => ({
+          username: m.username, name: m.name, level: m.level, slot: m.slot,
+          alive: m.alive, isLeader: m.username === room.leader,
+        })),
+      boss: room.boss ? {
+        name: room.boss.name, hp: room.boss.hp, maxHp: room.boss.maxHp,
+        statuses: room.boss.statuses || [],
+      } : undefined,
+      formation: fighters
+        .sort((a, b) => a.slot - b.slot)
+        .map((m) => ({
+          slot: m.slot, name: m.name,
+          hp: m.snapshot!.hp, maxHp: m.snapshot!.maxHp, alive: m.alive,
+        })),
+      myActionSubmitted: me ? me.actedRound === room.round : false,
+      myAlive: me ? me.alive && (me.snapshot?.hp ?? 0) > 0 : false,
+      result: me?.result,
+    },
+    logs,
+  };
+}

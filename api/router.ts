@@ -9,6 +9,7 @@ import { chatRouter } from "./routers/chat-router";
 import { weeklyRouter } from "./routers/weekly-router";
 import { mailRouter } from "./routers/mail-router";
 import { adminRouter } from "./routers/admin-router";
+import { raidRouter } from "./routers/raid-router";
 import { createRouter, publicQuery } from "./middleware";
 
 export const appRouter = createRouter({
@@ -24,6 +25,7 @@ export const appRouter = createRouter({
   weekly: weeklyRouter,
   mail: mailRouter,
   admin: adminRouter,
+  raid: raidRouter,
 });
 
 export type AppRouter = typeof appRouter;
