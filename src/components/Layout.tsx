@@ -15,6 +15,7 @@ import Explore from '@/pages/Explore'
 import Lawful from '@/pages/Lawful'
 import Rift from '@/pages/Rift'
 import Weekly from '@/pages/Weekly'
+import Raid from '@/pages/Raid'
 
 // 左侧竖排导航（桌面端，Dormant Dominion 风格）
 // children 表示折叠分组：父项点击展开/收起，子项缩进显示
@@ -28,6 +29,7 @@ const SIDE_NAV: Array<{
     children: [
       { path: '/explore', label: '混乱深渊', icon: 'stairs' },
       { path: '/lawful', label: '守序深渊', icon: 'temple' },
+      { path: '/raid', label: '组队副本', icon: 'sword' },
     ],
   },
   { path: '/rift', label: '每日秘境', icon: 'rift' },
@@ -112,14 +114,17 @@ export default function Layout() {
   const onLawful = location.pathname.startsWith('/lawful')
   const onRift = location.pathname.startsWith('/rift')
   const onWeekly = location.pathname.startsWith('/weekly')
+  const onRaid = location.pathname.startsWith('/raid')
   const [exploreMounted, setExploreMounted] = useState(false)
   const [lawfulMounted, setLawfulMounted] = useState(false)
   const [riftMounted, setRiftMounted] = useState(false)
   const [weeklyMounted, setWeeklyMounted] = useState(false)
+  const [raidMounted, setRaidMounted] = useState(false)
   useEffect(() => { if (onExplore) setExploreMounted(true) }, [onExplore])
   useEffect(() => { if (onLawful) setLawfulMounted(true) }, [onLawful])
   useEffect(() => { if (onRift) setRiftMounted(true) }, [onRift])
   useEffect(() => { if (onWeekly) setWeeklyMounted(true) }, [onWeekly])
+  useEffect(() => { if (onRaid) setRaidMounted(true) }, [onRaid])
   // 进入混乱/守序深渊时自动展开分组
   useEffect(() => { if (onExplore || onLawful) setAbyssOpen(true) }, [onExplore, onLawful])
 
@@ -361,7 +366,12 @@ export default function Layout() {
               <Weekly />
             </div>
           )}
-          {!onExplore && !onLawful && !onRift && !onWeekly && <Outlet />}
+          {raidMounted && (
+            <div className="flex min-h-0 flex-1 flex-col" style={{ display: onRaid ? undefined : 'none' }}>
+              <Raid />
+            </div>
+          )}
+          {!onExplore && !onLawful && !onRift && !onWeekly && !onRaid && <Outlet />}
         </div>
 
         {/* 移动端底部导航：4 个主功能 + 更多 */}

@@ -37,6 +37,7 @@ export default function App() {
         <Route path="/lawful" element={null} />
         <Route path="/rift" element={null} />
         <Route path="/weekly" element={null} />
+        <Route path="/raid" element={null} />
         <Route path="/combat" element={<Combat />} />
         <Route path="/character" element={<CharacterPanel />} />
         <Route path="/inventory" element={<Inventory />} />
