@@ -220,6 +220,15 @@ export function processStatuses(c: Combatant, rng: SimpleRNG, logs: string[], is
       logs.push(`${who} 受到「${s.name}」持续伤害，损失 ${dot} 点生命。`);
       if (c.hp <= 0) logs.push(`${isPlayerSide ? "你" : c.name} 倒下了！`);
     }
+    // 通用再生（怪物自我增益等，data.regen 为每回合恢复的最大生命百分比）
+    if (s.data?.regen && c.hp > 0) {
+      const heal = Math.max(1, Math.floor(c.maxHp * s.data.regen));
+      const healed = Math.min(c.maxHp, c.hp + heal) - c.hp;
+      if (healed > 0) {
+        c.hp += healed;
+        logs.push(`${who} 的「${s.name}」恢复了 ${healed} 点生命。`);
+      }
+    }
     s.turns -= 1;
   }
   c.statuses = c.statuses.filter((s) => {
@@ -666,15 +675,32 @@ export function resolveCombat(
         continue;
       }
 
-      // 敌人技能：30% 概率使用（有配置时），否则普攻
+      // 敌人技能：30% 概率使用（有配置时），否则普攻；已生效的自我增益不重复释放
       const usableSkills = (enemy.skills || [])
         .map((sid) => getMonsterSkillById(sid))
-        .filter((s): s is NonNullable<typeof s> => !!s);
+        .filter((s): s is NonNullable<typeof s> => !!s)
+        .filter((s) => !s.selfBuff || !hasStatus(enemy, `buff_${s.id}`));
       const skill = usableSkills.length > 0 && rng.next() < 0.35
         ? usableSkills[Math.floor(rng.next() * usableSkills.length)]
         : null;
 
-      if (skill) {
+      if (skill?.selfBuff) {
+        // 自我增益：按释放时实际属性折算为状态负载，持续若干回合
+        const sb = skill.selfBuff;
+        const data: Record<string, number> = {};
+        if (sb.atkBuffPct) data.atkBuff = Math.max(1, Math.floor(effAtk(enemy) * sb.atkBuffPct));
+        if (sb.defBuffPct) data.defBuff = Math.max(1, Math.floor(effDef(enemy) * sb.defBuffPct));
+        if (sb.magBuffPct) data.magMult = sb.magBuffPct;
+        if (sb.regenPct) data.regen = sb.regenPct;
+        enemy.statuses = (enemy.statuses || []).filter((s) => s.id !== `buff_${skill.id}`);
+        enemy.statuses.push({ id: `buff_${skill.id}`, name: skill.name, kind: "mental", turns: sb.turns, data });
+        const parts: string[] = [];
+        if (sb.atkBuffPct) parts.push(`攻击提升 ${Math.round(sb.atkBuffPct * 100)}%`);
+        if (sb.defBuffPct) parts.push(`防御提升 ${Math.round(sb.defBuffPct * 100)}%`);
+        if (sb.magBuffPct) parts.push(`魔力提升 ${Math.round(sb.magBuffPct * 100)}%`);
+        if (sb.regenPct) parts.push(`每回合恢复 ${Math.round(sb.regenPct * 100)}% 生命`);
+        logs.push(`${enemy.name} 使用了 ${skill.name}：${parts.join("、")}，持续 ${sb.turns} 回合！`);
+      } else if (skill) {
         // 技能伤害
         let damage = 0;
         const dmgStr = skill.damage || "atk*1";

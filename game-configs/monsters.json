@@ -462,7 +462,9 @@
         "slam",
         "rock_summon",
         "enrage",
-        "crushing_blow"
+        "crushing_blow",
+        "enrage_true",
+        "rock_skin"
       ],
       "element": "earth",
       "dropTable": [
@@ -1613,7 +1615,8 @@
       "skills": [
         "lava_burst",
         "molten_slam",
-        "enrage"
+        "enrage",
+        "blood_frenzy"
       ],
       "element": "fire",
       "dropTable": [
@@ -1694,7 +1697,8 @@
       "skills": [
         "blizzard",
         "frozen_prison",
-        "ice_lance"
+        "ice_lance",
+        "frost_ward"
       ],
       "element": "ice",
       "dropTable": [
@@ -1775,7 +1779,8 @@
       "skills": [
         "void_scream",
         "mind_rend",
-        "soul_drain"
+        "soul_drain",
+        "void_apotheosis"
       ],
       "element": "dark",
       "dropTable": [
@@ -1915,7 +1920,8 @@
       "skills": [
         "web_trap",
         "poison_bite",
-        "enrage"
+        "enrage",
+        "swarm_regen"
       ],
       "element": "dark",
       "dropTable": [
@@ -2546,6 +2552,63 @@
         "turns": 2
       },
       "desc": "诡异的吟唱扰乱心智，使人敌我不分"
+    },
+    {
+      "id": "enrage_true",
+      "name": "狂暴觉醒",
+      "selfBuff": {
+        "atkBuffPct": 0.3,
+        "turns": 3
+      },
+      "desc": "真正的狂暴：攻击力提升30%，持续3回合"
+    },
+    {
+      "id": "rock_skin",
+      "name": "岩甲护体",
+      "selfBuff": {
+        "defBuffPct": 0.5,
+        "turns": 3
+      },
+      "desc": "岩石覆盖全身：防御提升50%，持续3回合"
+    },
+    {
+      "id": "blood_frenzy",
+      "name": "嗜血狂暴",
+      "selfBuff": {
+        "atkBuffPct": 0.35,
+        "regenPct": 0.02,
+        "turns": 3
+      },
+      "desc": "攻击提升35%，每回合恢复2%生命，持续3回合"
+    },
+    {
+      "id": "frost_ward",
+      "name": "冰霜护壁",
+      "selfBuff": {
+        "defBuffPct": 0.6,
+        "regenPct": 0.02,
+        "turns": 3
+      },
+      "desc": "寒冰护壁：防御提升60%，每回合恢复2%生命，持续3回合"
+    },
+    {
+      "id": "void_apotheosis",
+      "name": "虚空飞升",
+      "selfBuff": {
+        "atkBuffPct": 0.3,
+        "defBuffPct": 0.3,
+        "turns": 3
+      },
+      "desc": "虚空能量灌注：攻击与防御提升30%，持续3回合"
+    },
+    {
+      "id": "swarm_regen",
+      "name": "虫群滋养",
+      "selfBuff": {
+        "regenPct": 0.03,
+        "turns": 3
+      },
+      "desc": "蛛群反哺：每回合恢复3%生命，持续3回合"
     }
   ]
 }

@@ -285,6 +285,14 @@ export interface DropItem {
 export interface MonsterSkillDef {
   id: string; name: string; damage?: string;
   status?: { id: string; chance: number; turns?: number };
+  /** 自我增益：释放后给自身挂 buff 状态（百分比按释放时实际属性折算），有 damage 字段时本字段不生效 */
+  selfBuff?: {
+    atkBuffPct?: number;   // 攻击力提升（按当前攻击力的百分比折算为固定值）
+    defBuffPct?: number;   // 防御力提升（同上）
+    magBuffPct?: number;   // 魔法倍率提升（magMult 体系，0.3 = +30%）
+    regenPct?: number;     // 每回合恢复最大生命百分比（0.02 = 2%）
+    turns: number;
+  };
   desc?: string;
 }
 

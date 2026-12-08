@@ -249,6 +249,16 @@ export default function Raid() {
           <div className="mb-1 flex items-center gap-1.5">
             <Skull size={14} style={{ color: '#F85149' }} />
             <span className="text-sm font-bold" style={{ color: '#F85149' }}>{room.boss.name}</span>
+            {/* BOSS 增益/异常状态徽标 */}
+            {(room.boss.statuses as Array<{ id: string; name: string; turns: number }>).map((s) => (
+              <span key={s.id} className="rounded px-1 text-[9px] font-bold"
+                style={{
+                  backgroundColor: s.id.startsWith('buff_') ? 'rgba(255,201,77,0.15)' : 'rgba(248,81,73,0.15)',
+                  color: s.id.startsWith('buff_') ? '#FFC94D' : '#F85149',
+                }}>
+                {s.name}·{s.turns}
+              </span>
+            ))}
             <span className="ml-auto font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
               {room.boss.hp.toLocaleString()} / {room.boss.maxHp.toLocaleString()}
             </span>

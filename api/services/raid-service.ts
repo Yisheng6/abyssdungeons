@@ -431,6 +431,16 @@ async function advanceRound(room: RaidRoom, dungeon: RaidDungeonConfig): Promise
   await pushLog(room.id, round, logs);
 }
 
+/** 状态数值汇总（与 combat-service 的 statusSum 同语义：增益/再生等都挂在 data 上） */
+function statusDataSum(c: Combatant, key: string): number {
+  let sum = 0;
+  for (const s of c.statuses || []) {
+    const v = s.data?.[key];
+    if (typeof v === "number") sum += v;
+  }
+  return sum;
+}
+
 /** BOSS 行动：front=打最前排存活者 back=打最后排 aoe=全体 random=随机 */
 function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): string[] {
   const boss = room.boss!;
@@ -450,9 +460,34 @@ function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): s
     default: victims = [targets[0]];
   }
 
-  // BOSS 技能：35% 概率释放（复用怪物技能表）
-  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x): x is NonNullable<typeof x> => !!x);
+  // BOSS 技能：35% 概率释放（复用怪物技能表）；已生效的自我增益不重复释放
+  const usable = (boss.skills || []).map(getMonsterSkillById)
+    .filter((x): x is NonNullable<typeof x> => !!x)
+    .filter((x) => !x.selfBuff || !(boss.statuses || []).some((s) => s.id === `buff_${x.id}`));
   const skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+
+  // 自我增益：按释放时实际属性折算，本回合不攻击
+  if (skill?.selfBuff) {
+    const sb = skill.selfBuff;
+    const data: Record<string, number> = {};
+    if (sb.atkBuffPct) data.atkBuff = Math.max(1, Math.floor(boss.atk * sb.atkBuffPct));
+    if (sb.defBuffPct) data.defBuff = Math.max(1, Math.floor(boss.def * sb.defBuffPct));
+    if (sb.magBuffPct) data.magMult = sb.magBuffPct;
+    if (sb.regenPct) data.regen = sb.regenPct;
+    boss.statuses = (boss.statuses || []).filter((s) => s.id !== `buff_${skill.id}`);
+    boss.statuses.push({ id: `buff_${skill.id}`, name: skill.name, kind: "mental", turns: sb.turns, data });
+    const parts: string[] = [];
+    if (sb.atkBuffPct) parts.push(`攻击提升 ${Math.round(sb.atkBuffPct * 100)}%`);
+    if (sb.defBuffPct) parts.push(`防御提升 ${Math.round(sb.defBuffPct * 100)}%`);
+    if (sb.magBuffPct) parts.push(`魔力提升 ${Math.round(sb.magBuffPct * 100)}%`);
+    if (sb.regenPct) parts.push(`每回合恢复 ${Math.round(sb.regenPct * 100)}% 生命`);
+    logs.push(`${boss.name} 使用了 ${skill.name}：${parts.join("、")}，持续 ${sb.turns} 回合！`);
+    return logs;
+  }
+
+  // BOSS 实际攻击/魔力：含增益状态加成（atkBuff 固定值、magMult 倍率）
+  const bossAtk = Math.max(1, boss.atk + statusDataSum(boss, "atkBuff"));
+  const bossMag = Math.max(1, Math.floor((boss.mag || 1) * (1 + statusDataSum(boss, "magMult"))));
 
   for (const victim of victims) {
     const snap = victim.snapshot!;
@@ -461,16 +496,17 @@ function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): s
       logs.push(`${victim.name} 闪避了 ${boss.name} 的攻击！`);
       continue;
     }
-    // 防御/魔防 + 防御姿态减半 + 词条减伤加成
+    // 防御/魔防 + 防御姿态减半 + 词条减伤加成 + 玩家增益状态（岩壁术等 defBuff）
     const defPct = ((snap.mods?.defPct || 0) as number) / 100;
     const mdefPct = ((snap.mods?.mdefPct || 0) as number) / 100;
+    const pDefBuff = statusDataSum(snap, "defBuff");
     let damage: number;
     if (skill) {
       const dmgStr = skill.damage || "atk*1";
       const mult = parseFloat(dmgStr.split("*")[1]) || 1;
       const isMag = dmgStr.includes("mag*");
-      const raw = (isMag ? (boss.mag || 1) : boss.atk) * mult;
-      const def = isMag ? snap.mdef * (1 + mdefPct) : snap.def * (1 + defPct);
+      const raw = (isMag ? bossMag : bossAtk) * mult;
+      const def = isMag ? snap.mdef * (1 + mdefPct) + pDefBuff : snap.def * (1 + defPct) + pDefBuff;
       damage = Math.max(1, Math.floor(raw - def));
       damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
       if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
@@ -487,8 +523,8 @@ function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): s
         }
       }
     } else {
-      const def = snap.def * (1 + defPct);
-      damage = Math.max(1, Math.floor(boss.atk - def));
+      const def = snap.def * (1 + defPct) + pDefBuff;
+      damage = Math.max(1, Math.floor(bossAtk - def));
       damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
       if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
       snap.hp = Math.max(0, snap.hp - damage);

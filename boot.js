@@ -65859,6 +65859,14 @@ function processStatuses(c, rng, logs, isPlayerSide) {
       logs.push(`${who} \u53D7\u5230\u300C${s.name}\u300D\u6301\u7EED\u4F24\u5BB3\uFF0C\u635F\u5931 ${dot} \u70B9\u751F\u547D\u3002`);
       if (c.hp <= 0) logs.push(`${isPlayerSide ? "\u4F60" : c.name} \u5012\u4E0B\u4E86\uFF01`);
     }
+    if (s.data?.regen && c.hp > 0) {
+      const heal = Math.max(1, Math.floor(c.maxHp * s.data.regen));
+      const healed = Math.min(c.maxHp, c.hp + heal) - c.hp;
+      if (healed > 0) {
+        c.hp += healed;
+        logs.push(`${who} \u7684\u300C${s.name}\u300D\u6062\u590D\u4E86 ${healed} \u70B9\u751F\u547D\u3002`);
+      }
+    }
     s.turns -= 1;
   }
   c.statuses = c.statuses.filter((s) => {
@@ -66227,9 +66235,24 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
         if (enemy.hp <= 0) logs.push(`${enemy.name} \u88AB\u51FB\u8D25\u4E86\uFF01`);
         continue;
       }
-      const usableSkills = (enemy.skills || []).map((sid) => getMonsterSkillById(sid)).filter((s) => !!s);
+      const usableSkills = (enemy.skills || []).map((sid) => getMonsterSkillById(sid)).filter((s) => !!s).filter((s) => !s.selfBuff || !hasStatus(enemy, `buff_${s.id}`));
       const skill = usableSkills.length > 0 && rng.next() < 0.35 ? usableSkills[Math.floor(rng.next() * usableSkills.length)] : null;
-      if (skill) {
+      if (skill?.selfBuff) {
+        const sb = skill.selfBuff;
+        const data = {};
+        if (sb.atkBuffPct) data.atkBuff = Math.max(1, Math.floor(effAtk(enemy) * sb.atkBuffPct));
+        if (sb.defBuffPct) data.defBuff = Math.max(1, Math.floor(effDef(enemy) * sb.defBuffPct));
+        if (sb.magBuffPct) data.magMult = sb.magBuffPct;
+        if (sb.regenPct) data.regen = sb.regenPct;
+        enemy.statuses = (enemy.statuses || []).filter((s) => s.id !== `buff_${skill.id}`);
+        enemy.statuses.push({ id: `buff_${skill.id}`, name: skill.name, kind: "mental", turns: sb.turns, data });
+        const parts = [];
+        if (sb.atkBuffPct) parts.push(`\u653B\u51FB\u63D0\u5347 ${Math.round(sb.atkBuffPct * 100)}%`);
+        if (sb.defBuffPct) parts.push(`\u9632\u5FA1\u63D0\u5347 ${Math.round(sb.defBuffPct * 100)}%`);
+        if (sb.magBuffPct) parts.push(`\u9B54\u529B\u63D0\u5347 ${Math.round(sb.magBuffPct * 100)}%`);
+        if (sb.regenPct) parts.push(`\u6BCF\u56DE\u5408\u6062\u590D ${Math.round(sb.regenPct * 100)}% \u751F\u547D`);
+        logs.push(`${enemy.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF1A${parts.join("\u3001")}\uFF0C\u6301\u7EED ${sb.turns} \u56DE\u5408\uFF01`);
+      } else if (skill) {
         let damage = 0;
         const dmgStr = skill.damage || "atk*1";
         if (dmgStr.includes("mag*")) {
@@ -68449,6 +68472,14 @@ async function advanceRound(room, dungeon) {
   await storeRoom(room);
   await pushLog(room.id, round, logs);
 }
+function statusDataSum(c, key3) {
+  let sum = 0;
+  for (const s of c.statuses || []) {
+    const v = s.data?.[key3];
+    if (typeof v === "number") sum += v;
+  }
+  return sum;
+}
 function bossTurn(room, dungeon, rng) {
   const boss = room.boss;
   const logs = [];
@@ -68471,8 +68502,27 @@ function bossTurn(room, dungeon, rng) {
     default:
       victims = [targets[0]];
   }
-  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x) => !!x);
+  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x) => !!x).filter((x) => !x.selfBuff || !(boss.statuses || []).some((s) => s.id === `buff_${x.id}`));
   const skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+  if (skill?.selfBuff) {
+    const sb = skill.selfBuff;
+    const data = {};
+    if (sb.atkBuffPct) data.atkBuff = Math.max(1, Math.floor(boss.atk * sb.atkBuffPct));
+    if (sb.defBuffPct) data.defBuff = Math.max(1, Math.floor(boss.def * sb.defBuffPct));
+    if (sb.magBuffPct) data.magMult = sb.magBuffPct;
+    if (sb.regenPct) data.regen = sb.regenPct;
+    boss.statuses = (boss.statuses || []).filter((s) => s.id !== `buff_${skill.id}`);
+    boss.statuses.push({ id: `buff_${skill.id}`, name: skill.name, kind: "mental", turns: sb.turns, data });
+    const parts = [];
+    if (sb.atkBuffPct) parts.push(`\u653B\u51FB\u63D0\u5347 ${Math.round(sb.atkBuffPct * 100)}%`);
+    if (sb.defBuffPct) parts.push(`\u9632\u5FA1\u63D0\u5347 ${Math.round(sb.defBuffPct * 100)}%`);
+    if (sb.magBuffPct) parts.push(`\u9B54\u529B\u63D0\u5347 ${Math.round(sb.magBuffPct * 100)}%`);
+    if (sb.regenPct) parts.push(`\u6BCF\u56DE\u5408\u6062\u590D ${Math.round(sb.regenPct * 100)}% \u751F\u547D`);
+    logs.push(`${boss.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF1A${parts.join("\u3001")}\uFF0C\u6301\u7EED ${sb.turns} \u56DE\u5408\uFF01`);
+    return logs;
+  }
+  const bossAtk = Math.max(1, boss.atk + statusDataSum(boss, "atkBuff"));
+  const bossMag = Math.max(1, Math.floor((boss.mag || 1) * (1 + statusDataSum(boss, "magMult"))));
   for (const victim of victims) {
     const snap = victim.snapshot;
     if (rng.next() < Math.min((snap.agi || 0) * 3e-3, 0.3)) {
@@ -68481,13 +68531,14 @@ function bossTurn(room, dungeon, rng) {
     }
     const defPct = (snap.mods?.defPct || 0) / 100;
     const mdefPct = (snap.mods?.mdefPct || 0) / 100;
+    const pDefBuff = statusDataSum(snap, "defBuff");
     let damage;
     if (skill) {
       const dmgStr = skill.damage || "atk*1";
       const mult = parseFloat(dmgStr.split("*")[1]) || 1;
       const isMag = dmgStr.includes("mag*");
-      const raw2 = (isMag ? boss.mag || 1 : boss.atk) * mult;
-      const def = isMag ? snap.mdef * (1 + mdefPct) : snap.def * (1 + defPct);
+      const raw2 = (isMag ? bossMag : bossAtk) * mult;
+      const def = isMag ? snap.mdef * (1 + mdefPct) + pDefBuff : snap.def * (1 + defPct) + pDefBuff;
       damage = Math.max(1, Math.floor(raw2 - def));
       damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
       if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
@@ -68503,8 +68554,8 @@ function bossTurn(room, dungeon, rng) {
         }
       }
     } else {
-      const def = snap.def * (1 + defPct);
-      damage = Math.max(1, Math.floor(boss.atk - def));
+      const def = snap.def * (1 + defPct) + pDefBuff;
+      damage = Math.max(1, Math.floor(bossAtk - def));
       damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
       if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
       snap.hp = Math.max(0, snap.hp - damage);
