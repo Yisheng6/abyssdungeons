@@ -29,7 +29,12 @@ export default function Raid() {
   const [interval, setPollInterval] = useState(3000)
   const stateQ = trpc.raid.state.useQuery(
     { token, afterSeq: lastSeqRef.current },
-    { refetchInterval: interval, refetchIntervalInBackground: false },
+    {
+      refetchInterval: interval,
+      refetchIntervalInBackground: false,
+      // 轮询重取期间保留上一次数据：避免数据空窗导致页面在大厅/战斗间闪切
+      placeholderData: (prev) => prev,
+    },
   )
 
   // 合并增量播报（按 seq 去重）
@@ -60,9 +65,9 @@ export default function Raid() {
     }
   }, [stateQ.data])
 
-  // 日志自动滚到底部
+  // 日志平滑滚到底部
   useEffect(() => {
-    if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight
+    if (logRef.current) logRef.current.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
   }, [logs])
 
   const dungeonsQ = trpc.raid.dungeons.useQuery()
@@ -279,37 +284,39 @@ export default function Raid() {
         </div>
       )}
 
-      {/* 操作区 */}
+      {/* 操作区：按钮常驻，提交后仅禁用并显示状态，避免整块切换造成布局抖动 */}
       {fighting && (
         <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
-          {!room.myAlive ? (
-            <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{t('你已阵亡，观战中……')}</div>
-          ) : room.myActionSubmitted ? (
-            <div className="text-xs" style={{ color: 'var(--accent)' }}>{t('已提交行动，等待回合结算……')}</div>
-          ) : (
-            <>
-              <button onClick={() => act('attack')} disabled={actMut.isPending}
-                className="flex items-center gap-1 rounded-lg px-4 py-1.5 text-xs font-bold disabled:opacity-50"
-                style={{ background: 'var(--accent)', color: '#fff' }}>
-                <Swords size={12} /> {t('攻击')}
-              </button>
-              <button onClick={() => act('defend')} disabled={actMut.isPending}
-                className="flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
-                style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
-                <Shield size={12} /> {t('防御')}
-              </button>
-              {(player?.skills || []).map((sid) => {
-                const info = getSkillInfo(sid)
-                return (
-                  <button key={sid} onClick={() => act('skill', sid)} disabled={actMut.isPending}
-                    className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
-                    style={{ borderColor: '#FFC94D', color: '#FFC94D' }}>
-                    {info?.name || sid}{info ? `（${info.mpCost}MP）` : ''}
-                  </button>
-                )
-              })}
-            </>
-          )}
+          {(() => {
+            const disabled = actMut.isPending || !room.myAlive || room.myActionSubmitted
+            return (
+              <>
+                <button onClick={() => act('attack')} disabled={disabled}
+                  className="flex items-center gap-1 rounded-lg px-4 py-1.5 text-xs font-bold disabled:opacity-50"
+                  style={{ background: 'var(--accent)', color: '#fff' }}>
+                  <Swords size={12} /> {t('攻击')}
+                </button>
+                <button onClick={() => act('defend')} disabled={disabled}
+                  className="flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
+                  style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
+                  <Shield size={12} /> {t('防御')}
+                </button>
+                {(player?.skills || []).map((sid) => {
+                  const info = getSkillInfo(sid)
+                  return (
+                    <button key={sid} onClick={() => act('skill', sid)} disabled={disabled}
+                      className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
+                      style={{ borderColor: '#FFC94D', color: '#FFC94D' }}>
+                      {info?.name || sid}{info ? `（${info.mpCost}MP）` : ''}
+                    </button>
+                  )
+                })}
+              </>
+            )
+          })()}
+          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+            {!room.myAlive ? t('你已阵亡，观战中……') : room.myActionSubmitted ? t('已提交行动，等待回合结算……') : ''}
+          </span>
           <button onClick={() => abandonMut.mutate({ token })}
             className="ml-auto text-[10px] underline" style={{ color: 'var(--text-muted)' }}>
             {t('认输退出')}
