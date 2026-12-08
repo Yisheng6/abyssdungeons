@@ -20,6 +20,7 @@ export default function Raid() {
   const logRef = useRef<HTMLDivElement>(null)
   const [inviteInput, setInviteInput] = useState('')
   const [error, setError] = useState('')
+  const [exited, setExited] = useState(false) // 撤退后立即切回大厅，不再受旧房间轮询数据影响
   const resultAppliedRef = useRef(false)
 
   // ─── 状态轮询：waiting 3s / fighting 2s ───
@@ -71,18 +72,28 @@ export default function Raid() {
   const err = (e: unknown) => setError(e instanceof Error ? e.message : t('操作失败'))
   const refresh = () => stateQ.refetch()
 
-  const createMut = trpc.raid.create.useMutation({ onError: err, onSuccess: refresh })
-  const joinMut = trpc.raid.join.useMutation({ onError: err, onSuccess: refresh })
+  const createMut = trpc.raid.create.useMutation({ onError: err, onSuccess: () => { setExited(false); refresh() } })
+  const joinMut = trpc.raid.join.useMutation({ onError: err, onSuccess: () => { setExited(false); refresh() } })
   const leaveMut = trpc.raid.leave.useMutation({
     onError: err,
     onSuccess: () => { lastSeqRef.current = 0; setLogs([]); resultAppliedRef.current = false; refresh() },
   })
   const slotMut = trpc.raid.setSlot.useMutation({ onError: err, onSuccess: refresh })
   const startMut = trpc.raid.start.useMutation({ onError: err, onSuccess: refresh })
-  const abandonMut = trpc.raid.abandon.useMutation({ onError: err, onSuccess: refresh })
+  // 撤退：本地立即退出到大厅（服务端已删映射，后续轮询自然确认），避免画面在战斗/观战/大厅间反复闪切
+  const abandonMut = trpc.raid.abandon.useMutation({
+    onError: err,
+    onSuccess: () => {
+      setExited(true)
+      lastSeqRef.current = 0
+      setLogs([])
+      resultAppliedRef.current = false
+      refresh()
+    },
+  })
 
   const room = stateQ.data?.room
-  const inRoom = !!stateQ.data?.inRoom && !!room
+  const inRoom = !exited && !!stateQ.data?.inRoom && !!room
 
   // ═══ 大厅：副本列表 + 加入 ═══
   if (!inRoom) {
@@ -282,9 +293,10 @@ export default function Raid() {
             <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
             {!room.myAlive ? t('你已阵亡，观战中……') : t('自动战斗中，每 3 秒结算一回合……')}
           </span>
-          <button onClick={() => abandonMut.mutate({ token })}
-            className="ml-auto text-[10px] underline" style={{ color: 'var(--text-muted)' }}>
-            {t('认输退出')}
+          <button onClick={() => { if (!abandonMut.isPending) abandonMut.mutate({ token }) }}
+            disabled={abandonMut.isPending}
+            className="ml-auto text-[10px] underline disabled:opacity-50" style={{ color: 'var(--text-muted)' }}>
+            {abandonMut.isPending ? t('撤退中……') : t('撤退')}
           </button>
         </div>
       )}

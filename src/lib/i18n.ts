@@ -311,6 +311,8 @@ const EN: Record<string, string> = {
   '攻击': 'Attack',
   '防御': 'Defend',
   '认输退出': 'Give up',
+  '撤退': 'Retreat',
+  '撤退中……': 'Retreating…',
   '讨伐成功！': 'Victory!',
   '讨伐失败……': 'Defeated…',
   '获得经验': 'EXP',
