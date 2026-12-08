@@ -289,6 +289,8 @@ const EN: Record<string, string> = {
   '随机目标': 'Random target',
   '回合': 'Round',
   '创建队伍后把邀请码发给朋友；战斗中每 3 秒自动结算一回合，超时未操作自动普攻。': 'Share the invite code with friends. A round resolves every 3s; idle members auto-attack.',
+  '创建队伍后把邀请码发给朋友；全程自动战斗，每 3 秒结算一回合。': 'Share the invite code with friends. Fully auto-battle, one round every 3s.',
+  '自动战斗中，每 3 秒结算一回合……': 'Auto-battling, one round every 3s…',
   '准备中': 'Preparing',
   '离开队伍': 'Leave Party',
   '邀请码（发给朋友加入）': 'Invite code (share with friends)',

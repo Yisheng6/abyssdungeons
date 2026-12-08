@@ -16,7 +16,7 @@ import { randomBytes } from "crypto";
 import { getRedis } from "./redis-service";
 import { resolveCombat, processStatuses, SimpleRNG, type Combatant, type CombatAction } from "./combat-service";
 import { getBuildSnapshot } from "./build-lock-service";
-import { getEnemyById, getMonsterSkillById, getConfigSync, rollDrops } from "./config-service";
+import { getEnemyById, getMonsterSkillById, getConfigSync, getSkillById, rollDrops } from "./config-service";
 import { scaleMonsterStats } from "./mapgen-service";
 import { settleBattle, type SettleResult } from "./battle-settle-service";
 
@@ -104,6 +104,33 @@ function genInviteCode(): string {
   const bytes = randomBytes(6);
   for (let i = 0; i < 6; i++) code += chars[bytes[i] % chars.length];
   return code;
+}
+
+/** 自动战斗技能选择（与客户端 chooseAutoSkill 同规则）：
+ *  按技能列表顺序，跳过冷却中/蓝不足/满血治疗/已有同名增益/目标已有同名DoT/无debuff时驱散；
+ *  都不满足则普攻。组队副本为全自动观战模式，每回合由服务端代为决策。 */
+function autoPickAction(snap: Combatant, boss: Combatant): CombatAction {
+  const hpPct = snap.maxHp > 0 ? snap.hp / snap.maxHp : 1;
+  for (const sid of snap.skills || []) {
+    const sd = getSkillById(sid) as { mpCost?: number; effect?: Record<string, unknown> } | undefined;
+    if (!sd) continue;
+    if ((snap.cooldowns?.[sid] || 0) > 0) continue;           // 冷却中
+    if (snap.mp < (sd.mpCost ?? 10)) continue;                // 蓝不足
+    const eff = sd.effect || {};
+    const isHeal = !!(eff.heal || eff.healPercent);
+    const hasDot = !!eff.dotDamage;
+    const hasDmg = !!(eff.damage || eff.trapDamage);
+    const hasBuff = !!(eff.atkBuff || eff.defBuff || eff.magMultiplier || eff.defMultiplier
+      || eff.critChanceBuff || eff.dodgeBuff || eff.shield);
+    const isDispel = !!eff.dispel;
+    if (isHeal && hpPct > 0.7) continue;                      // 血量健康不奶
+    if (hasBuff && !hasDmg && (snap.statuses || []).some((s) => s.id === `buff_${sid}`)) continue;
+    if (hasDot && (boss.statuses || []).some((s) => s.id === `dot_${sid}`)) continue;
+    if (isDispel && !(snap.statuses || []).some((s) => !s.id.startsWith("buff_"))) continue;
+    if (!isHeal && !hasDmg && !hasBuff && !hasDot && !isDispel) continue; // 未支持的技能不自动放
+    return { type: "skill", skillId: sid, targetId: boss.uid };
+  }
+  return { type: "attack", targetId: boss.uid };
 }
 
 // ═══════════════════════════════════════════════
@@ -344,9 +371,8 @@ async function advanceRound(room: RaidRoom, dungeon: RaidDungeonConfig): Promise
   for (const m of fighters) {
     if (boss.hp <= 0) break;
     const snap = m.snapshot!;
-    const action: CombatAction = m.actedRound === room.round && m.action
-      ? m.action
-      : { type: "attack" }; // AI 托管：超时未操作自动普攻
+    // 全自动战斗：每回合由服务端按自动战斗 AI 代为选招（玩家只需观战）
+    const action: CombatAction = autoPickAction(snap, boss);
     const bossHpBefore = boss.hp;
     m.defending = action.type === "defend";
 

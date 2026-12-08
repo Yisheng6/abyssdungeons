@@ -68158,6 +68158,28 @@ function genInviteCode() {
   for (let i = 0; i < 6; i++) code += chars[bytes[i] % chars.length];
   return code;
 }
+function autoPickAction(snap, boss) {
+  const hpPct = snap.maxHp > 0 ? snap.hp / snap.maxHp : 1;
+  for (const sid of snap.skills || []) {
+    const sd = getSkillById(sid);
+    if (!sd) continue;
+    if ((snap.cooldowns?.[sid] || 0) > 0) continue;
+    if (snap.mp < (sd.mpCost ?? 10)) continue;
+    const eff = sd.effect || {};
+    const isHeal = !!(eff.heal || eff.healPercent);
+    const hasDot = !!eff.dotDamage;
+    const hasDmg = !!(eff.damage || eff.trapDamage);
+    const hasBuff = !!(eff.atkBuff || eff.defBuff || eff.magMultiplier || eff.defMultiplier || eff.critChanceBuff || eff.dodgeBuff || eff.shield);
+    const isDispel = !!eff.dispel;
+    if (isHeal && hpPct > 0.7) continue;
+    if (hasBuff && !hasDmg && (snap.statuses || []).some((s) => s.id === `buff_${sid}`)) continue;
+    if (hasDot && (boss.statuses || []).some((s) => s.id === `dot_${sid}`)) continue;
+    if (isDispel && !(snap.statuses || []).some((s) => !s.id.startsWith("buff_"))) continue;
+    if (!isHeal && !hasDmg && !hasBuff && !hasDot && !isDispel) continue;
+    return { type: "skill", skillId: sid, targetId: boss.uid };
+  }
+  return { type: "attack", targetId: boss.uid };
+}
 async function createRoom(username, dungeonId) {
   const dungeon = getRaidDungeon(dungeonId);
   if (!dungeon) throw new Error("\u526F\u672C\u4E0D\u5B58\u5728");
@@ -68376,7 +68398,7 @@ async function advanceRound(room, dungeon) {
   for (const m of fighters) {
     if (boss.hp <= 0) break;
     const snap = m.snapshot;
-    const action = m.actedRound === room.round && m.action ? m.action : { type: "attack" };
+    const action = autoPickAction(snap, boss);
     const bossHpBefore = boss.hp;
     m.defending = action.type === "defend";
     const r = resolveCombat(snap, [boss], action, seedBase + m.slot, {

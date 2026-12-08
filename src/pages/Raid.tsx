@@ -1,12 +1,11 @@
 // 组队副本：大厅（建房/加入）→ 房间（站位调整）→ 战斗（血条 + 播报）→ 结算
 // 服务端回合心跳：客户端只做两件事——提交动作意图、每 2~3 秒轮询增量状态
 import { useState, useEffect, useRef } from 'react'
-import { Swords, Shield, Users, Copy, LogOut, Play, Skull } from 'lucide-react'
+import { Swords, Users, Copy, LogOut, Play, Skull } from 'lucide-react'
 import PixIcon from '@/components/PixIcon'
 import { trpc } from '@/providers/trpc'
 import { getToken, getPlayerName } from '@/lib/auth'
 import { useGameStore } from '@/stores/gameStore'
-import { loadCatalogs, getSkillInfo } from '@/lib/catalog'
 import { applyServerState } from '@/lib/char-api'
 import { useT } from '@/lib/i18n'
 
@@ -22,8 +21,6 @@ export default function Raid() {
   const [inviteInput, setInviteInput] = useState('')
   const [error, setError] = useState('')
   const resultAppliedRef = useRef(false)
-
-  useEffect(() => { loadCatalogs() }, [])
 
   // ─── 状态轮询：waiting 3s / fighting 2s ───
   const [interval, setPollInterval] = useState(3000)
@@ -82,16 +79,10 @@ export default function Raid() {
   })
   const slotMut = trpc.raid.setSlot.useMutation({ onError: err, onSuccess: refresh })
   const startMut = trpc.raid.start.useMutation({ onError: err, onSuccess: refresh })
-  const actMut = trpc.raid.act.useMutation({ onError: err })
   const abandonMut = trpc.raid.abandon.useMutation({ onError: err, onSuccess: refresh })
 
   const room = stateQ.data?.room
   const inRoom = !!stateQ.data?.inRoom && !!room
-
-  const act = (type: 'attack' | 'skill' | 'defend', skillId?: string) => {
-    setError('')
-    actMut.mutate({ token, action: { type, skillId } })
-  }
 
   // ═══ 大厅：副本列表 + 加入 ═══
   if (!inRoom) {
@@ -146,7 +137,7 @@ export default function Raid() {
 
         {error && <div className="text-xs" style={{ color: 'var(--danger)' }}>{error}</div>}
         <div className="py-4 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>
-          {t('创建队伍后把邀请码发给朋友；战斗中每 3 秒自动结算一回合，超时未操作自动普攻。')}
+          {t('创建队伍后把邀请码发给朋友；全程自动战斗，每 3 秒结算一回合。')}
         </div>
       </div>
     )
@@ -284,38 +275,12 @@ export default function Raid() {
         </div>
       )}
 
-      {/* 操作区：按钮常驻，提交后仅禁用并显示状态，避免整块切换造成布局抖动 */}
+      {/* 状态区：全自动战斗，玩家观战 */}
       {fighting && (
-        <div className="flex flex-shrink-0 flex-wrap items-center gap-2">
-          {(() => {
-            const disabled = actMut.isPending || !room.myAlive || room.myActionSubmitted
-            return (
-              <>
-                <button onClick={() => act('attack')} disabled={disabled}
-                  className="flex items-center gap-1 rounded-lg px-4 py-1.5 text-xs font-bold disabled:opacity-50"
-                  style={{ background: 'var(--accent)', color: '#fff' }}>
-                  <Swords size={12} /> {t('攻击')}
-                </button>
-                <button onClick={() => act('defend')} disabled={disabled}
-                  className="flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
-                  style={{ borderColor: 'var(--border-color)', color: 'var(--text-secondary)' }}>
-                  <Shield size={12} /> {t('防御')}
-                </button>
-                {(player?.skills || []).map((sid) => {
-                  const info = getSkillInfo(sid)
-                  return (
-                    <button key={sid} onClick={() => act('skill', sid)} disabled={disabled}
-                      className="rounded-lg border px-3 py-1.5 text-xs disabled:opacity-50"
-                      style={{ borderColor: '#FFC94D', color: '#FFC94D' }}>
-                      {info?.name || sid}{info ? `（${info.mpCost}MP）` : ''}
-                    </button>
-                  )
-                })}
-              </>
-            )
-          })()}
-          <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-            {!room.myAlive ? t('你已阵亡，观战中……') : room.myActionSubmitted ? t('已提交行动，等待回合结算……') : ''}
+        <div className="flex flex-shrink-0 items-center gap-2">
+          <span className="flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--accent)' }}>
+            <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
+            {!room.myAlive ? t('你已阵亡，观战中……') : t('自动战斗中，每 3 秒结算一回合……')}
           </span>
           <button onClick={() => abandonMut.mutate({ token })}
             className="ml-auto text-[10px] underline" style={{ color: 'var(--text-muted)' }}>
