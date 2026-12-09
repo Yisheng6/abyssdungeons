@@ -318,8 +318,21 @@ export const gameRouter = createRouter({
   offlineStart: publicQuery
     .input(z.object({ playerName: z.string(), player: offlinePlayerSchema, layer: z.number(), token: z.string().optional() }))
     .mutation(async ({ input }) => {
+      // 开新会话前：若旧会话心跳已超时（玩家上次下线），先结算离线收益——
+      // 否则浏览器恢复到探索页自动续战时会话被覆盖，离线时间窗永久丢失
+      let settled: unknown = null;
+      if (input.token) {
+        try {
+          const { requireAccount } = await import("../services/auth-service");
+          const username = await requireAccount(input.token);
+          if (username.toLowerCase() === input.playerName.toLowerCase()) {
+            const r = offlineSettle(input.playerName);
+            if (r.settled && r.rooms > 0) settled = await applyOfflineRewards(username, r);
+          }
+        } catch { /* 结算失败不阻塞开新会话 */ }
+      }
       offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
-      return { ok: true, maxHours: OFFLINE_BASE_HOURS };
+      return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled };
     }),
 
   offlineHeartbeat: publicQuery
@@ -353,45 +366,52 @@ export const gameRouter = createRouter({
         const { requireAccount } = await import("../services/auth-service");
         const username = await requireAccount(input.token);
         if (username.toLowerCase() !== input.playerName.toLowerCase()) return r;
-        const { loadState, writeState, addItemToInventory, serverUid } = await import("../services/char-state-service");
-        const { gainExp, applyRecompute } = await import("../services/character-service");
-        const { ensureTaskState, disassembleGold, shouldAutoDisassembleServer } = await import("../services/char-ops-service");
-        const rec = await loadState(username);
-        if (!rec || !rec.state.player) return r;
-        const s = rec.state as any;
-        const p = s.player;
-        const ups = gainExp(p, r.exp);
-        p.gold = (p.gold || 0) + r.gold;
-        p.diamonds = (p.diamonds || 0) + r.diamonds;
-        let disGold = 0;
-        let kept = 0;
-        s.inventory = s.inventory || [];
-        for (const it of r.items) {
-          const item = {
-            uid: serverUid('offline'), id: it.itemId, name: it.name, type: it.type,
-            quality: it.quality, quantity: it.quantity, slot: it.slot,
-            stats: it.stats, affixes: it.affixes, setId: it.setId, setTier: it.setTier, value: it.value,
-          };
-          if (shouldAutoDisassembleServer(item, s.settings)) {
-            disGold += disassembleGold(item) * it.quantity;
-          } else {
-            s.inventory = addItemToInventory(s.inventory, item);
-            kept += it.quantity;
-          }
-        }
-        p.gold += disGold;
-        if (r.finalLayer > (p.maxLayer || 1)) p.maxLayer = r.finalLayer;
-        const ts = ensureTaskState(s);
-        ts.daily.rooms += r.rooms; ts.totals.rooms += r.rooms;
-        ts.daily.kills += r.kills; ts.totals.kills += r.kills;
-        ts.daily.bossKills += r.bossKills; ts.totals.bossKills += r.bossKills;
-        if (ups > 0 || r.rooms > 0) applyRecompute(p, s.equipment || {}, s.talents || {});
-        const version = await writeState(username, s);
-        const { logOp } = await import("../services/oplog-service");
-        logOp(username, "offline_settle", true,
-          `离线结算：${r.rooms}房间 击杀${r.kills} 经验+${r.exp} 金币+${r.gold + disGold} 钻石+${r.diamonds} 第${r.startLayer}→${r.finalLayer}层`, version);
-        return { ...r, disassembledGold: disGold, keptCount: kept, state: s, version };
+        return (await applyOfflineRewards(username, r)) ?? r;
       } catch { /* 存档写入失败时仍返回结算摘要 */ }
       return r;
     }),
 });
+
+/** 离线收益写入存档：经验/金币/钻石/掉落/任务计数（offlineSettle 与 offlineStart 前置结算共用） */
+async function applyOfflineRewards(username: string, r: ReturnType<typeof offlineSettle>) {
+  try {
+    const { loadState, writeState, addItemToInventory, serverUid } = await import("../services/char-state-service");
+    const { gainExp, applyRecompute } = await import("../services/character-service");
+    const { ensureTaskState, disassembleGold, shouldAutoDisassembleServer } = await import("../services/char-ops-service");
+    const rec = await loadState(username);
+    if (!rec || !rec.state.player) return null;
+    const s = rec.state as any;
+    const p = s.player;
+    const ups = gainExp(p, r.exp);
+    p.gold = (p.gold || 0) + r.gold;
+    p.diamonds = (p.diamonds || 0) + r.diamonds;
+    let disGold = 0;
+    let kept = 0;
+    s.inventory = s.inventory || [];
+    for (const it of r.items) {
+      const item = {
+        uid: serverUid('offline'), id: it.itemId, name: it.name, type: it.type,
+        quality: it.quality, quantity: it.quantity, slot: it.slot,
+        stats: it.stats, affixes: it.affixes, setId: it.setId, setTier: it.setTier, value: it.value,
+      };
+      if (shouldAutoDisassembleServer(item, s.settings)) {
+        disGold += disassembleGold(item) * it.quantity;
+      } else {
+        s.inventory = addItemToInventory(s.inventory, item);
+        kept += it.quantity;
+      }
+    }
+    p.gold += disGold;
+    if (r.finalLayer > (p.maxLayer || 1)) p.maxLayer = r.finalLayer;
+    const ts = ensureTaskState(s);
+    ts.daily.rooms += r.rooms; ts.totals.rooms += r.rooms;
+    ts.daily.kills += r.kills; ts.totals.kills += r.kills;
+    ts.daily.bossKills += r.bossKills; ts.totals.bossKills += r.bossKills;
+    if (ups > 0 || r.rooms > 0) applyRecompute(p, s.equipment || {}, s.talents || {});
+    const version = await writeState(username, s);
+    const { logOp } = await import("../services/oplog-service");
+    logOp(username, "offline_settle", true,
+      `离线结算：${r.rooms}房间 击杀${r.kills} 经验+${r.exp} 金币+${r.gold + disGold} 钻石+${r.diamonds} 第${r.startLayer}→${r.finalLayer}层`, version);
+    return { ...r, disassembledGold: disGold, keptCount: kept, state: s, version };
+  } catch { return null; }
+}

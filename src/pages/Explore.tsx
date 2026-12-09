@@ -314,10 +314,22 @@ export default function Explore() {
     }
     addLog(`角色：${gs.player.name} (Lv.${gs.player.level})`)
     addLog(`HP: ${gs.player.hp}/${gs.player.maxHp} MP: ${gs.player.mp}/${gs.player.maxMp}`)
-    // 注册离线挂机会话（之后每 20s 心跳一次）
+    // 注册离线挂机会话（之后每 20s 心跳一次）；服务端会先结算上次下线的离线收益
     const snap = buildSnapshot()
-    if (snap) offlineStartMut.mutate(snap)
-    addLog(`离线挂机已开启：下线后将继续探索，最长 12 小时`)
+    if (snap) {
+      try {
+        const res = await offlineStartMut.mutateAsync(snap)
+        const st = (res as { settled?: { settled?: boolean; rooms?: number; kills?: number; exp?: number; gold?: number; diamonds?: number; bossKills?: number; seconds?: number; state?: unknown } | null }).settled
+        if (st && st.settled && (st.rooms || 0) > 0) {
+          const hrs = Math.floor((st.seconds || 0) / 3600)
+          addLog(`═══ 离线探索结算（${hrs > 0 ? `${hrs} 小时` : '片刻'}）═══`)
+          addLog(`探索房间 ${st.rooms} · 击杀 ${st.kills}${(st.bossKills || 0) > 0 ? `（含 Boss×${st.bossKills}）` : ''}`)
+          addLog(`获得经验 ${st.exp} · 金币 ${st.gold}${(st.diamonds || 0) > 0 ? ` · 钻石 ×${st.diamonds}` : ''}`)
+          if (st.state) applyServerState(st as never)
+        }
+      } catch { /* 离线结算失败不阻塞探索 */ }
+      addLog(`离线挂机已开启：下线后将继续探索，最长 12 小时`)
+    }
     exploreLoop()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addLog, exploreLoop])

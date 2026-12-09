@@ -126,7 +126,14 @@ export async function adjustPlayer(
   const before = { gold: s.player.gold || 0, diamonds: s.player.diamonds || 0, exp: s.player.exp || 0 };
   s.player.gold = Math.max(0, before.gold + g);
   s.player.diamonds = Math.max(0, before.diamonds + d);
-  s.player.exp = Math.max(0, before.exp + e);
+  // 经验正向修正走 gainExp（触发升级与属性成长），负向直接扣减
+  if (e > 0) {
+    const { gainExp, applyRecompute } = await import("./character-service");
+    const ups = gainExp(s.player, e);
+    if (ups > 0) applyRecompute(s.player, s.equipment || {}, s.talents || {});
+  } else if (e < 0) {
+    s.player.exp = Math.max(0, before.exp + e);
+  }
   const version = await writeState(username, s);
   const after = { gold: s.player.gold, diamonds: s.player.diamonds, exp: s.player.exp };
   logOp(username, "admin_adjust", true,

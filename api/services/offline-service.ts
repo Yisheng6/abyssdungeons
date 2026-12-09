@@ -99,7 +99,14 @@ function saveSessions(): void {
 export function offlineStart(playerName: string, player: OfflinePlayerSnapshot, layer: number): void {
   loadSessions();
   const now = Date.now();
-  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
+  const old = sessions.get(playerName);
+  // 旧会话仍在线（心跳未超时，如切页面/刷新重开）：保留起始时间与心跳，仅更新快照，
+  // 避免覆盖掉上次下线后的离线时间窗（离线收益由 offlineSettle 按 lastHeartbeat 结算）
+  if (old && now - old.lastHeartbeat < HEARTBEAT_TIMEOUT_MS) {
+    sessions.set(playerName, { ...old, player, layer, lastHeartbeat: now });
+  } else {
+    sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
+  }
   saveSessions();
 }
 

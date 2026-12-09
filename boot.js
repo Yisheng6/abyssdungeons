@@ -66670,7 +66670,12 @@ function saveSessions() {
 function offlineStart(playerName, player, layer) {
   loadSessions();
   const now = Date.now();
-  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
+  const old = sessions.get(playerName);
+  if (old && now - old.lastHeartbeat < HEARTBEAT_TIMEOUT_MS) {
+    sessions.set(playerName, { ...old, player, layer, lastHeartbeat: now });
+  } else {
+    sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
+  }
   saveSessions();
 }
 function offlineHeartbeat(playerName, player, layer) {
@@ -67215,8 +67220,20 @@ var gameRouter = createRouter({
   }),
   // ─── 离线挂机探索 ───
   offlineStart: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
+    let settled = null;
+    if (input.token) {
+      try {
+        const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
+        const username = await requireAccount2(input.token);
+        if (username.toLowerCase() === input.playerName.toLowerCase()) {
+          const r = offlineSettle(input.playerName);
+          if (r.settled && r.rooms > 0) settled = await applyOfflineRewards(username, r);
+        }
+      } catch {
+      }
+    }
     offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
-    return { ok: true, maxHours: OFFLINE_BASE_HOURS };
+    return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled };
   }),
   offlineHeartbeat: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
     offlineHeartbeat(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
@@ -67237,66 +67254,73 @@ var gameRouter = createRouter({
       const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
       const username = await requireAccount2(input.token);
       if (username.toLowerCase() !== input.playerName.toLowerCase()) return r;
-      const { loadState: loadState2, writeState: writeState2, addItemToInventory: addItemToInventory2, serverUid: serverUid2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
-      const { gainExp: gainExp2, applyRecompute: applyRecompute2 } = await Promise.resolve().then(() => (init_character_service(), character_service_exports));
-      const { ensureTaskState: ensureTaskState2, disassembleGold: disassembleGold2, shouldAutoDisassembleServer: shouldAutoDisassembleServer2 } = await Promise.resolve().then(() => (init_char_ops_service(), char_ops_service_exports));
-      const rec = await loadState2(username);
-      if (!rec || !rec.state.player) return r;
-      const s = rec.state;
-      const p = s.player;
-      const ups = gainExp2(p, r.exp);
-      p.gold = (p.gold || 0) + r.gold;
-      p.diamonds = (p.diamonds || 0) + r.diamonds;
-      let disGold = 0;
-      let kept = 0;
-      s.inventory = s.inventory || [];
-      for (const it of r.items) {
-        const item = {
-          uid: serverUid2("offline"),
-          id: it.itemId,
-          name: it.name,
-          type: it.type,
-          quality: it.quality,
-          quantity: it.quantity,
-          slot: it.slot,
-          stats: it.stats,
-          affixes: it.affixes,
-          setId: it.setId,
-          setTier: it.setTier,
-          value: it.value
-        };
-        if (shouldAutoDisassembleServer2(item, s.settings)) {
-          disGold += disassembleGold2(item) * it.quantity;
-        } else {
-          s.inventory = addItemToInventory2(s.inventory, item);
-          kept += it.quantity;
-        }
-      }
-      p.gold += disGold;
-      if (r.finalLayer > (p.maxLayer || 1)) p.maxLayer = r.finalLayer;
-      const ts = ensureTaskState2(s);
-      ts.daily.rooms += r.rooms;
-      ts.totals.rooms += r.rooms;
-      ts.daily.kills += r.kills;
-      ts.totals.kills += r.kills;
-      ts.daily.bossKills += r.bossKills;
-      ts.totals.bossKills += r.bossKills;
-      if (ups > 0 || r.rooms > 0) applyRecompute2(p, s.equipment || {}, s.talents || {});
-      const version2 = await writeState2(username, s);
-      const { logOp: logOp2 } = await Promise.resolve().then(() => (init_oplog_service(), oplog_service_exports));
-      logOp2(
-        username,
-        "offline_settle",
-        true,
-        `\u79BB\u7EBF\u7ED3\u7B97\uFF1A${r.rooms}\u623F\u95F4 \u51FB\u6740${r.kills} \u7ECF\u9A8C+${r.exp} \u91D1\u5E01+${r.gold + disGold} \u94BB\u77F3+${r.diamonds} \u7B2C${r.startLayer}\u2192${r.finalLayer}\u5C42`,
-        version2
-      );
-      return { ...r, disassembledGold: disGold, keptCount: kept, state: s, version: version2 };
+      return await applyOfflineRewards(username, r) ?? r;
     } catch {
     }
     return r;
   })
 });
+async function applyOfflineRewards(username, r) {
+  try {
+    const { loadState: loadState2, writeState: writeState2, addItemToInventory: addItemToInventory2, serverUid: serverUid2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
+    const { gainExp: gainExp2, applyRecompute: applyRecompute2 } = await Promise.resolve().then(() => (init_character_service(), character_service_exports));
+    const { ensureTaskState: ensureTaskState2, disassembleGold: disassembleGold2, shouldAutoDisassembleServer: shouldAutoDisassembleServer2 } = await Promise.resolve().then(() => (init_char_ops_service(), char_ops_service_exports));
+    const rec = await loadState2(username);
+    if (!rec || !rec.state.player) return null;
+    const s = rec.state;
+    const p = s.player;
+    const ups = gainExp2(p, r.exp);
+    p.gold = (p.gold || 0) + r.gold;
+    p.diamonds = (p.diamonds || 0) + r.diamonds;
+    let disGold = 0;
+    let kept = 0;
+    s.inventory = s.inventory || [];
+    for (const it of r.items) {
+      const item = {
+        uid: serverUid2("offline"),
+        id: it.itemId,
+        name: it.name,
+        type: it.type,
+        quality: it.quality,
+        quantity: it.quantity,
+        slot: it.slot,
+        stats: it.stats,
+        affixes: it.affixes,
+        setId: it.setId,
+        setTier: it.setTier,
+        value: it.value
+      };
+      if (shouldAutoDisassembleServer2(item, s.settings)) {
+        disGold += disassembleGold2(item) * it.quantity;
+      } else {
+        s.inventory = addItemToInventory2(s.inventory, item);
+        kept += it.quantity;
+      }
+    }
+    p.gold += disGold;
+    if (r.finalLayer > (p.maxLayer || 1)) p.maxLayer = r.finalLayer;
+    const ts = ensureTaskState2(s);
+    ts.daily.rooms += r.rooms;
+    ts.totals.rooms += r.rooms;
+    ts.daily.kills += r.kills;
+    ts.totals.kills += r.kills;
+    ts.daily.bossKills += r.bossKills;
+    ts.totals.bossKills += r.bossKills;
+    if (ups > 0 || r.rooms > 0) applyRecompute2(p, s.equipment || {}, s.talents || {});
+    const version2 = await writeState2(username, s);
+    const { logOp: logOp2 } = await Promise.resolve().then(() => (init_oplog_service(), oplog_service_exports));
+    logOp2(
+      username,
+      "offline_settle",
+      true,
+      `\u79BB\u7EBF\u7ED3\u7B97\uFF1A${r.rooms}\u623F\u95F4 \u51FB\u6740${r.kills} \u7ECF\u9A8C+${r.exp} \u91D1\u5E01+${r.gold + disGold} \u94BB\u77F3+${r.diamonds} \u7B2C${r.startLayer}\u2192${r.finalLayer}\u5C42`,
+      version2
+    );
+    return { ...r, disassembledGold: disGold, keptCount: kept, state: s, version: version2 };
+  } catch {
+    return null;
+  }
+}
 
 // api/routers/leaderboard-router.ts
 init_auth_service();
@@ -68422,7 +68446,13 @@ async function adjustPlayer(username, delta, operator) {
   const before = { gold: s.player.gold || 0, diamonds: s.player.diamonds || 0, exp: s.player.exp || 0 };
   s.player.gold = Math.max(0, before.gold + g);
   s.player.diamonds = Math.max(0, before.diamonds + d);
-  s.player.exp = Math.max(0, before.exp + e);
+  if (e > 0) {
+    const { gainExp: gainExp2, applyRecompute: applyRecompute2 } = await Promise.resolve().then(() => (init_character_service(), character_service_exports));
+    const ups = gainExp2(s.player, e);
+    if (ups > 0) applyRecompute2(s.player, s.equipment || {}, s.talents || {});
+  } else if (e < 0) {
+    s.player.exp = Math.max(0, before.exp + e);
+  }
   const version2 = await writeState(username, s);
   const after = { gold: s.player.gold, diamonds: s.player.diamonds, exp: s.player.exp };
   logOp(
