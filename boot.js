@@ -68407,6 +68407,7 @@ init_auth_service();
 init_redis_service();
 import { randomBytes as randomBytes5 } from "crypto";
 init_config_service();
+init_char_state_service();
 var ROOM_TTL = 1800;
 var MAX_LOGS = 200;
 var LOCK_MS = 500;
@@ -68422,6 +68423,32 @@ function getRaidDungeons() {
 }
 function getRaidDungeon(id) {
   return getRaidDungeons().find((d) => d.id === id);
+}
+function getSharedDailyCfg() {
+  const data = getConfigSync("raid");
+  return data.sharedDaily ?? { base: 2, tierMin: 6, tierExtra: 1 };
+}
+var dailyKey = (username) => `raid:daily:${username.toLowerCase()}:${new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10)}`;
+function secsToCnMidnight() {
+  const next = (Math.floor((Date.now() + 8 * 36e5) / 864e5) + 1) * 864e5 - 8 * 36e5;
+  return Math.max(60, Math.floor((next - Date.now()) / 1e3));
+}
+async function getRaidDaily(username) {
+  const cfg = getSharedDailyCfg();
+  let tier = 1;
+  try {
+    const rec = await loadState(username);
+    tier = rec?.state?.player?.tier || 1;
+  } catch {
+  }
+  const limit = cfg.base + (tier >= cfg.tierMin ? cfg.tierExtra : 0);
+  const used = Number(await getRedis().get(dailyKey(username))) || 0;
+  return { used, limit };
+}
+async function consumeRaidDaily(username) {
+  const key3 = dailyKey(username);
+  const used = Number(await getRedis().get(key3)) || 0;
+  await getRedis().setex(key3, secsToCnMidnight(), String(used + 1));
 }
 async function loadRoom(id) {
   try {
@@ -68482,6 +68509,8 @@ async function createRoom(username, dungeonId) {
   const snap = await getBuildSnapshot(username, false);
   if (!snap) throw new Error("NO_CHARACTER");
   if (snap.level < dungeon.minLevel) throw new Error(`\u7B49\u7EA7\u4E0D\u8DB3\uFF0C\u9700\u8981 Lv.${dungeon.minLevel}`);
+  const daily = await getRaidDaily(username);
+  if (daily.used >= daily.limit) throw new Error(`\u4ECA\u65E5\u6311\u6218\u6B21\u6570\u5DF2\u7528\u5B8C\uFF08${daily.used}/${daily.limit}\uFF09\uFF0C\u660E\u5929\u518D\u6765\u5427`);
   const roomId = randomBytes5(8).toString("hex");
   const inviteCode = genInviteCode();
   const room = {
@@ -68527,6 +68556,8 @@ async function joinRoom(username, inviteCode) {
   const snap = await getBuildSnapshot(username, false);
   if (!snap) throw new Error("NO_CHARACTER");
   if (snap.level < dungeon.minLevel) throw new Error(`\u7B49\u7EA7\u4E0D\u8DB3\uFF0C\u9700\u8981 Lv.${dungeon.minLevel}`);
+  const daily = await getRaidDaily(username);
+  if (daily.used >= daily.limit) throw new Error(`\u4ECA\u65E5\u6311\u6218\u6B21\u6570\u5DF2\u7528\u5B8C\uFF08${daily.used}/${daily.limit}\uFF09\uFF0C\u660E\u5929\u518D\u6765\u5427`);
   const used = new Set(room.members.map((m) => m.slot));
   let slot = 1;
   while (used.has(slot)) slot++;
@@ -68939,6 +68970,8 @@ async function settle(room, victory) {
       m.result = result || void 0;
     } catch {
     }
+    if (victory) await consumeRaidDaily(m.username).catch(() => {
+    });
     await getRedis().setex(playerKey(m.username), 300, room.id);
   }
   await storeRoom(room);
@@ -69024,6 +69057,11 @@ async function run3(fn) {
 var raidRouter = createRouter({
   // 副本列表（大厅展示）
   dungeons: publicQuery.query(() => getRaidDungeons()),
+  // 今日共享挑战次数（全部外神副本互通）
+  daily: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).query(async ({ input }) => {
+    const username = await auth4(input.token);
+    return getRaidDaily(username);
+  }),
   // 创建房间（自动占 1 号位，返回邀请码）
   create: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), dungeonId: external_exports.string().min(1).max(32) })).mutation(async ({ input }) => {
     const username = await auth4(input.token);
@@ -77693,87 +77731,4 @@ long/umd/index.js:
    *
    *     http://www.apache.org/licenses/LICENSE-2.0
    *
-   * Unless required by applicable law or agreed to in writing, software
-   * distributed under the License is distributed on an "AS IS" BASIS,
-   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   * See the License for the specific language governing permissions and
-   * limitations under the License.
-   *
-   * SPDX-License-Identifier: Apache-2.0
-   *)
-
-negotiator/index.js:
-  (*!
-   * negotiator
-   * Copyright(c) 2012 Federico Romero
-   * Copyright(c) 2012-2014 Isaac Z. Schlueter
-   * Copyright(c) 2015 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-mime-db/index.js:
-  (*!
-   * mime-db
-   * Copyright(c) 2014 Jonathan Ong
-   * Copyright(c) 2015-2022 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-mime-types/index.js:
-  (*!
-   * mime-types
-   * Copyright(c) 2014 Jonathan Ong
-   * Copyright(c) 2015 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-accepts/index.js:
-  (*!
-   * accepts
-   * Copyright(c) 2014 Jonathan Ong
-   * Copyright(c) 2015 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-base64id/lib/base64id.js:
-  (*!
-   * base64id v0.1.0
-   *)
-
-engine.io/build/parser-v3/utf8.js:
-  (*! https://mths.be/utf8js v2.1.2 by @mathias *)
-
-cookie/index.js:
-  (*!
-   * cookie
-   * Copyright(c) 2012-2014 Roman Shtylman
-   * Copyright(c) 2015 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-object-assign/index.js:
-  (*
-  object-assign
-  (c) Sindre Sorhus
-  @license MIT
-  *)
-
-vary/index.js:
-  (*!
-   * vary
-   * Copyright(c) 2014-2017 Douglas Christopher Wilson
-   * MIT Licensed
-   *)
-
-@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
-  (* istanbul ignore if -- @preserve *)
-  (*!
-  * is-plain-object <https://github.com/jonschlinkert/is-plain-object>
-  *
-  * Copyright (c) 2014-2017, Jon Schlinkert.
-  * Released under the MIT License.
-  *)
-
-@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
-  (* istanbul ignore if -- @preserve *)
-*/
+   * Unless require

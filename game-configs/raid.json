@@ -13,8 +13,7 @@
       "roundIntervalMs": 3000,
       "maxRounds": 60,
       "baseExp": 15000,
-      "baseGold": 6000,
-      "dailyLimit": 3
+      "baseGold": 6000
     },
     {
       "id": "raid_yog",
@@ -29,8 +28,7 @@
       "roundIntervalMs": 3000,
       "maxRounds": 60,
       "baseExp": 32000,
-      "baseGold": 12000,
-      "dailyLimit": 3
+      "baseGold": 12000
     },
     {
       "id": "raid_shub",
@@ -45,8 +43,7 @@
       "roundIntervalMs": 3000,
       "maxRounds": 60,
       "baseExp": 55000,
-      "baseGold": 22000,
-      "dailyLimit": 3
+      "baseGold": 22000
     },
     {
       "id": "raid_nyarlathotep",
@@ -61,8 +58,13 @@
       "roundIntervalMs": 3000,
       "maxRounds": 45,
       "baseExp": 80000,
-      "baseGold": 32000,
-      "dailyLimit": 3
+      "baseGold": 32000
     }
-  ]
+  ],
+  "sharedDaily": {
+    "base": 2,
+    "tierMin": 6,
+    "tierExtra": 1,
+    "desc": "每日共享挑战次数（全部外神副本互通）；等阶≥6 额外 +1 次"
+  }
 }

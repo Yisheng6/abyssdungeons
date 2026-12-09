@@ -19,6 +19,7 @@ import { getBuildSnapshot } from "./build-lock-service";
 import { getEnemyById, getMonsterSkillById, getConfigSync, getSkillById, rollDrops } from "./config-service";
 import { scaleMonsterStats } from "./mapgen-service";
 import { settleBattle, type SettleResult } from "./battle-settle-service";
+import { loadState } from "./char-state-service";
 
 // ─── 常量 ───
 const ROOM_TTL = 1800;          // 房间 30 分钟过期
@@ -32,7 +33,7 @@ export interface RaidDungeonConfig {
   hpScalePerExtraMember: number;          // 每多一人 BOSS 血量 +80%
   targetRule: "front" | "back" | "aoe" | "random";
   roundIntervalMs: number; maxRounds: number;
-  baseExp: number; baseGold: number; dailyLimit: number;
+  baseExp: number; baseGold: number; dailyLimit?: number;
 }
 
 interface RaidMember {
@@ -72,6 +73,39 @@ export function getRaidDungeons(): RaidDungeonConfig[] {
 }
 export function getRaidDungeon(id: string): RaidDungeonConfig | undefined {
   return getRaidDungeons().find((d) => d.id === id);
+}
+
+// ─── 每日共享次数（四个外神副本互通；等阶 ≥ tierMin 额外 +tierExtra）───
+// 按北京时间（UTC+8）划分自然日，Redis 计数器当天有效，胜利结算时才扣次数
+interface SharedDailyCfg { base: number; tierMin: number; tierExtra: number }
+function getSharedDailyCfg(): SharedDailyCfg {
+  const data = getConfigSync("raid") as { sharedDaily?: SharedDailyCfg };
+  return data.sharedDaily ?? { base: 2, tierMin: 6, tierExtra: 1 };
+}
+const dailyKey = (username: string) =>
+  `raid:daily:${username.toLowerCase()}:${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)}`;
+/** 距下一个北京时间午夜的秒数 */
+function secsToCnMidnight(): number {
+  const next = (Math.floor((Date.now() + 8 * 3600e3) / 86400e3) + 1) * 86400e3 - 8 * 3600e3;
+  return Math.max(60, Math.floor((next - Date.now()) / 1000));
+}
+
+export async function getRaidDaily(username: string): Promise<{ used: number; limit: number }> {
+  const cfg = getSharedDailyCfg();
+  let tier = 1;
+  try {
+    const rec = await loadState(username);
+    tier = (rec?.state?.player as { tier?: number } | undefined)?.tier || 1;
+  } catch { /* 读取失败按 1 阶算 */ }
+  const limit = cfg.base + (tier >= cfg.tierMin ? cfg.tierExtra : 0);
+  const used = Number(await getRedis().get(dailyKey(username))) || 0;
+  return { used, limit };
+}
+
+async function consumeRaidDaily(username: string): Promise<void> {
+  const key = dailyKey(username);
+  const used = Number(await getRedis().get(key)) || 0;
+  await getRedis().setex(key, secsToCnMidnight(), String(used + 1));
 }
 
 // ─── 底层存取 ───
@@ -149,6 +183,9 @@ export async function createRoom(username: string, dungeonId: string): Promise<{
   if (!snap) throw new Error("NO_CHARACTER");
   if (snap.level < dungeon.minLevel) throw new Error(`等级不足，需要 Lv.${dungeon.minLevel}`);
 
+  const daily = await getRaidDaily(username);
+  if (daily.used >= daily.limit) throw new Error(`今日挑战次数已用完（${daily.used}/${daily.limit}），明天再来吧`);
+
   const roomId = randomBytes(8).toString("hex");
   const inviteCode = genInviteCode();
   const room: RaidRoom = {
@@ -189,6 +226,9 @@ export async function joinRoom(username: string, inviteCode: string): Promise<{ 
   const snap = await getBuildSnapshot(username, false);
   if (!snap) throw new Error("NO_CHARACTER");
   if (snap.level < dungeon.minLevel) throw new Error(`等级不足，需要 Lv.${dungeon.minLevel}`);
+
+  const daily = await getRaidDaily(username);
+  if (daily.used >= daily.limit) throw new Error(`今日挑战次数已用完（${daily.used}/${daily.limit}），明天再来吧`);
 
   const used = new Set(room.members.map((m) => m.slot));
   let slot = 1;
@@ -637,6 +677,8 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
       );
       m.result = result || undefined;
     } catch { /* 单人结算失败不影响全队 */ }
+    // 胜利才扣当日共享次数
+    if (victory) await consumeRaidDaily(m.username).catch(() => {});
     // 保留玩家→房间映射 5 分钟，供客户端拉取结算画面；查看结果后由 leave 清理
     await getRedis().setex(playerKey(m.username), 300, room.id);
   }

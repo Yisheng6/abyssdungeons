@@ -6,7 +6,7 @@ import { createRouter, publicQuery } from "../middleware";
 import { requireAccount } from "../services/auth-service";
 import {
   createRoom, joinRoom, leaveRoom, setSlot, startRaid,
-  submitAction, abandonRaid, getRaidState, getRaidDungeons,
+  submitAction, abandonRaid, getRaidState, getRaidDungeons, getRaidDaily,
 } from "../services/raid-service";
 
 async function auth(token: string): Promise<string> {
@@ -31,6 +31,14 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
 export const raidRouter = createRouter({
   // 副本列表（大厅展示）
   dungeons: publicQuery.query(() => getRaidDungeons()),
+
+  // 今日共享挑战次数（全部外神副本互通）
+  daily: publicQuery
+    .input(z.object({ token: z.string().min(1).max(128) }))
+    .query(async ({ input }) => {
+      const username = await auth(input.token);
+      return getRaidDaily(username);
+    }),
 
   // 创建房间（自动占 1 号位，返回邀请码）
   create: publicQuery

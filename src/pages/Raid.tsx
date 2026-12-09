@@ -70,6 +70,8 @@ export default function Raid() {
   }, [logs])
 
   const dungeonsQ = trpc.raid.dungeons.useQuery()
+  const dailyQ = trpc.raid.daily.useQuery({ token }, { placeholderData: (prev) => prev })
+  const daily = dailyQ.data
   const err = (e: unknown) => setError(e instanceof Error ? e.message : t('操作失败'))
   const refresh = () => stateQ.refetch()
 
@@ -102,6 +104,11 @@ export default function Raid() {
       <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4">
         <h2 className="flex flex-shrink-0 items-center gap-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
           <Users size={15} style={{ color: 'var(--accent)' }} /> {t('组队副本')}
+          {daily && (
+            <span className="ml-auto text-[11px] font-normal" style={{ color: daily.used >= daily.limit ? 'var(--danger)' : 'var(--text-muted)' }}>
+              {t('今日挑战次数')} {daily.used}/{daily.limit}{t('（全部副本共享，等阶≥6 +1 次）')}
+            </span>
+          )}
         </h2>
 
         {/* 加入队伍 */}
@@ -118,7 +125,7 @@ export default function Raid() {
             />
             <button
               onClick={() => { setError(''); joinMut.mutate({ token, inviteCode: inviteInput.trim() }) }}
-              disabled={inviteInput.trim().length !== 6 || joinMut.isPending}
+              disabled={inviteInput.trim().length !== 6 || joinMut.isPending || (!!daily && daily.used >= daily.limit)}
               className="game-btn-primary px-4 py-1.5 text-xs disabled:opacity-50">
               {t('加入')}
             </button>
@@ -133,7 +140,7 @@ export default function Raid() {
                 <EnemySprite id={d.bossId} size={36} />
                 <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t(d.name)}</span>
               </div>
-              <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Lv.{d.minLevel}+ · {t('每日')} {d.dailyLimit} {t('次')}</span>
+              <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Lv.{d.minLevel}+</span>
             </div>
             <div className="mt-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>{t(d.description)}</div>
             <div className="mt-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
@@ -142,10 +149,10 @@ export default function Raid() {
             </div>
             <button
               onClick={() => { setError(''); createMut.mutate({ token, dungeonId: d.id }) }}
-              disabled={createMut.isPending || !player || player.level < d.minLevel}
+              disabled={createMut.isPending || !player || player.level < d.minLevel || (!!daily && daily.used >= daily.limit)}
               className="mt-2 flex items-center gap-2 rounded-lg px-4 py-1.5 text-xs font-bold transition-all hover:scale-[1.03] active:scale-[0.97] disabled:opacity-50"
               style={{ background: 'var(--accent)', color: '#fff' }}>
-              <Swords size={13} /> {!player || player.level < d.minLevel ? t('等级不足') : t('创建队伍')}
+              <Swords size={13} /> {!player || player.level < d.minLevel ? t('等级不足') : daily && daily.used >= daily.limit ? t('今日次数已用完') : t('创建队伍')}
             </button>
           </div>
         ))}

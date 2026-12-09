@@ -44,7 +44,7 @@ vi.mock("../api/services/battle-settle-service", () => ({
 
 import {
   createRoom, joinRoom, setSlot, startRaid, submitAction, getRaidState, maybeAdvanceRound,
-  getRaidDungeon, getRaidDungeons,
+  getRaidDungeon, getRaidDungeons, getRaidDaily, leaveRoom,
 } from "../api/services/raid-service";
 
 describe("组队副本", () => {
@@ -107,4 +107,44 @@ describe("组队副本", () => {
     expect(getRaidDungeons().length).toBe(4);
     expect(getRaidDungeon("raid_yog")?.targetRule).toBe("random");
   });
+
+  it("每日共享次数：胜利扣次数、四副本互通、达到上限后无法创建", async () => {
+    const runRaid = async (dungeonId: string) => {
+      const { roomId, inviteCode } = await createRoom("alice", dungeonId);
+      await joinRoom("bob", inviteCode);
+      await startRaid("alice");
+      for (let i = 0; i < 80; i++) {
+        vi.setSystemTime(Date.now() + 3100);
+        await maybeAdvanceRound(roomId);
+        const cur = await getRaidState("alice", 0);
+        if (cur.room?.status === "settled") return cur;
+        await submitAction("alice", { type: "attack" }).catch(() => undefined);
+        await submitAction("bob", { type: "attack" }).catch(() => undefined);
+      }
+      return getRaidState("alice", 0);
+    };
+
+    // 存档不存在 → 等阶 1 → 上限 2
+    expect((await getRaidDaily("alice")).limit).toBe(2);
+    expect((await getRaidDaily("alice")).used).toBe(0);
+
+    // 第一场：撒托斯（胜利后 alice/bob 各扣 1 次）
+    const r1 = await runRaid("raid_azathoth");
+    expect(r1.room?.victory).toBe(true);
+    expect((await getRaidDaily("alice")).used).toBe(1);
+    expect((await getRaidDaily("bob")).used).toBe(1);
+
+    await leaveRoom("alice");
+    await leaveRoom("bob");
+
+    // 第二场：换犹格副本，共享计数继续累计（互通）
+    const r2 = await runRaid("raid_yog");
+    expect(r2.room?.victory).toBe(true);
+    expect((await getRaidDaily("alice")).used).toBe(2);
+
+    await leaveRoom("alice");
+
+    // 第三场：达到上限，创建被拒绝
+    await expect(createRoom("alice", "raid_shub")).rejects.toThrow("今日挑战次数已用完");
+  }, 60000);
 });
