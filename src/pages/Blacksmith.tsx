@@ -6,7 +6,7 @@ import {
   getEffectiveStats, getItemDisplayName, getEnhanceCost, getDisassembleGold,
   ENHANCE_MAX_LEVEL, ENHANCE_SUCCESS_RATES, STAT_NAMES, PCT_AFFIX_KEYS, getSocketCount,
 } from '@/stores/gameStore'
-import { loadCatalogs, getItemInfo, getAllItems, type CatalogItem } from '@/lib/catalog'
+import { loadCatalogs, getItemInfo, getAllItems, getSkillInfo, type CatalogItem } from '@/lib/catalog'
 import { apiClient } from '@/lib/api'
 import { getToken } from '@/lib/auth'
 import { getReforgeGoldCost, REFORGE_DIAMOND_COST, QUALITY_MAX_AFFIXES, getAffixRollRange } from '@/lib/affixes'
@@ -121,6 +121,21 @@ export default function Blacksmith() {
     setMsg(r.message)
     setMsgOk(r.success)
   }
+
+  const doCombineShard = async (skillId: string) => {
+    const r = await charApi.combineSkillShards(skillId)
+    setMsg(r.message)
+    setMsgOk(r.success)
+  }
+
+  // 背包中的技能残页（shard_* → 10 张合成技能书）
+  const shardEntries = inventory
+    .filter((i) => i.id.startsWith('shard_'))
+    .map((i) => {
+      const skillId = i.id.slice(6)
+      const sk = getSkillInfo(skillId)
+      return { skillId, name: sk?.name || skillId, count: i.quantity, desc: sk?.description || '' }
+    })
 
   const doForgeAdvance = async (uid: string) => {
     const r = await charApi.forgeAdvance(uid)
@@ -536,6 +551,37 @@ export default function Blacksmith() {
                   </div>
                 )
               })}
+
+              {/* 技能残页合成 */}
+              {shardEntries.length > 0 && (
+                <>
+                  <div className="mt-4 border-t pt-3 text-xs font-bold" style={{ borderColor: 'var(--border-color)', color: 'var(--text-primary)' }}>
+                    技能残页（10 张合成 1 本技能书）
+                  </div>
+                  {shardEntries.map((e) => {
+                    const can = e.count >= 10
+                    return (
+                      <div key={e.skillId} className="game-card flex items-center justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-sm font-bold" style={{ color: qualityColors.rare }}>《{e.name}》</div>
+                          <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>{e.desc}</div>
+                          <div className="mt-0.5 text-[10px]" style={{ color: can ? '#3FB950' : 'var(--text-muted)' }}>
+                            残页 {e.count}/10
+                          </div>
+                        </div>
+                        <button onClick={() => doCombineShard(e.skillId)} disabled={!can}
+                          className="ml-2 flex-shrink-0 rounded px-3 py-1.5 text-xs font-bold"
+                          style={{
+                            backgroundColor: can ? 'var(--accent)' : 'var(--bg-hover)',
+                            color: can ? 'var(--bg-primary)' : 'var(--text-muted)',
+                          }}>
+                          合成技能书
+                        </button>
+                      </div>
+                    )
+                  })}
+                </>
+              )}
             </div>
           </div>
         )}

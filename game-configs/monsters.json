@@ -1,3171 +1,3891 @@
 {
-  "version": "2.0",
-  "monsterTypes": [
+ "version": "2.0",
+ "monsterTypes": [
+  {
+   "id": "normal",
+   "name": "普通",
+   "hpMultiplier": 1.0,
+   "atkMultiplier": 1.0,
+   "expMultiplier": 1.0,
+   "goldMultiplier": 1.0
+  },
+  {
+   "id": "elite",
+   "name": "精英",
+   "hpMultiplier": 2.5,
+   "atkMultiplier": 1.5,
+   "expMultiplier": 3.0,
+   "goldMultiplier": 2.5
+  },
+  {
+   "id": "boss",
+   "name": "Boss",
+   "hpMultiplier": 8.0,
+   "atkMultiplier": 2.0,
+   "expMultiplier": 10.0,
+   "goldMultiplier": 8.0
+  }
+ ],
+ "aiTypes": [
+  {
+   "id": "aggressive",
+   "name": "攻击性",
+   "description": "优先使用高伤害技能"
+  },
+  {
+   "id": "defensive",
+   "name": "防御性",
+   "description": "低血量时切换防御姿态"
+  },
+  {
+   "id": "cunning",
+   "name": "狡猾型",
+   "description": "优先攻击 HP 最低目标"
+  },
+  {
+   "id": "support",
+   "name": "支援型",
+   "description": "为其他敌人恢复或增益"
+  },
+  {
+   "id": "berserk",
+   "name": "狂暴型",
+   "description": "低血量时攻击力翻倍"
+  }
+ ],
+ "enemies": [
+  {
+   "id": "bat_cave",
+   "name": "矿洞蝙蝠",
+   "family": "cave",
+   "baseLevel": 1,
+   "baseStats": {
+    "hp": 30,
+    "mp": 0,
+    "atk": 6,
+    "def": 2,
+    "mag": 0,
+    "mdef": 1,
+    "agi": 10,
+    "luk": 3
+   },
+   "aiType": "aggressive",
+   "skills": [],
+   "element": "none",
+   "dropTable": [
     {
-      "id": "normal",
-      "name": "普通",
-      "hpMultiplier": 1.0,
-      "atkMultiplier": 1.0,
-      "expMultiplier": 1.0,
-      "goldMultiplier": 1.0
+     "itemId": "bat_wing",
+     "name": "蝙蝠翅膀",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
     },
     {
-      "id": "elite",
-      "name": "精英",
-      "hpMultiplier": 2.5,
-      "atkMultiplier": 1.5,
-      "expMultiplier": 3.0,
-      "goldMultiplier": 2.5
+     "itemId": "hp_small",
+     "name": "小型生命药水",
+     "type": "consumable",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "id": "boss",
-      "name": "Boss",
-      "hpMultiplier": 8.0,
-      "atkMultiplier": 2.0,
-      "expMultiplier": 10.0,
-      "goldMultiplier": 8.0
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 60,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     }
-  ],
-  "aiTypes": [
+   ]
+  },
+  {
+   "id": "miner_corrupted",
+   "name": "腐化矿工",
+   "family": "cave",
+   "baseLevel": 3,
+   "baseStats": {
+    "hp": 60,
+    "mp": 0,
+    "atk": 10,
+    "def": 5,
+    "mag": 0,
+    "mdef": 3,
+    "agi": 4,
+    "luk": 2
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "club_strike"
+   ],
+   "element": "none",
+   "dropTable": [
     {
-      "id": "aggressive",
-      "name": "攻击性",
-      "description": "优先使用高伤害技能"
+     "itemId": "pickaxe_broken",
+     "name": "破旧的镐头",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "id": "defensive",
-      "name": "防御性",
-      "description": "低血量时切换防御姿态"
+     "itemId": "ore_iron",
+     "name": "铁矿石",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "common"
     },
     {
-      "id": "cunning",
-      "name": "狡猾型",
-      "description": "优先攻击 HP 最低目标"
+     "itemId": "mp_small",
+     "name": "小型法力药水",
+     "type": "consumable",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "id": "support",
-      "name": "支援型",
-      "description": "为其他敌人恢复或增益"
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 70,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "id": "berserk",
-      "name": "狂暴型",
-      "description": "低血量时攻击力翻倍"
+     "itemId": "shard_uni_stoneskin",
+     "name": "石肤术残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_war_frenzy",
+     "name": "战意狂怒残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
     }
-  ],
-  "enemies": [
+   ]
+  },
+  {
+   "id": "spider_giant",
+   "name": "巨型蜘蛛",
+   "family": "cave",
+   "baseLevel": 5,
+   "baseStats": {
+    "hp": 50,
+    "mp": 10,
+    "atk": 12,
+    "def": 4,
+    "mag": 5,
+    "mdef": 4,
+    "agi": 14,
+    "luk": 5
+   },
+   "aiType": "cunning",
+   "skills": [
+    "web_trap",
+    "poison_bite"
+   ],
+   "element": "none",
+   "dropTable": [
     {
-      "id": "bat_cave",
-      "name": "矿洞蝙蝠",
-      "family": "cave",
-      "baseLevel": 1,
-      "baseStats": {
-        "hp": 30,
-        "mp": 0,
-        "atk": 6,
-        "def": 2,
-        "mag": 0,
-        "mdef": 1,
-        "agi": 10,
-        "luk": 3
-      },
-      "aiType": "aggressive",
-      "skills": [],
-      "element": "none",
-      "dropTable": [
-        {
-          "itemId": "bat_wing",
-          "name": "蝙蝠翅膀",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "hp_small",
-          "name": "小型生命药水",
-          "type": "consumable",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 60,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        }
-      ]
+     "itemId": "spider_silk",
+     "name": "蜘蛛丝",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "fine"
     },
     {
-      "id": "miner_corrupted",
-      "name": "腐化矿工",
-      "family": "cave",
-      "baseLevel": 3,
-      "baseStats": {
-        "hp": 60,
-        "mp": 0,
-        "atk": 10,
-        "def": 5,
-        "mag": 0,
-        "mdef": 3,
-        "agi": 4,
-        "luk": 2
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "club_strike"
-      ],
-      "element": "none",
-      "dropTable": [
-        {
-          "itemId": "pickaxe_broken",
-          "name": "破旧的镐头",
-          "type": "material",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        },
-        {
-          "itemId": "ore_iron",
-          "name": "铁矿石",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "common"
-        },
-        {
-          "itemId": "mp_small",
-          "name": "小型法力药水",
-          "type": "consumable",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 70,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        }
-      ]
+     "itemId": "venom_sac",
+     "name": "毒囊",
+     "type": "material",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
     },
     {
-      "id": "spider_giant",
-      "name": "巨型蜘蛛",
-      "family": "cave",
-      "baseLevel": 5,
-      "baseStats": {
-        "hp": 50,
-        "mp": 10,
-        "atk": 12,
-        "def": 4,
-        "mag": 5,
-        "mdef": 4,
-        "agi": 14,
-        "luk": 5
-      },
-      "aiType": "cunning",
-      "skills": [
-        "web_trap",
-        "poison_bite"
-      ],
-      "element": "none",
-      "dropTable": [
-        {
-          "itemId": "spider_silk",
-          "name": "蜘蛛丝",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "fine"
-        },
-        {
-          "itemId": "venom_sac",
-          "name": "毒囊",
-          "type": "material",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "fine"
-        },
-        {
-          "itemId": "hp_small",
-          "name": "小型生命药水",
-          "type": "consumable",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 75,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        }
-      ]
+     "itemId": "hp_small",
+     "name": "小型生命药水",
+     "type": "consumable",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
     },
     {
-      "id": "slime_toxic",
-      "name": "毒泥怪",
-      "family": "cave",
-      "baseLevel": 2,
-      "baseStats": {
-        "hp": 40,
-        "mp": 5,
-        "atk": 5,
-        "def": 8,
-        "mag": 8,
-        "mdef": 6,
-        "agi": 2,
-        "luk": 1
-      },
-      "aiType": "defensive",
-      "skills": [
-        "toxic_splash"
-      ],
-      "element": "water",
-      "dropTable": [
-        {
-          "itemId": "slime_gel",
-          "name": "史莱姆凝胶",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "common"
-        },
-        {
-          "itemId": "antidote_herb",
-          "name": "解毒草",
-          "type": "consumable",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 55,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        }
-      ]
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 75,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "id": "skeleton",
-      "name": "骷髅兵",
-      "family": "tomb",
-      "baseLevel": 12,
-      "baseStats": {
-        "hp": 80,
-        "mp": 0,
-        "atk": 15,
-        "def": 10,
-        "mag": 0,
-        "mdef": 5,
-        "agi": 6,
-        "luk": 2
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "bone_strike"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "bone_fragment",
-          "name": "碎骨片",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "sword_rusty",
-          "name": "生锈的剑",
-          "type": "equipment",
-          "chance": 8,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        },
-        {
-          "itemId": "hp_medium",
-          "name": "中型生命药水",
-          "type": "consumable",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "fine"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 65,
-          "quantityMin": 1,
-          "quantityMax": 4,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "ghost",
-      "name": "幽灵",
-      "family": "tomb",
-      "baseLevel": 15,
-      "baseStats": {
-        "hp": 60,
-        "mp": 40,
-        "atk": 5,
-        "def": 3,
-        "mag": 18,
-        "mdef": 15,
-        "agi": 12,
-        "luk": 8
-      },
-      "aiType": "cunning",
-      "skills": [
-        "spectral_touch",
-        "fear"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "ectoplasm",
-          "name": "灵质",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "soul_shard",
-          "name": "灵魂碎片",
-          "type": "material",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "mp_medium",
-          "name": "中型法力药水",
-          "type": "consumable",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "fine"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 70,
-          "quantityMin": 2,
-          "quantityMax": 6,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "zombie",
-      "name": "僵尸",
-      "family": "tomb",
-      "baseLevel": 11,
-      "baseStats": {
-        "hp": 120,
-        "mp": 0,
-        "atk": 12,
-        "def": 6,
-        "mag": 0,
-        "mdef": 3,
-        "agi": 2,
-        "luk": 1
-      },
-      "aiType": "berserk",
-      "skills": [
-        "crushing_blow"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "rotten_flesh",
-          "name": "腐肉",
-          "type": "material",
-          "chance": 45,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "hp_small",
-          "name": "小型生命药水",
-          "type": "consumable",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 60,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "common"
-        }
-      ]
-    },
-    {
-      "id": "boss_golem_ore",
-      "name": "矿脉巨像",
-      "family": "cave",
-      "baseLevel": 10,
-      "isBoss": true,
-      "phases": 3,
-      "baseStats": {
-        "hp": 300,
-        "mp": 50,
-        "atk": 20,
-        "def": 15,
-        "mag": 5,
-        "mdef": 10,
-        "agi": 3,
-        "luk": 2
-      },
-      "aiType": "berserk",
-      "skills": [
-        "slam",
-        "rock_summon",
-        "enrage",
-        "crushing_blow",
-        "enrage_true",
-        "rock_skin"
-      ],
-      "element": "earth",
-      "dropTable": [
-        {
-          "itemId": "golem_core",
-          "name": "巨像核心",
-          "type": "material",
-          "chance": 100,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "ore_mithril",
-          "name": "秘银矿石",
-          "type": "material",
-          "chance": 60,
-          "quantityMin": 2,
-          "quantityMax": 5,
-          "quality": "rare"
-        },
-        {
-          "itemId": "armor_stone",
-          "name": "石甲",
-          "type": "equipment",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "weapon_earth",
-          "name": "大地之锤",
-          "type": "equipment",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "hp_large",
-          "name": "大型生命药水",
-          "type": "consumable",
-          "chance": 80,
-          "quantityMin": 2,
-          "quantityMax": 5,
-          "quality": "rare"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 100,
-          "quantityMin": 10,
-          "quantityMax": 30,
-          "quality": "epic"
-        },
-        {
-          "itemId": "gem_diamond",
-          "name": "钻石",
-          "type": "currency",
-          "chance": 5,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "legendary"
-        }
-      ]
-    },
-    {
-      "id": "flame_imp",
-      "name": "火焰小鬼",
-      "family": "magma",
-      "baseLevel": 20,
-      "baseStats": {
-        "hp": 70,
-        "mp": 30,
-        "atk": 8,
-        "def": 5,
-        "mag": 20,
-        "mdef": 10,
-        "agi": 12,
-        "luk": 6
-      },
-      "aiType": "cunning",
-      "skills": [
-        "flame_breath"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "ore_iron",
-          "name": "铁矿石",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 60,
-          "quantityMin": 1,
-          "quantityMax": 4,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "lava_hound",
-      "name": "熔岩猎犬",
-      "family": "magma",
-      "baseLevel": 22,
-      "baseStats": {
-        "hp": 110,
-        "mp": 0,
-        "atk": 22,
-        "def": 8,
-        "mag": 0,
-        "mdef": 6,
-        "agi": 14,
-        "luk": 5
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "molten_slam"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "hp_medium",
-          "name": "中型生命药水",
-          "type": "consumable",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 65,
-          "quantityMin": 2,
-          "quantityMax": 5,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "magma_slug",
-      "name": "岩浆蛞蝓",
-      "family": "magma",
-      "baseLevel": 21,
-      "baseStats": {
-        "hp": 130,
-        "mp": 20,
-        "atk": 10,
-        "def": 16,
-        "mag": 14,
-        "mdef": 12,
-        "agi": 2,
-        "luk": 2
-      },
-      "aiType": "defensive",
-      "skills": [
-        "heat_wave"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "slime_gel",
-          "name": "粘液",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "ore_mithril",
-          "name": "秘银矿石",
-          "type": "material",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare",
-          "minLayer": 25
-        }
-      ]
-    },
-    {
-      "id": "ash_wraith",
-      "name": "灰烬怨灵",
-      "family": "magma",
-      "baseLevel": 26,
-      "baseStats": {
-        "hp": 85,
-        "mp": 40,
-        "atk": 10,
-        "def": 6,
-        "mag": 24,
-        "mdef": 16,
-        "agi": 13,
-        "luk": 7
-      },
-      "aiType": "cunning",
-      "skills": [
-        "ash_cloud",
-        "flame_breath"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "ectoplasm",
-          "name": "灵质",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "mp_medium",
-          "name": "中型法力药水",
-          "type": "consumable",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "fire_elemental",
-      "name": "烈焰元素",
-      "family": "magma",
-      "baseLevel": 28,
-      "baseStats": {
-        "hp": 100,
-        "mp": 50,
-        "atk": 14,
-        "def": 8,
-        "mag": 28,
-        "mdef": 14,
-        "agi": 10,
-        "luk": 6
-      },
-      "aiType": "berserk",
-      "skills": [
-        "lava_burst"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 55,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "fine"
-        },
-        {
-          "itemId": "gem_ruby",
-          "name": "红宝石",
-          "type": "material",
-          "chance": 12,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 40,
-          "quantityMin": 2,
-          "quantityMax": 5,
-          "quality": "epic"
-        }
-      ]
-    },
-    {
-      "id": "obsidian_golem",
-      "name": "黑曜石傀儡",
-      "family": "magma",
-      "baseLevel": 30,
-      "baseStats": {
-        "hp": 180,
-        "mp": 0,
-        "atk": 24,
-        "def": 20,
-        "mag": 0,
-        "mdef": 10,
-        "agi": 3,
-        "luk": 2
-      },
-      "aiType": "defensive",
-      "skills": [
-        "molten_slam",
-        "crushing_blow"
-      ],
-      "element": "earth",
-      "dropTable": [
-        {
-          "itemId": "ore_mithril",
-          "name": "秘银矿石",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "rare"
-        },
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "enhance_shard",
-          "name": "强化碎片",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "common"
-        }
-      ]
-    },
-    {
-      "id": "cinder_spider",
-      "name": "燃烬蛛",
-      "family": "magma",
-      "baseLevel": 24,
-      "baseStats": {
-        "hp": 90,
-        "mp": 15,
-        "atk": 20,
-        "def": 8,
-        "mag": 12,
-        "mdef": 8,
-        "agi": 16,
-        "luk": 8
-      },
-      "aiType": "cunning",
-      "skills": [
-        "flame_breath",
-        "web_trap"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "spider_silk",
-          "name": "蛛丝",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 60,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "frost_wolf",
-      "name": "霜狼",
-      "family": "ice",
-      "baseLevel": 35,
-      "baseStats": {
-        "hp": 140,
-        "mp": 0,
-        "atk": 28,
-        "def": 12,
-        "mag": 0,
-        "mdef": 10,
-        "agi": 16,
-        "luk": 6
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "chilling_touch"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "hp_large",
-          "name": "大型生命药水",
-          "type": "consumable",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 60,
-          "quantityMin": 3,
-          "quantityMax": 6,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "ice_sprite",
-      "name": "冰晶精灵",
-      "family": "ice",
-      "baseLevel": 36,
-      "baseStats": {
-        "hp": 100,
-        "mp": 60,
-        "atk": 10,
-        "def": 8,
-        "mag": 32,
-        "mdef": 20,
-        "agi": 14,
-        "luk": 8
-      },
-      "aiType": "cunning",
-      "skills": [
-        "ice_lance"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 45,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "mp_large",
-          "name": "大型法力药水",
-          "type": "consumable",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "gem_sapphire",
-          "name": "蓝宝石",
-          "type": "material",
-          "chance": 10,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "frozen_zombie",
-      "name": "冻僵行尸",
-      "family": "ice",
-      "baseLevel": 37,
-      "baseStats": {
-        "hp": 220,
-        "mp": 0,
-        "atk": 24,
-        "def": 14,
-        "mag": 0,
-        "mdef": 8,
-        "agi": 2,
-        "luk": 1
-      },
-      "aiType": "berserk",
-      "skills": [],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "rotten_flesh",
-          "name": "腐肉",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 55,
-          "quantityMin": 2,
-          "quantityMax": 5,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "snow_harpy",
-      "name": "雪羽鹰身女妖",
-      "family": "ice",
-      "baseLevel": 38,
-      "baseStats": {
-        "hp": 130,
-        "mp": 30,
-        "atk": 26,
-        "def": 10,
-        "mag": 18,
-        "mdef": 12,
-        "agi": 20,
-        "luk": 9
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "chilling_touch",
-        "fear",
-        "alluring_voice"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "herb_glow",
-          "name": "荧光草",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 35,
-          "quantityMin": 2,
-          "quantityMax": 5,
-          "quality": "epic"
-        }
-      ]
-    },
-    {
-      "id": "ice_golem",
-      "name": "寒冰傀儡",
-      "family": "ice",
-      "baseLevel": 42,
-      "baseStats": {
-        "hp": 260,
-        "mp": 20,
-        "atk": 30,
-        "def": 26,
-        "mag": 8,
-        "mdef": 16,
-        "agi": 3,
-        "luk": 2
-      },
-      "aiType": "defensive",
-      "skills": [
-        "frozen_prison"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "fine"
-        },
-        {
-          "itemId": "ore_mithril",
-          "name": "秘银矿石",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "enhance_shard",
-          "name": "强化碎片",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "common"
-        }
-      ]
-    },
-    {
-      "id": "frost_mage_cultist",
-      "name": "霜语教徒",
-      "family": "ice",
-      "baseLevel": 40,
-      "baseStats": {
-        "hp": 120,
-        "mp": 80,
-        "atk": 8,
-        "def": 10,
-        "mag": 38,
-        "mdef": 24,
-        "agi": 10,
-        "luk": 7
-      },
-      "aiType": "cunning",
-      "skills": [
-        "frost_nova",
-        "ice_lance"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 45,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "mp_large",
-          "name": "大型法力药水",
-          "type": "consumable",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "soul_shard",
-          "name": "灵魂碎片",
-          "type": "material",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "glacier_serpent",
-      "name": "冰川巨蟒",
-      "family": "ice",
-      "baseLevel": 41,
-      "baseStats": {
-        "hp": 190,
-        "mp": 20,
-        "atk": 32,
-        "def": 16,
-        "mag": 10,
-        "mdef": 12,
-        "agi": 12,
-        "luk": 5
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "chilling_touch",
-        "frozen_prison"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "venom_sac",
-          "name": "毒囊",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "gem_sapphire",
-          "name": "蓝宝石",
-          "type": "material",
-          "chance": 12,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "void_crawler",
-      "name": "虚空爬行者",
-      "family": "void",
-      "baseLevel": 50,
-      "baseStats": {
-        "hp": 200,
-        "mp": 20,
-        "atk": 36,
-        "def": 16,
-        "mag": 20,
-        "mdef": 14,
-        "agi": 14,
-        "luk": 6
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "void_touch"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 55,
-          "quantityMin": 3,
-          "quantityMax": 8,
-          "quality": "epic"
-        },
-        {
-          "itemId": "hp_large",
-          "name": "大型生命药水",
-          "type": "consumable",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "shadow_stalker",
-      "name": "暗影追猎者",
-      "family": "void",
-      "baseLevel": 52,
-      "baseStats": {
-        "hp": 170,
-        "mp": 40,
-        "atk": 34,
-        "def": 14,
-        "mag": 30,
-        "mdef": 18,
-        "agi": 22,
-        "luk": 10
-      },
-      "aiType": "cunning",
-      "skills": [
-        "shadow_bolt_m",
-        "fear"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "shadow_fang",
-          "name": "暗影之牙",
-          "type": "material",
-          "chance": 8,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 50,
-          "quantityMin": 4,
-          "quantityMax": 8,
-          "quality": "epic"
-        }
-      ]
-    },
-    {
-      "id": "void_priest",
-      "name": "虚空祭司",
-      "family": "void",
-      "baseLevel": 54,
-      "baseStats": {
-        "hp": 150,
-        "mp": 100,
-        "atk": 12,
-        "def": 14,
-        "mag": 46,
-        "mdef": 30,
-        "agi": 10,
-        "luk": 8
-      },
-      "aiType": "cunning",
-      "skills": [
-        "entropic_field",
-        "whisper"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 45,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "soul_shard",
-          "name": "灵魂碎片",
-          "type": "material",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "ancient_rune",
-          "name": "远古符文",
-          "type": "material",
-          "chance": 10,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        }
-      ]
-    },
-    {
-      "id": "chaos_spawn",
-      "name": "混沌魔裔",
-      "family": "void",
-      "baseLevel": 55,
-      "baseStats": {
-        "hp": 240,
-        "mp": 30,
-        "atk": 40,
-        "def": 18,
-        "mag": 24,
-        "mdef": 16,
-        "agi": 8,
-        "luk": 5
-      },
-      "aiType": "berserk",
-      "skills": [
-        "mind_rend"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "rare"
-        },
-        {
-          "itemId": "demon_horn",
-          "name": "恶魔之角",
-          "type": "material",
-          "chance": 8,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 55,
-          "quantityMin": 4,
-          "quantityMax": 9,
-          "quality": "epic"
-        }
-      ]
-    },
-    {
-      "id": "void_devourer",
-      "name": "虚空吞噬虫",
-      "family": "void",
-      "baseLevel": 56,
-      "baseStats": {
-        "hp": 280,
-        "mp": 40,
-        "atk": 38,
-        "def": 20,
-        "mag": 26,
-        "mdef": 20,
-        "agi": 6,
-        "luk": 4
-      },
-      "aiType": "aggressive",
-      "skills": [
-        "soul_drain"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "rare"
-        },
-        {
-          "itemId": "hp_full",
-          "name": "特效生命药水",
-          "type": "consumable",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "soul_shard",
-          "name": "灵魂碎片",
-          "type": "material",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "rift_phantom",
-      "name": "裂隙魅影",
-      "family": "void",
-      "baseLevel": 58,
-      "baseStats": {
-        "hp": 180,
-        "mp": 80,
-        "atk": 20,
-        "def": 16,
-        "mag": 44,
-        "mdef": 28,
-        "agi": 18,
-        "luk": 12
-      },
-      "aiType": "cunning",
-      "skills": [
-        "void_scream",
-        "mind_rend",
-        "alluring_voice"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 45,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "ancient_rune",
-          "name": "远古符文",
-          "type": "material",
-          "chance": 12,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "mp_large",
-          "name": "大型法力药水",
-          "type": "consumable",
-          "chance": 25,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "entropy_horror",
-      "name": "熵能魔像",
-      "family": "void",
-      "baseLevel": 60,
-      "baseStats": {
-        "hp": 340,
-        "mp": 50,
-        "atk": 42,
-        "def": 30,
-        "mag": 30,
-        "mdef": 24,
-        "agi": 4,
-        "luk": 3
-      },
-      "aiType": "defensive",
-      "skills": [
-        "void_touch",
-        "entropic_field"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 55,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "rare"
-        },
-        {
-          "itemId": "enhance_stone_mid",
-          "name": "中级强化石",
-          "type": "material",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "fine"
-        },
-        {
-          "itemId": "ancient_rune",
-          "name": "远古符文",
-          "type": "material",
-          "chance": 15,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        }
-      ]
-    },
-    {
-      "id": "boss_balrog",
-      "name": "熔岩领主",
-      "family": "magma",
-      "baseLevel": 32,
-      "isBoss": true,
-      "phases": 3,
-      "baseStats": {
-        "hp": 280,
-        "mp": 60,
-        "atk": 26,
-        "def": 16,
-        "mag": 24,
-        "mdef": 14,
-        "agi": 6,
-        "luk": 4
-      },
-      "aiType": "berserk",
-      "skills": [
-        "lava_burst",
-        "molten_slam",
-        "enrage",
-        "blood_frenzy"
-      ],
-      "element": "fire",
-      "dropTable": [
-        {
-          "itemId": "crystal_fire",
-          "name": "火焰水晶",
-          "type": "material",
-          "chance": 80,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "fine"
-        },
-        {
-          "itemId": "gem_ruby",
-          "name": "红宝石",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "enhance_stone_mid",
-          "name": "中级强化石",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "war_blood",
-          "name": "战神之血",
-          "type": "material",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 100,
-          "quantityMin": 10,
-          "quantityMax": 20,
-          "quality": "epic"
-        },
-        {
-          "itemId": "gem_diamond",
-          "name": "钻石",
-          "type": "currency",
-          "chance": 5,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "legendary"
-        }
-      ]
-    },
-    {
-      "id": "boss_frost_queen",
-      "name": "冰霜女皇",
-      "family": "ice",
-      "baseLevel": 45,
-      "isBoss": true,
-      "phases": 3,
-      "baseStats": {
-        "hp": 320,
-        "mp": 120,
-        "atk": 18,
-        "def": 20,
-        "mag": 40,
-        "mdef": 30,
-        "agi": 12,
-        "luk": 8
-      },
-      "aiType": "cunning",
-      "skills": [
-        "blizzard",
-        "frozen_prison",
-        "ice_lance",
-        "frost_ward"
-      ],
-      "element": "ice",
-      "dropTable": [
-        {
-          "itemId": "crystal_ice",
-          "name": "寒冰水晶",
-          "type": "material",
-          "chance": 80,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "fine"
-        },
-        {
-          "itemId": "gem_sapphire",
-          "name": "蓝宝石",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "enhance_stone_high",
-          "name": "上级强化石",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "elemental_crystal",
-          "name": "元素魔晶",
-          "type": "material",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "epic"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 100,
-          "quantityMin": 15,
-          "quantityMax": 30,
-          "quality": "epic"
-        },
-        {
-          "itemId": "gem_diamond",
-          "name": "钻石",
-          "type": "currency",
-          "chance": 5,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "legendary"
-        }
-      ]
-    },
-    {
-      "id": "boss_void_tyrant",
-      "name": "虚空暴君",
-      "family": "void",
-      "baseLevel": 62,
-      "isBoss": true,
-      "phases": 3,
-      "baseStats": {
-        "hp": 400,
-        "mp": 150,
-        "atk": 40,
-        "def": 26,
-        "mag": 48,
-        "mdef": 32,
-        "agi": 10,
-        "luk": 8
-      },
-      "aiType": "berserk",
-      "skills": [
-        "void_scream",
-        "mind_rend",
-        "soul_drain",
-        "void_apotheosis"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "void_dust",
-          "name": "虚空之尘",
-          "type": "material",
-          "chance": 90,
-          "quantityMin": 3,
-          "quantityMax": 6,
-          "quality": "rare"
-        },
-        {
-          "itemId": "ancient_rune",
-          "name": "远古符文",
-          "type": "material",
-          "chance": 45,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "epic"
-        },
-        {
-          "itemId": "dragon_scale",
-          "name": "龙鳞",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "legendary"
-        },
-        {
-          "itemId": "abyss_core",
-          "name": "深渊之核",
-          "type": "material",
-          "chance": 20,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "legendary"
-        },
-        {
-          "itemId": "enhance_stone_high",
-          "name": "上级强化石",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "rare"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 100,
-          "quantityMin": 20,
-          "quantityMax": 40,
-          "quality": "epic"
-        },
-        {
-          "itemId": "gem_diamond",
-          "name": "钻石",
-          "type": "currency",
-          "chance": 5,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "legendary"
-        }
-      ]
-    },
-    {
-      "id": "vampire_spawn",
-      "name": "血族侍从",
-      "family": "tomb",
-      "baseLevel": 16,
-      "baseStats": {
-        "hp": 90,
-        "mp": 30,
-        "atk": 20,
-        "def": 8,
-        "mag": 14,
-        "mdef": 10,
-        "agi": 15,
-        "luk": 8
-      },
-      "aiType": "cunning",
-      "skills": [
-        "spectral_touch",
-        "fear",
-        "alluring_voice"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "ectoplasm",
-          "name": "灵质",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "fine"
-        },
-        {
-          "itemId": "soul_shard",
-          "name": "灵魂碎片",
-          "type": "material",
-          "chance": 18,
-          "quantityMin": 1,
-          "quantityMax": 1,
-          "quality": "rare"
-        },
-        {
-          "itemId": "coin_gold",
-          "name": "金币",
-          "type": "currency",
-          "chance": 65,
-          "quantityMin": 2,
-          "quantityMax": 6,
-          "quality": "fine"
-        }
-      ]
-    },
-    {
-      "id": "tomb_spider_queen",
-      "name": "墓穴蛛后",
-      "family": "tomb",
-      "baseLevel": 14,
-      "baseStats": {
-        "hp": 280,
-        "mp": 40,
-        "atk": 22,
-        "def": 14,
-        "mag": 12,
-        "mdef": 12,
-        "agi": 12,
-        "luk": 5
-      },
-      "aiType": "cunning",
-      "skills": [
-        "web_trap",
-        "poison_bite",
-        "enrage",
-        "swarm_regen"
-      ],
-      "element": "dark",
-      "dropTable": [
-        {
-          "itemId": "spider_silk",
-          "name": "蛛丝",
-          "type": "material",
-          "chance": 40,
-          "quantityMin": 1,
-          "quantityMax": 3,
-          "quality": "common"
-        },
-        {
-          "itemId": "venom_sac",
-          "name": "毒囊",
-          "type": "material",
-          "chance": 35,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        },
-        {
-          "itemId": "bone_fragment",
-          "name": "碎骨",
-          "type": "material",
-          "chance": 30,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "common"
-        }
-      ],
-      "isBoss": true
-    },
-    {
-      "id": "boss_azathoth",
-      "name": "撒托斯·盲目痴愚之神",
-      "family": "outer_god",
-      "baseLevel": 20,
-      "isBoss": true,
-      "baseStats": {
-        "hp": 340,
-        "mp": 120,
-        "atk": 16,
-        "def": 14,
-        "mag": 22,
-        "mdef": 16,
-        "agi": 4,
-        "luk": 3
-      },
-      "aiType": "berserk",
-      "element": "void",
-      "skills": [
-        "chaos_dance",
-        "primal_dream",
-        "void_collapse"
-      ],
-      "aura": {
-        "damage": "mag*0.2",
-        "status": {
-          "id": "silence",
-          "chance": 0.2,
-          "turns": 1
-        }
-      },
-      "dropTable": [
-        {
-          "itemId": "mat_chaos_core",
-          "name": "原初混沌核",
-          "type": "material",
-          "chance": 100,
-          "quantityMin": 2,
-          "quantityMax": 3,
-          "quality": "legendary"
-        },
-        {
-          "itemId": "mat_flute_echo",
-          "name": "无名之笛的残响",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "epic"
-        },
-        {
-          "itemId": "mat_idiocy_sand",
-          "name": "痴愚之砂",
-          "type": "material",
-          "chance": 70,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "boss_yog_sothoth",
-      "name": "犹格·索托斯·万物归一者",
-      "family": "outer_god",
-      "baseLevel": 35,
-      "isBoss": true,
-      "baseStats": {
-        "hp": 360,
-        "mp": 150,
-        "atk": 14,
-        "def": 15,
-        "mag": 26,
-        "mdef": 18,
-        "agi": 6,
-        "luk": 4
-      },
-      "aiType": "caster",
-      "element": "void",
-      "skills": [
-        "time_rift",
-        "behold_truth",
-        "gate_ferry",
-        "stars_align"
-      ],
-      "dropTable": [
-        {
-          "itemId": "mat_gate_key",
-          "name": "万物归一之匙",
-          "type": "material",
-          "chance": 100,
-          "quantityMin": 2,
-          "quantityMax": 3,
-          "quality": "legendary"
-        },
-        {
-          "itemId": "mat_timespace_shard",
-          "name": "时空裂片",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "epic"
-        },
-        {
-          "itemId": "mat_gate_dust",
-          "name": "门扉之尘",
-          "type": "material",
-          "chance": 70,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "boss_shub_niggurath",
-      "name": "莎布·尼古拉丝·黑山羊",
-      "family": "outer_god",
-      "baseLevel": 45,
-      "isBoss": true,
-      "baseStats": {
-        "hp": 420,
-        "mp": 100,
-        "atk": 24,
-        "def": 18,
-        "mag": 16,
-        "mdef": 14,
-        "agi": 3,
-        "luk": 3
-      },
-      "aiType": "berserk",
-      "element": "void",
-      "skills": [
-        "goat_spawn",
-        "flesh_tentacle",
-        "flesh_warp",
-        "mother_embrace"
-      ],
-      "dropTable": [
-        {
-          "itemId": "mat_thousand_seed",
-          "name": "孕育万千之种",
-          "type": "material",
-          "chance": 100,
-          "quantityMin": 2,
-          "quantityMax": 3,
-          "quality": "legendary"
-        },
-        {
-          "itemId": "mat_brood_flesh",
-          "name": "孳生血肉",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "epic"
-        },
-        {
-          "itemId": "mat_goat_milk",
-          "name": "黑山羊之乳",
-          "type": "material",
-          "chance": 70,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "rare"
-        }
-      ]
-    },
-    {
-      "id": "boss_nyarlathotep",
-      "name": "奈亚拉托提普·无貌之神",
-      "family": "outer_god",
-      "baseLevel": 60,
-      "isBoss": true,
-      "baseStats": {
-        "hp": 380,
-        "mp": 140,
-        "atk": 22,
-        "def": 16,
-        "mag": 24,
-        "mdef": 16,
-        "agi": 8,
-        "luk": 5
-      },
-      "aiType": "trickster",
-      "element": "void",
-      "skills": [
-        "void_whisper_m",
-        "mask_charm",
-        "shadow_slam",
-        "chaos_trick",
-        "faceless_horror"
-      ],
-      "dropTable": [
-        {
-          "itemId": "mat_thousand_mask",
-          "name": "千面之神的面具",
-          "type": "material",
-          "chance": 100,
-          "quantityMin": 2,
-          "quantityMax": 3,
-          "quality": "legendary"
-        },
-        {
-          "itemId": "mat_faceless_shadow",
-          "name": "无貌之影",
-          "type": "material",
-          "chance": 50,
-          "quantityMin": 1,
-          "quantityMax": 2,
-          "quality": "epic"
-        },
-        {
-          "itemId": "mat_mask_shard",
-          "name": "假面碎片",
-          "type": "material",
-          "chance": 70,
-          "quantityMin": 2,
-          "quantityMax": 4,
-          "quality": "rare"
-        }
-      ]
+     "itemId": "shard_ass_venom",
+     "name": "淬毒双刃残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
     }
-  ],
-  "globalDropPool": [
+   ]
+  },
+  {
+   "id": "slime_toxic",
+   "name": "毒泥怪",
+   "family": "cave",
+   "baseLevel": 2,
+   "baseStats": {
+    "hp": 40,
+    "mp": 5,
+    "atk": 5,
+    "def": 8,
+    "mag": 8,
+    "mdef": 6,
+    "agi": 2,
+    "luk": 1
+   },
+   "aiType": "defensive",
+   "skills": [
+    "toxic_splash"
+   ],
+   "element": "water",
+   "dropTable": [
     {
-      "itemId": "hp_small",
-      "name": "小型生命药水",
-      "type": "consumable",
-      "chance": 15,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "common",
-      "minLayer": 1
+     "itemId": "slime_gel",
+     "name": "史莱姆凝胶",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "common"
     },
     {
-      "itemId": "mp_small",
-      "name": "小型法力药水",
-      "type": "consumable",
-      "chance": 10,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "common",
-      "minLayer": 1
+     "itemId": "antidote_herb",
+     "name": "解毒草",
+     "type": "consumable",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "itemId": "hp_medium",
-      "name": "中型生命药水",
-      "type": "consumable",
-      "chance": 8,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 5
-    },
-    {
-      "itemId": "scroll_town",
-      "name": "回城卷轴",
-      "type": "consumable",
-      "chance": 5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 3
-    },
-    {
-      "itemId": "coin_gold",
-      "name": "金币",
-      "type": "currency",
-      "chance": 25,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "common",
-      "minLayer": 1
-    },
-    {
-      "itemId": "herb_glow",
-      "name": "荧光草",
-      "type": "material",
-      "chance": 12,
-      "quantityMin": 1,
-      "quantityMax": 2,
-      "quality": "common",
-      "minLayer": 1
-    },
-    {
-      "itemId": "enhance_shard",
-      "name": "强化石碎片",
-      "type": "material",
-      "chance": 18,
-      "quantityMin": 1,
-      "quantityMax": 2,
-      "quality": "common",
-      "minLayer": 1
-    },
-    {
-      "itemId": "equipment:1",
-      "name": "随机装备",
-      "type": "equipment",
-      "chance": 4,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "common",
-      "minLayer": 1
-    },
-    {
-      "itemId": "equipment:2",
-      "name": "随机装备",
-      "type": "equipment",
-      "chance": 3,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "common",
-      "minLayer": 16
-    },
-    {
-      "itemId": "equipment:3",
-      "name": "随机装备",
-      "type": "equipment",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "common",
-      "minLayer": 31
-    },
-    {
-      "itemId": "equipment:4",
-      "name": "随机装备",
-      "type": "equipment",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 40
-    },
-    {
-      "itemId": "equipment:5",
-      "name": "随机装备",
-      "type": "equipment",
-      "chance": 1.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 55
-    },
-    {
-      "itemId": "equipment:6",
-      "name": "随机装备",
-      "type": "equipment",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "rare",
-      "minLayer": 70
-    },
-    {
-      "itemId": "gem_ruby_1",
-      "name": "碎裂的宝石",
-      "type": "material",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 10
-    },
-    {
-      "itemId": "gem_ruby_2",
-      "name": "无瑕的宝石",
-      "type": "material",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "epic",
-      "minLayer": 35
-    },
-    {
-      "itemId": "gem_ruby_3",
-      "name": "完美的宝石",
-      "type": "material",
-      "chance": 0.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "legendary",
-      "minLayer": 60
-    },
-    {
-      "itemId": "gem_sapphire_1",
-      "name": "碎裂的宝石",
-      "type": "material",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 10
-    },
-    {
-      "itemId": "gem_sapphire_2",
-      "name": "无瑕的宝石",
-      "type": "material",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "epic",
-      "minLayer": 35
-    },
-    {
-      "itemId": "gem_sapphire_3",
-      "name": "完美的宝石",
-      "type": "material",
-      "chance": 0.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "legendary",
-      "minLayer": 60
-    },
-    {
-      "itemId": "gem_emerald_1",
-      "name": "碎裂的宝石",
-      "type": "material",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 10
-    },
-    {
-      "itemId": "gem_emerald_2",
-      "name": "无瑕的宝石",
-      "type": "material",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "epic",
-      "minLayer": 35
-    },
-    {
-      "itemId": "gem_emerald_3",
-      "name": "完美的宝石",
-      "type": "material",
-      "chance": 0.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "legendary",
-      "minLayer": 60
-    },
-    {
-      "itemId": "gem_topaz_1",
-      "name": "碎裂的宝石",
-      "type": "material",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 10
-    },
-    {
-      "itemId": "gem_topaz_2",
-      "name": "无瑕的宝石",
-      "type": "material",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "epic",
-      "minLayer": 35
-    },
-    {
-      "itemId": "gem_topaz_3",
-      "name": "完美的宝石",
-      "type": "material",
-      "chance": 0.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "legendary",
-      "minLayer": 60
-    },
-    {
-      "itemId": "gem_onyx_1",
-      "name": "碎裂的宝石",
-      "type": "material",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 10
-    },
-    {
-      "itemId": "gem_onyx_2",
-      "name": "无瑕的宝石",
-      "type": "material",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "epic",
-      "minLayer": 35
-    },
-    {
-      "itemId": "gem_onyx_3",
-      "name": "完美的宝石",
-      "type": "material",
-      "chance": 0.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "legendary",
-      "minLayer": 60
-    },
-    {
-      "itemId": "gem_amethyst_1",
-      "name": "碎裂的宝石",
-      "type": "material",
-      "chance": 2,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "fine",
-      "minLayer": 10
-    },
-    {
-      "itemId": "gem_amethyst_2",
-      "name": "无瑕的宝石",
-      "type": "material",
-      "chance": 1,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "epic",
-      "minLayer": 35
-    },
-    {
-      "itemId": "gem_amethyst_3",
-      "name": "完美的宝石",
-      "type": "material",
-      "chance": 0.5,
-      "quantityMin": 1,
-      "quantityMax": 1,
-      "quality": "legendary",
-      "minLayer": 60
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 55,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     }
-  ],
-  "monsterSkills": [
+   ]
+  },
+  {
+   "id": "skeleton",
+   "name": "骷髅兵",
+   "family": "tomb",
+   "baseLevel": 12,
+   "baseStats": {
+    "hp": 80,
+    "mp": 0,
+    "atk": 15,
+    "def": 10,
+    "mag": 0,
+    "mdef": 5,
+    "agi": 6,
+    "luk": 2
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "bone_strike"
+   ],
+   "element": "dark",
+   "dropTable": [
     {
-      "id": "club_strike",
-      "name": "棍棒猛击",
-      "damage": "atk*1.3",
-      "desc": "沉重的棍棒打击"
+     "itemId": "bone_fragment",
+     "name": "碎骨片",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
     },
     {
-      "id": "web_trap",
-      "name": "蛛网束缚",
-      "damage": "atk*0.8",
-      "status": {
-        "id": "slow",
-        "chance": 0.6,
-        "turns": 2
-      },
-      "desc": "吐出黏网束缚对手"
+     "itemId": "sword_rusty",
+     "name": "生锈的剑",
+     "type": "equipment",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
     },
     {
-      "id": "poison_bite",
-      "name": "毒牙撕咬",
-      "damage": "atk*1.1",
-      "status": {
-        "id": "poison",
-        "chance": 0.5,
-        "turns": 3
-      },
-      "desc": "带毒的撕咬"
+     "itemId": "hp_medium",
+     "name": "中型生命药水",
+     "type": "consumable",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
     },
     {
-      "id": "toxic_splash",
-      "name": "毒液飞溅",
-      "damage": "mag*1.2",
-      "status": {
-        "id": "poison",
-        "chance": 0.4,
-        "turns": 3
-      },
-      "desc": "喷溅腐蚀性毒液"
-    },
-    {
-      "id": "bone_strike",
-      "name": "骨击",
-      "damage": "atk*1.4",
-      "desc": "挥舞白骨重击"
-    },
-    {
-      "id": "spectral_touch",
-      "name": "幽灵之触",
-      "damage": "mag*1.3",
-      "status": {
-        "id": "silence",
-        "chance": 0.3,
-        "turns": 2
-      },
-      "desc": "冰冷触手封锁咒文"
-    },
-    {
-      "id": "fear",
-      "name": "恐惧嚎叫",
-      "damage": "mag*0.5",
-      "status": {
-        "id": "fear",
-        "chance": 0.4,
-        "turns": 2
-      },
-      "desc": "令人胆寒的嚎叫"
-    },
-    {
-      "id": "slam",
-      "name": "猛击",
-      "damage": "atk*1.6",
-      "status": {
-        "id": "stun",
-        "chance": 0.25,
-        "turns": 1
-      },
-      "desc": "震天动地的猛击"
-    },
-    {
-      "id": "rock_summon",
-      "name": "落石",
-      "damage": "mag*1.8",
-      "desc": "召唤巨石砸落"
-    },
-    {
-      "id": "enrage",
-      "name": "狂暴",
-      "damage": "atk*1.5",
-      "desc": "进入狂暴状态的舍身一击"
-    },
-    {
-      "id": "flame_breath",
-      "name": "烈焰吐息",
-      "damage": "mag*1.5",
-      "status": {
-        "id": "bleed",
-        "chance": 0.4,
-        "turns": 2
-      },
-      "desc": "喷吐灼热的火焰"
-    },
-    {
-      "id": "lava_burst",
-      "name": "岩浆爆发",
-      "damage": "mag*1.8",
-      "status": {
-        "id": "bleed",
-        "chance": 0.45,
-        "turns": 3
-      },
-      "desc": "岩浆炸裂，灼伤血肉"
-    },
-    {
-      "id": "molten_slam",
-      "name": "熔岩猛击",
-      "damage": "atk*1.5",
-      "status": {
-        "id": "stun",
-        "chance": 0.2,
-        "turns": 1
-      },
-      "desc": "裹挟岩浆的重击"
-    },
-    {
-      "id": "ash_cloud",
-      "name": "灰烬之云",
-      "damage": "mag*0.8",
-      "status": {
-        "id": "silence",
-        "chance": 0.35,
-        "turns": 2
-      },
-      "desc": "呛人的灰烬封锁吟唱"
-    },
-    {
-      "id": "heat_wave",
-      "name": "灼热波动",
-      "damage": "mag*1.2",
-      "desc": "滚滚热浪"
-    },
-    {
-      "id": "chilling_touch",
-      "name": "寒触",
-      "damage": "mag*1.2",
-      "status": {
-        "id": "slow",
-        "chance": 0.4,
-        "turns": 2
-      },
-      "desc": "冰冷触碰迟滞行动"
-    },
-    {
-      "id": "ice_lance",
-      "name": "冰枪术",
-      "damage": "mag*1.7",
-      "desc": "射出锋利的冰枪"
-    },
-    {
-      "id": "frost_nova",
-      "name": "冰霜新星",
-      "damage": "mag*1.5",
-      "status": {
-        "id": "slow",
-        "chance": 0.55,
-        "turns": 2
-      },
-      "desc": "冰霜爆裂冻结四周"
-    },
-    {
-      "id": "frozen_prison",
-      "name": "冰冻禁锢",
-      "damage": "mag*1.0",
-      "status": {
-        "id": "stun",
-        "chance": 0.3,
-        "turns": 1
-      },
-      "desc": "将敌人封入寒冰"
-    },
-    {
-      "id": "blizzard",
-      "name": "暴风雪",
-      "damage": "mag*2.0",
-      "status": {
-        "id": "slow",
-        "chance": 0.45,
-        "turns": 2
-      },
-      "desc": "召唤漫天暴风雪"
-    },
-    {
-      "id": "void_touch",
-      "name": "虚空之触",
-      "damage": "mag*1.4",
-      "status": {
-        "id": "curse",
-        "chance": 0.35,
-        "turns": 2
-      },
-      "desc": "虚空能量侵蚀身躯"
-    },
-    {
-      "id": "mind_rend",
-      "name": "精神撕裂",
-      "damage": "mag*1.5",
-      "status": {
-        "id": "confusion",
-        "chance": 0.3,
-        "turns": 2
-      },
-      "desc": "撕裂心智的攻击"
-    },
-    {
-      "id": "shadow_bolt_m",
-      "name": "暗影冲击",
-      "damage": "mag*1.6",
-      "desc": "凝聚暗影之力射出"
-    },
-    {
-      "id": "soul_drain",
-      "name": "灵魂汲取",
-      "damage": "mag*1.3",
-      "status": {
-        "id": "curse",
-        "chance": 0.3,
-        "turns": 2
-      },
-      "desc": "汲取灵魂之力"
-    },
-    {
-      "id": "whisper",
-      "name": "虚空低语",
-      "damage": "mag*0.6",
-      "status": {
-        "id": "fear",
-        "chance": 0.35,
-        "turns": 2
-      },
-      "desc": "不可名状的低语"
-    },
-    {
-      "id": "entropic_field",
-      "name": "熵力场",
-      "damage": "mag*1.1",
-      "status": {
-        "id": "curse",
-        "chance": 0.4,
-        "turns": 3
-      },
-      "desc": "万物凋零的力场"
-    },
-    {
-      "id": "void_scream",
-      "name": "虚空尖啸",
-      "damage": "mag*1.2",
-      "status": {
-        "id": "silence",
-        "chance": 0.4,
-        "turns": 2
-      },
-      "desc": "撕裂耳膜的尖啸"
-    },
-    {
-      "id": "crushing_blow",
-      "name": "碎骨重击",
-      "damage": "atk*1.4",
-      "status": {
-        "id": "cripple",
-        "chance": 0.4,
-        "turns": 2
-      },
-      "desc": "沉重的打击使对手骨裂致残，攻击力大幅下降"
-    },
-    {
-      "id": "alluring_voice",
-      "name": "魅惑之音",
-      "damage": "mag*0.6",
-      "status": {
-        "id": "charm",
-        "chance": 0.35,
-        "turns": 2
-      },
-      "desc": "诡异的吟唱扰乱心智，使人敌我不分"
-    },
-    {
-      "id": "enrage_true",
-      "name": "狂暴觉醒",
-      "selfBuff": {
-        "atkBuffPct": 0.3,
-        "turns": 3
-      },
-      "desc": "真正的狂暴：攻击力提升30%，持续3回合"
-    },
-    {
-      "id": "rock_skin",
-      "name": "岩甲护体",
-      "selfBuff": {
-        "defBuffPct": 0.5,
-        "turns": 3
-      },
-      "desc": "岩石覆盖全身：防御提升50%，持续3回合"
-    },
-    {
-      "id": "blood_frenzy",
-      "name": "嗜血狂暴",
-      "selfBuff": {
-        "atkBuffPct": 0.35,
-        "regenPct": 0.02,
-        "turns": 3
-      },
-      "desc": "攻击提升35%，每回合恢复2%生命，持续3回合"
-    },
-    {
-      "id": "frost_ward",
-      "name": "冰霜护壁",
-      "selfBuff": {
-        "defBuffPct": 0.6,
-        "regenPct": 0.02,
-        "turns": 3
-      },
-      "desc": "寒冰护壁：防御提升60%，每回合恢复2%生命，持续3回合"
-    },
-    {
-      "id": "void_apotheosis",
-      "name": "虚空飞升",
-      "selfBuff": {
-        "atkBuffPct": 0.3,
-        "defBuffPct": 0.3,
-        "turns": 3
-      },
-      "desc": "虚空能量灌注：攻击与防御提升30%，持续3回合"
-    },
-    {
-      "id": "swarm_regen",
-      "name": "虫群滋养",
-      "selfBuff": {
-        "regenPct": 0.03,
-        "turns": 3
-      },
-      "desc": "蛛群反哺：每回合恢复3%生命，持续3回合"
-    },
-    {
-      "id": "chaos_dance",
-      "name": "混沌狂舞",
-      "damage": "mag*0.9",
-      "aoe": true,
-      "trueDamage": true,
-      "cooldown": 3,
-      "statuses": [
-        {
-          "id": "stun",
-          "chance": 0.35,
-          "turns": 1
-        },
-        {
-          "id": "confusion",
-          "chance": 0.3,
-          "turns": 2,
-          "resistDown": 0.2
-        },
-        {
-          "id": "idiocy",
-          "chance": 0.3,
-          "turns": 2,
-          "resistDown": 0.2
-        }
-      ],
-      "desc": "群体混沌真实伤害，眩晕+混乱+痴愚（抗性-20%）"
-    },
-    {
-      "id": "primal_dream",
-      "name": "原初幻梦",
-      "damage": "mag*0.7",
-      "aoe": true,
-      "cooldown": 2,
-      "statuses": [
-        {
-          "id": "curse",
-          "chance": 0.4,
-          "turns": 3
-        },
-        {
-          "id": "fear",
-          "chance": 0.25,
-          "turns": 2
-        },
-        {
-          "id": "dot",
-          "name": "撕裂",
-          "chance": 0.4,
-          "turns": 3,
-          "dotDmg": "mag*0.3"
-        }
-      ],
-      "desc": "群体精神伤害，诅咒+恐惧+撕裂DoT"
-    },
-    {
-      "id": "void_collapse",
-      "name": "虚无崩解",
-      "damage": "mag*1.6",
-      "aoe": true,
-      "trueDamage": true,
-      "cooldown": 6,
-      "statuses": [
-        {
-          "id": "cripple",
-          "chance": 0.5,
-          "turns": 2
-        },
-        {
-          "id": "idiocy",
-          "chance": 0.45,
-          "turns": 2
-        },
-        {
-          "id": "curse",
-          "chance": 0.45,
-          "turns": 3
-        }
-      ],
-      "desc": "【大招】高额混沌真实伤害，致残+痴愚+诅咒"
-    },
-    {
-      "id": "time_rift",
-      "name": "时空裂隙",
-      "damage": "mag*0.9",
-      "aoe": true,
-      "cooldown": 2,
-      "statuses": [
-        {
-          "id": "slow",
-          "chance": 0.45,
-          "turns": 2
-        },
-        {
-          "id": "silence",
-          "chance": 0.3,
-          "turns": 2
-        }
-      ],
-      "desc": "群体精神伤害，减速+沉默"
-    },
-    {
-      "id": "behold_truth",
-      "name": "窥见真理",
-      "damage": "mag*1.5",
-      "cooldown": 3,
-      "statuses": [
-        {
-          "id": "confusion",
-          "chance": 0.4,
-          "turns": 2
-        },
-        {
-          "id": "fear",
-          "chance": 0.35,
-          "turns": 2
-        }
-      ],
-      "bonusStatus": {
-        "requires": "fear",
-        "id": "curse",
-        "turns": 2
-      },
-      "desc": "单体高额精神伤害，混乱+恐惧；目标已有恐惧则附加诅咒"
-    },
-    {
-      "id": "gate_ferry",
-      "name": "门之引渡",
-      "damage": "mag*0.4",
-      "cooldown": 3,
-      "special": "spread_debuff",
-      "desc": "单体低精神伤害，复制目标一个精神负面传给随机队友"
-    },
-    {
-      "id": "stars_align",
-      "name": "群星归一",
-      "damage": "mag*1.4",
-      "aoe": true,
-      "cooldown": 5,
-      "statuses": [
-        {
-          "id": "charm",
-          "chance": 0.35,
-          "turns": 2,
-          "onResist": {
-            "id": "curse",
-            "turns": 3
-          }
-        }
-      ],
-      "desc": "【大招】群体精神伤害，魅惑；抵抗魅惑则改为诅咒"
-    },
-    {
-      "id": "goat_spawn",
-      "name": "黑山羊孳生",
-      "damage": "atk*0.9",
-      "aoe": true,
-      "cooldown": 2,
-      "statuses": [
-        {
-          "id": "poison",
-          "chance": 0.5,
-          "turns": 3
-        },
-        {
-          "id": "bleed",
-          "chance": 0.4,
-          "turns": 3
-        }
-      ],
-      "special": "embrace",
-      "desc": "群体物理腐蚀，中毒+流血；同时带流血/中毒者被幼崽撕咬（诅咒侵蚀）"
-    },
-    {
-      "id": "flesh_tentacle",
-      "name": "腐肉触须",
-      "damage": "atk*1.5",
-      "cooldown": 2,
-      "statuses": [
-        {
-          "id": "cripple",
-          "chance": 0.4,
-          "turns": 2
-        },
-        {
-          "id": "slow",
-          "chance": 0.3,
-          "turns": 2
-        }
-      ],
-      "desc": "单体高额物理伤害，致残+减速"
-    },
-    {
-      "id": "flesh_warp",
-      "name": "血肉畸变",
-      "damage": "atk*0.9",
-      "cooldown": 3,
-      "statuses": [
-        {
-          "id": "stun",
-          "chance": 0.25,
-          "turns": 1
-        }
-      ],
-      "special": "refresh_dot",
-      "desc": "单体物理伤害，眩晕；刷新目标流血/中毒持续时间"
-    },
-    {
-      "id": "mother_embrace",
-      "name": "母神之拥",
-      "damage": "atk*1.4",
-      "aoe": true,
-      "cooldown": 5,
-      "statuses": [
-        {
-          "id": "bleed",
-          "chance": 0.45,
-          "turns": 3
-        },
-        {
-          "id": "poison",
-          "chance": 0.35,
-          "turns": 3
-        }
-      ],
-      "special": "embrace",
-      "desc": "【大招】大范围腐蚀物理伤害，流血+中毒；带流血/中毒者追加诅咒侵蚀"
-    },
-    {
-      "id": "void_whisper_m",
-      "name": "虚空低语",
-      "damage": "mag*0.7",
-      "aoe": true,
-      "cooldown": 2,
-      "statuses": [
-        {
-          "id": "fear",
-          "chance": 0.4,
-          "turns": 2
-        },
-        {
-          "id": "curse",
-          "chance": 0.3,
-          "turns": 2
-        }
-      ],
-      "desc": "群体精神暗影伤害，恐惧+诅咒"
-    },
-    {
-      "id": "mask_charm",
-      "name": "假面蛊惑",
-      "damage": "mag*0.5",
-      "cooldown": 3,
-      "statuses": [
-        {
-          "id": "charm",
-          "chance": 0.4,
-          "turns": 2
-        }
-      ],
-      "special": "charm_strike",
-      "desc": "单体低精神伤害，魅惑成功则目标立刻普攻队友"
-    },
-    {
-      "id": "shadow_slam",
-      "name": "暗影猛击",
-      "damage": "atk*1.5",
-      "cooldown": 2,
-      "statuses": [
-        {
-          "id": "stun",
-          "chance": 0.3,
-          "turns": 1
-        },
-        {
-          "id": "silence",
-          "chance": 0.25,
-          "turns": 1
-        }
-      ],
-      "desc": "单体高额物理伤害，眩晕+沉默双压制"
-    },
-    {
-      "id": "chaos_trick",
-      "name": "混沌戏法",
-      "damage": "atk*1.0",
-      "cooldown": 1,
-      "special": "chaos_bolt",
-      "statuses": [
-        {
-          "id": "confusion",
-          "chance": 0.35,
-          "turns": 2
-        },
-        {
-          "id": "slow",
-          "chance": 0.4,
-          "turns": 2
-        },
-        {
-          "id": "silence",
-          "chance": 0.35,
-          "turns": 2
-        }
-      ],
-      "desc": "随机目标，伤害物理/精神0.8~1.3浮动，随机一条状态判定"
-    },
-    {
-      "id": "faceless_horror",
-      "name": "无貌之惊骇",
-      "damage": "mag*1.4",
-      "aoe": true,
-      "cooldown": 5,
-      "cascade": true,
-      "statuses": [
-        {
-          "id": "fear",
-          "chance": 0.4,
-          "turns": 2
-        },
-        {
-          "id": "confusion",
-          "chance": 0.4,
-          "turns": 2
-        },
-        {
-          "id": "curse",
-          "chance": 0.4,
-          "turns": 3
-        }
-      ],
-      "desc": "【大招】群体精神伤害，递进判定：恐惧→混乱→诅咒"
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 65,
+     "quantityMin": 1,
+     "quantityMax": 4,
+     "quality": "fine"
     }
-  ]
+   ]
+  },
+  {
+   "id": "ghost",
+   "name": "幽灵",
+   "family": "tomb",
+   "baseLevel": 15,
+   "baseStats": {
+    "hp": 60,
+    "mp": 40,
+    "atk": 5,
+    "def": 3,
+    "mag": 18,
+    "mdef": 15,
+    "agi": 12,
+    "luk": 8
+   },
+   "aiType": "cunning",
+   "skills": [
+    "spectral_touch",
+    "fear"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "ectoplasm",
+     "name": "灵质",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "soul_shard",
+     "name": "灵魂碎片",
+     "type": "material",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "mp_medium",
+     "name": "中型法力药水",
+     "type": "consumable",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 70,
+     "quantityMin": 2,
+     "quantityMax": 6,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_uni_purify",
+     "name": "净化术残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    }
+   ]
+  },
+  {
+   "id": "zombie",
+   "name": "僵尸",
+   "family": "tomb",
+   "baseLevel": 11,
+   "baseStats": {
+    "hp": 120,
+    "mp": 0,
+    "atk": 12,
+    "def": 6,
+    "mag": 0,
+    "mdef": 3,
+    "agi": 2,
+    "luk": 1
+   },
+   "aiType": "berserk",
+   "skills": [
+    "crushing_blow"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "rotten_flesh",
+     "name": "腐肉",
+     "type": "material",
+     "chance": 45,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "hp_small",
+     "name": "小型生命药水",
+     "type": "consumable",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 60,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "common"
+    },
+    {
+     "itemId": "shard_uni_drain",
+     "name": "汲魂打击残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    }
+   ]
+  },
+  {
+   "id": "boss_golem_ore",
+   "name": "矿脉巨像",
+   "family": "cave",
+   "baseLevel": 10,
+   "isBoss": true,
+   "phases": 3,
+   "baseStats": {
+    "hp": 300,
+    "mp": 50,
+    "atk": 20,
+    "def": 15,
+    "mag": 5,
+    "mdef": 10,
+    "agi": 3,
+    "luk": 2
+   },
+   "aiType": "berserk",
+   "skills": [
+    "slam",
+    "rock_summon",
+    "enrage",
+    "crushing_blow",
+    "enrage_true",
+    "rock_skin"
+   ],
+   "element": "earth",
+   "dropTable": [
+    {
+     "itemId": "golem_core",
+     "name": "巨像核心",
+     "type": "material",
+     "chance": 100,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "ore_mithril",
+     "name": "秘银矿石",
+     "type": "material",
+     "chance": 60,
+     "quantityMin": 2,
+     "quantityMax": 5,
+     "quality": "rare"
+    },
+    {
+     "itemId": "armor_stone",
+     "name": "石甲",
+     "type": "equipment",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "weapon_earth",
+     "name": "大地之锤",
+     "type": "equipment",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "hp_large",
+     "name": "大型生命药水",
+     "type": "consumable",
+     "chance": 80,
+     "quantityMin": 2,
+     "quantityMax": 5,
+     "quality": "rare"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 100,
+     "quantityMin": 10,
+     "quantityMax": 30,
+     "quality": "epic"
+    },
+    {
+     "itemId": "gem_diamond",
+     "name": "钻石",
+     "type": "currency",
+     "chance": 5,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "skillbook_uni_stoneskin",
+     "name": "《石肤术》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_uni_stoneskin",
+     "name": "石肤术残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "skillbook_war_frenzy",
+     "name": "《战意狂怒》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_war_frenzy",
+     "name": "战意狂怒残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "flame_imp",
+   "name": "火焰小鬼",
+   "family": "magma",
+   "baseLevel": 20,
+   "baseStats": {
+    "hp": 70,
+    "mp": 30,
+    "atk": 8,
+    "def": 5,
+    "mag": 20,
+    "mdef": 10,
+    "agi": 12,
+    "luk": 6
+   },
+   "aiType": "cunning",
+   "skills": [
+    "flame_breath"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "ore_iron",
+     "name": "铁矿石",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "common"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 60,
+     "quantityMin": 1,
+     "quantityMax": 4,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_uni_rage",
+     "name": "狂暴残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    }
+   ]
+  },
+  {
+   "id": "lava_hound",
+   "name": "熔岩猎犬",
+   "family": "magma",
+   "baseLevel": 22,
+   "baseStats": {
+    "hp": 110,
+    "mp": 0,
+    "atk": 22,
+    "def": 8,
+    "mag": 0,
+    "mdef": 6,
+    "agi": 14,
+    "luk": 5
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "molten_slam"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "hp_medium",
+     "name": "中型生命药水",
+     "type": "consumable",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 65,
+     "quantityMin": 2,
+     "quantityMax": 5,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_uni_rage",
+     "name": "狂暴残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_rng_mark",
+     "name": "猎手印记残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "magma_slug",
+   "name": "岩浆蛞蝓",
+   "family": "magma",
+   "baseLevel": 21,
+   "baseStats": {
+    "hp": 130,
+    "mp": 20,
+    "atk": 10,
+    "def": 16,
+    "mag": 14,
+    "mdef": 12,
+    "agi": 2,
+    "luk": 2
+   },
+   "aiType": "defensive",
+   "skills": [
+    "heat_wave"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "slime_gel",
+     "name": "粘液",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "ore_mithril",
+     "name": "秘银矿石",
+     "type": "material",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare",
+     "minLayer": 25
+    },
+    {
+     "itemId": "shard_rng_mark",
+     "name": "猎手印记残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "ash_wraith",
+   "name": "灰烬怨灵",
+   "family": "magma",
+   "baseLevel": 26,
+   "baseStats": {
+    "hp": 85,
+    "mp": 40,
+    "atk": 10,
+    "def": 6,
+    "mag": 24,
+    "mdef": 16,
+    "agi": 13,
+    "luk": 7
+   },
+   "aiType": "cunning",
+   "skills": [
+    "ash_cloud",
+    "flame_breath"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "ectoplasm",
+     "name": "灵质",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "mp_medium",
+     "name": "中型法力药水",
+     "type": "consumable",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_war_breaker",
+     "name": "崩山击残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "fire_elemental",
+   "name": "烈焰元素",
+   "family": "magma",
+   "baseLevel": 28,
+   "baseStats": {
+    "hp": 100,
+    "mp": 50,
+    "atk": 14,
+    "def": 8,
+    "mag": 28,
+    "mdef": 14,
+    "agi": 10,
+    "luk": 6
+   },
+   "aiType": "berserk",
+   "skills": [
+    "lava_burst"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 55,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "fine"
+    },
+    {
+     "itemId": "gem_ruby",
+     "name": "红宝石",
+     "type": "material",
+     "chance": 12,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 40,
+     "quantityMin": 2,
+     "quantityMax": 5,
+     "quality": "epic"
+    }
+   ]
+  },
+  {
+   "id": "obsidian_golem",
+   "name": "黑曜石傀儡",
+   "family": "magma",
+   "baseLevel": 30,
+   "baseStats": {
+    "hp": 180,
+    "mp": 0,
+    "atk": 24,
+    "def": 20,
+    "mag": 0,
+    "mdef": 10,
+    "agi": 3,
+    "luk": 2
+   },
+   "aiType": "defensive",
+   "skills": [
+    "molten_slam",
+    "crushing_blow"
+   ],
+   "element": "earth",
+   "dropTable": [
+    {
+     "itemId": "ore_mithril",
+     "name": "秘银矿石",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "rare"
+    },
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "enhance_shard",
+     "name": "强化碎片",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "common"
+    },
+    {
+     "itemId": "shard_uni_stoneskin",
+     "name": "石肤术残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_war_breaker",
+     "name": "崩山击残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "cinder_spider",
+   "name": "燃烬蛛",
+   "family": "magma",
+   "baseLevel": 24,
+   "baseStats": {
+    "hp": 90,
+    "mp": 15,
+    "atk": 20,
+    "def": 8,
+    "mag": 12,
+    "mdef": 8,
+    "agi": 16,
+    "luk": 8
+   },
+   "aiType": "cunning",
+   "skills": [
+    "flame_breath",
+    "web_trap"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "spider_silk",
+     "name": "蛛丝",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 60,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_war_frenzy",
+     "name": "战意狂怒残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "frost_wolf",
+   "name": "霜狼",
+   "family": "ice",
+   "baseLevel": 35,
+   "baseStats": {
+    "hp": 140,
+    "mp": 0,
+    "atk": 28,
+    "def": 12,
+    "mag": 0,
+    "mdef": 10,
+    "agi": 16,
+    "luk": 6
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "chilling_touch"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "hp_large",
+     "name": "大型生命药水",
+     "type": "consumable",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 60,
+     "quantityMin": 3,
+     "quantityMax": 6,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_rng_storm",
+     "name": "万箭齐发残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "ice_sprite",
+   "name": "冰晶精灵",
+   "family": "ice",
+   "baseLevel": 36,
+   "baseStats": {
+    "hp": 100,
+    "mp": 60,
+    "atk": 10,
+    "def": 8,
+    "mag": 32,
+    "mdef": 20,
+    "agi": 14,
+    "luk": 8
+   },
+   "aiType": "cunning",
+   "skills": [
+    "ice_lance"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 45,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "mp_large",
+     "name": "大型法力药水",
+     "type": "consumable",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "gem_sapphire",
+     "name": "蓝宝石",
+     "type": "material",
+     "chance": 10,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_mage_starfall",
+     "name": "陨星术残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "frozen_zombie",
+   "name": "冻僵行尸",
+   "family": "ice",
+   "baseLevel": 37,
+   "baseStats": {
+    "hp": 220,
+    "mp": 0,
+    "atk": 24,
+    "def": 14,
+    "mag": 0,
+    "mdef": 8,
+    "agi": 2,
+    "luk": 1
+   },
+   "aiType": "berserk",
+   "skills": [],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "rotten_flesh",
+     "name": "腐肉",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 55,
+     "quantityMin": 2,
+     "quantityMax": 5,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_pri_holy_purge",
+     "name": "净化之光残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "snow_harpy",
+   "name": "雪羽鹰身女妖",
+   "family": "ice",
+   "baseLevel": 38,
+   "baseStats": {
+    "hp": 130,
+    "mp": 30,
+    "atk": 26,
+    "def": 10,
+    "mag": 18,
+    "mdef": 12,
+    "agi": 20,
+    "luk": 9
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "chilling_touch",
+    "fear",
+    "alluring_voice"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "herb_glow",
+     "name": "荧光草",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 35,
+     "quantityMin": 2,
+     "quantityMax": 5,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_mage_arcane_barrage",
+     "name": "奥术洪流残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_rng_storm",
+     "name": "万箭齐发残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "ice_golem",
+   "name": "寒冰傀儡",
+   "family": "ice",
+   "baseLevel": 42,
+   "baseStats": {
+    "hp": 260,
+    "mp": 20,
+    "atk": 30,
+    "def": 26,
+    "mag": 8,
+    "mdef": 16,
+    "agi": 3,
+    "luk": 2
+   },
+   "aiType": "defensive",
+   "skills": [
+    "frozen_prison"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "fine"
+    },
+    {
+     "itemId": "ore_mithril",
+     "name": "秘银矿石",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "enhance_shard",
+     "name": "强化碎片",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "common"
+    },
+    {
+     "itemId": "shard_pri_holy_purge",
+     "name": "净化之光残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "frost_mage_cultist",
+   "name": "霜语教徒",
+   "family": "ice",
+   "baseLevel": 40,
+   "baseStats": {
+    "hp": 120,
+    "mp": 80,
+    "atk": 8,
+    "def": 10,
+    "mag": 38,
+    "mdef": 24,
+    "agi": 10,
+    "luk": 7
+   },
+   "aiType": "cunning",
+   "skills": [
+    "frost_nova",
+    "ice_lance"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 45,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "mp_large",
+     "name": "大型法力药水",
+     "type": "consumable",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "soul_shard",
+     "name": "灵魂碎片",
+     "type": "material",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_uni_purify",
+     "name": "净化术残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_mage_starfall",
+     "name": "陨星术残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "glacier_serpent",
+   "name": "冰川巨蟒",
+   "family": "ice",
+   "baseLevel": 41,
+   "baseStats": {
+    "hp": 190,
+    "mp": 20,
+    "atk": 32,
+    "def": 16,
+    "mag": 10,
+    "mdef": 12,
+    "agi": 12,
+    "luk": 5
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "chilling_touch",
+    "frozen_prison"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "venom_sac",
+     "name": "毒囊",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "gem_sapphire",
+     "name": "蓝宝石",
+     "type": "material",
+     "chance": 12,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_mage_arcane_barrage",
+     "name": "奥术洪流残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "void_crawler",
+   "name": "虚空爬行者",
+   "family": "void",
+   "baseLevel": 50,
+   "baseStats": {
+    "hp": 200,
+    "mp": 20,
+    "atk": 36,
+    "def": 16,
+    "mag": 20,
+    "mdef": 14,
+    "agi": 14,
+    "luk": 6
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "void_touch"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 55,
+     "quantityMin": 3,
+     "quantityMax": 8,
+     "quality": "epic"
+    },
+    {
+     "itemId": "hp_large",
+     "name": "大型生命药水",
+     "type": "consumable",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_ass_vanish",
+     "name": "绝影残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "shadow_stalker",
+   "name": "暗影追猎者",
+   "family": "void",
+   "baseLevel": 52,
+   "baseStats": {
+    "hp": 170,
+    "mp": 40,
+    "atk": 34,
+    "def": 14,
+    "mag": 30,
+    "mdef": 18,
+    "agi": 22,
+    "luk": 10
+   },
+   "aiType": "cunning",
+   "skills": [
+    "shadow_bolt_m",
+    "fear"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shadow_fang",
+     "name": "暗影之牙",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 50,
+     "quantityMin": 4,
+     "quantityMax": 8,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_ass_vanish",
+     "name": "绝影残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "void_priest",
+   "name": "虚空祭司",
+   "family": "void",
+   "baseLevel": 54,
+   "baseStats": {
+    "hp": 150,
+    "mp": 100,
+    "atk": 12,
+    "def": 14,
+    "mag": 46,
+    "mdef": 30,
+    "agi": 10,
+    "luk": 8
+   },
+   "aiType": "cunning",
+   "skills": [
+    "entropic_field",
+    "whisper"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 45,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "soul_shard",
+     "name": "灵魂碎片",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "ancient_rune",
+     "name": "远古符文",
+     "type": "material",
+     "chance": 10,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_pri_judgment",
+     "name": "神圣审判残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_war_siphon",
+     "name": "深渊虹吸残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "chaos_spawn",
+   "name": "混沌魔裔",
+   "family": "void",
+   "baseLevel": 55,
+   "baseStats": {
+    "hp": 240,
+    "mp": 30,
+    "atk": 40,
+    "def": 18,
+    "mag": 24,
+    "mdef": 16,
+    "agi": 8,
+    "luk": 5
+   },
+   "aiType": "berserk",
+   "skills": [
+    "mind_rend"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "rare"
+    },
+    {
+     "itemId": "demon_horn",
+     "name": "恶魔之角",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 55,
+     "quantityMin": 4,
+     "quantityMax": 9,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_war_chaos_rot",
+     "name": "混沌腐蚀残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "void_devourer",
+   "name": "虚空吞噬虫",
+   "family": "void",
+   "baseLevel": 56,
+   "baseStats": {
+    "hp": 280,
+    "mp": 40,
+    "atk": 38,
+    "def": 20,
+    "mag": 26,
+    "mdef": 20,
+    "agi": 6,
+    "luk": 4
+   },
+   "aiType": "aggressive",
+   "skills": [
+    "soul_drain"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "rare"
+    },
+    {
+     "itemId": "hp_full",
+     "name": "特效生命药水",
+     "type": "consumable",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "soul_shard",
+     "name": "灵魂碎片",
+     "type": "material",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_war_siphon",
+     "name": "深渊虹吸残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "rift_phantom",
+   "name": "裂隙魅影",
+   "family": "void",
+   "baseLevel": 58,
+   "baseStats": {
+    "hp": 180,
+    "mp": 80,
+    "atk": 20,
+    "def": 16,
+    "mag": 44,
+    "mdef": 28,
+    "agi": 18,
+    "luk": 12
+   },
+   "aiType": "cunning",
+   "skills": [
+    "void_scream",
+    "mind_rend",
+    "alluring_voice"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 45,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "ancient_rune",
+     "name": "远古符文",
+     "type": "material",
+     "chance": 12,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "mp_large",
+     "name": "大型法力药水",
+     "type": "consumable",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_war_chaos_rot",
+     "name": "混沌腐蚀残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "entropy_horror",
+   "name": "熵能魔像",
+   "family": "void",
+   "baseLevel": 60,
+   "baseStats": {
+    "hp": 340,
+    "mp": 50,
+    "atk": 42,
+    "def": 30,
+    "mag": 30,
+    "mdef": 24,
+    "agi": 4,
+    "luk": 3
+   },
+   "aiType": "defensive",
+   "skills": [
+    "void_touch",
+    "entropic_field"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 55,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "rare"
+    },
+    {
+     "itemId": "enhance_stone_mid",
+     "name": "中级强化石",
+     "type": "material",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "ancient_rune",
+     "name": "远古符文",
+     "type": "material",
+     "chance": 15,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_pri_judgment",
+     "name": "神圣审判残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "boss_balrog",
+   "name": "熔岩领主",
+   "family": "magma",
+   "baseLevel": 32,
+   "isBoss": true,
+   "phases": 3,
+   "baseStats": {
+    "hp": 280,
+    "mp": 60,
+    "atk": 26,
+    "def": 16,
+    "mag": 24,
+    "mdef": 14,
+    "agi": 6,
+    "luk": 4
+   },
+   "aiType": "berserk",
+   "skills": [
+    "lava_burst",
+    "molten_slam",
+    "enrage",
+    "blood_frenzy"
+   ],
+   "element": "fire",
+   "dropTable": [
+    {
+     "itemId": "crystal_fire",
+     "name": "火焰水晶",
+     "type": "material",
+     "chance": 80,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "fine"
+    },
+    {
+     "itemId": "gem_ruby",
+     "name": "红宝石",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "enhance_stone_mid",
+     "name": "中级强化石",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "war_blood",
+     "name": "战神之血",
+     "type": "material",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 100,
+     "quantityMin": 10,
+     "quantityMax": 20,
+     "quality": "epic"
+    },
+    {
+     "itemId": "gem_diamond",
+     "name": "钻石",
+     "type": "currency",
+     "chance": 5,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "skillbook_uni_rage",
+     "name": "《狂暴》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_uni_rage",
+     "name": "狂暴残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "skillbook_war_breaker",
+     "name": "《崩山击》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_war_breaker",
+     "name": "崩山击残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_rng_mark",
+     "name": "《猎手印记》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_rng_mark",
+     "name": "猎手印记残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "boss_frost_queen",
+   "name": "冰霜女皇",
+   "family": "ice",
+   "baseLevel": 45,
+   "isBoss": true,
+   "phases": 3,
+   "baseStats": {
+    "hp": 320,
+    "mp": 120,
+    "atk": 18,
+    "def": 20,
+    "mag": 40,
+    "mdef": 30,
+    "agi": 12,
+    "luk": 8
+   },
+   "aiType": "cunning",
+   "skills": [
+    "blizzard",
+    "frozen_prison",
+    "ice_lance",
+    "frost_ward"
+   ],
+   "element": "ice",
+   "dropTable": [
+    {
+     "itemId": "crystal_ice",
+     "name": "寒冰水晶",
+     "type": "material",
+     "chance": 80,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "fine"
+    },
+    {
+     "itemId": "gem_sapphire",
+     "name": "蓝宝石",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "enhance_stone_high",
+     "name": "上级强化石",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "elemental_crystal",
+     "name": "元素魔晶",
+     "type": "material",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 100,
+     "quantityMin": 15,
+     "quantityMax": 30,
+     "quality": "epic"
+    },
+    {
+     "itemId": "gem_diamond",
+     "name": "钻石",
+     "type": "currency",
+     "chance": 5,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "skillbook_mage_starfall",
+     "name": "《陨星术》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_mage_starfall",
+     "name": "陨星术残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_mage_arcane_barrage",
+     "name": "《奥术洪流》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_mage_arcane_barrage",
+     "name": "奥术洪流残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_rng_storm",
+     "name": "《万箭齐发》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_rng_storm",
+     "name": "万箭齐发残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_pri_holy_purge",
+     "name": "《净化之光》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_pri_holy_purge",
+     "name": "净化之光残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "boss_void_tyrant",
+   "name": "虚空暴君",
+   "family": "void",
+   "baseLevel": 62,
+   "isBoss": true,
+   "phases": 3,
+   "baseStats": {
+    "hp": 400,
+    "mp": 150,
+    "atk": 40,
+    "def": 26,
+    "mag": 48,
+    "mdef": 32,
+    "agi": 10,
+    "luk": 8
+   },
+   "aiType": "berserk",
+   "skills": [
+    "void_scream",
+    "mind_rend",
+    "soul_drain",
+    "void_apotheosis"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "void_dust",
+     "name": "虚空之尘",
+     "type": "material",
+     "chance": 90,
+     "quantityMin": 3,
+     "quantityMax": 6,
+     "quality": "rare"
+    },
+    {
+     "itemId": "ancient_rune",
+     "name": "远古符文",
+     "type": "material",
+     "chance": 45,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "epic"
+    },
+    {
+     "itemId": "dragon_scale",
+     "name": "龙鳞",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "abyss_core",
+     "name": "深渊之核",
+     "type": "material",
+     "chance": 20,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "enhance_stone_high",
+     "name": "上级强化石",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 100,
+     "quantityMin": 20,
+     "quantityMax": 40,
+     "quality": "epic"
+    },
+    {
+     "itemId": "gem_diamond",
+     "name": "钻石",
+     "type": "currency",
+     "chance": 5,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "skillbook_ass_vanish",
+     "name": "《绝影》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_ass_vanish",
+     "name": "绝影残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_pri_judgment",
+     "name": "《神圣审判》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_pri_judgment",
+     "name": "神圣审判残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_war_siphon",
+     "name": "《深渊虹吸》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_war_siphon",
+     "name": "深渊虹吸残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_war_chaos_rot",
+     "name": "《混沌腐蚀》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_war_chaos_rot",
+     "name": "混沌腐蚀残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "vampire_spawn",
+   "name": "血族侍从",
+   "family": "tomb",
+   "baseLevel": 16,
+   "baseStats": {
+    "hp": 90,
+    "mp": 30,
+    "atk": 20,
+    "def": 8,
+    "mag": 14,
+    "mdef": 10,
+    "agi": 15,
+    "luk": 8
+   },
+   "aiType": "cunning",
+   "skills": [
+    "spectral_touch",
+    "fear",
+    "alluring_voice"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "ectoplasm",
+     "name": "灵质",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "soul_shard",
+     "name": "灵魂碎片",
+     "type": "material",
+     "chance": 18,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "coin_gold",
+     "name": "金币",
+     "type": "currency",
+     "chance": 65,
+     "quantityMin": 2,
+     "quantityMax": 6,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_uni_drain",
+     "name": "汲魂打击残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "fine"
+    },
+    {
+     "itemId": "shard_ass_venom",
+     "name": "淬毒双刃残页",
+     "type": "material",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    }
+   ]
+  },
+  {
+   "id": "tomb_spider_queen",
+   "name": "墓穴蛛后",
+   "family": "tomb",
+   "baseLevel": 14,
+   "baseStats": {
+    "hp": 280,
+    "mp": 40,
+    "atk": 22,
+    "def": 14,
+    "mag": 12,
+    "mdef": 12,
+    "agi": 12,
+    "luk": 5
+   },
+   "aiType": "cunning",
+   "skills": [
+    "web_trap",
+    "poison_bite",
+    "enrage",
+    "swarm_regen"
+   ],
+   "element": "dark",
+   "dropTable": [
+    {
+     "itemId": "spider_silk",
+     "name": "蛛丝",
+     "type": "material",
+     "chance": 40,
+     "quantityMin": 1,
+     "quantityMax": 3,
+     "quality": "common"
+    },
+    {
+     "itemId": "venom_sac",
+     "name": "毒囊",
+     "type": "material",
+     "chance": 35,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "bone_fragment",
+     "name": "碎骨",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "common"
+    },
+    {
+     "itemId": "skillbook_uni_purify",
+     "name": "《净化术》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_uni_purify",
+     "name": "净化术残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "skillbook_uni_drain",
+     "name": "《汲魂打击》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_uni_drain",
+     "name": "汲魂打击残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "fine"
+    },
+    {
+     "itemId": "skillbook_ass_venom",
+     "name": "《淬毒双刃》技能书",
+     "type": "skillbook",
+     "chance": 6,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_ass_venom",
+     "name": "淬毒双刃残页",
+     "type": "material",
+     "chance": 25,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    }
+   ],
+   "isBoss": true
+  },
+  {
+   "id": "boss_azathoth",
+   "name": "撒托斯·盲目痴愚之神",
+   "family": "outer_god",
+   "baseLevel": 20,
+   "isBoss": true,
+   "baseStats": {
+    "hp": 340,
+    "mp": 120,
+    "atk": 16,
+    "def": 14,
+    "mag": 22,
+    "mdef": 16,
+    "agi": 4,
+    "luk": 3
+   },
+   "aiType": "berserk",
+   "element": "void",
+   "skills": [
+    "chaos_dance",
+    "primal_dream",
+    "void_collapse"
+   ],
+   "aura": {
+    "damage": "mag*0.2",
+    "status": {
+     "id": "silence",
+     "chance": 0.2,
+     "turns": 1
+    }
+   },
+   "dropTable": [
+    {
+     "itemId": "mat_chaos_core",
+     "name": "原初混沌核",
+     "type": "material",
+     "chance": 100,
+     "quantityMin": 2,
+     "quantityMax": 3,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "mat_flute_echo",
+     "name": "无名之笛的残响",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "epic"
+    },
+    {
+     "itemId": "mat_idiocy_sand",
+     "name": "痴愚之砂",
+     "type": "material",
+     "chance": 70,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_war_chaos_rot",
+     "name": "混沌腐蚀残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_war_chaos_rot",
+     "name": "《混沌腐蚀》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_ass_vanish",
+     "name": "绝影残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_ass_vanish",
+     "name": "《绝影》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    }
+   ]
+  },
+  {
+   "id": "boss_yog_sothoth",
+   "name": "犹格·索托斯·万物归一者",
+   "family": "outer_god",
+   "baseLevel": 35,
+   "isBoss": true,
+   "baseStats": {
+    "hp": 360,
+    "mp": 150,
+    "atk": 14,
+    "def": 15,
+    "mag": 26,
+    "mdef": 18,
+    "agi": 6,
+    "luk": 4
+   },
+   "aiType": "caster",
+   "element": "void",
+   "skills": [
+    "time_rift",
+    "behold_truth",
+    "gate_ferry",
+    "stars_align"
+   ],
+   "dropTable": [
+    {
+     "itemId": "mat_gate_key",
+     "name": "万物归一之匙",
+     "type": "material",
+     "chance": 100,
+     "quantityMin": 2,
+     "quantityMax": 3,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "mat_timespace_shard",
+     "name": "时空裂片",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "epic"
+    },
+    {
+     "itemId": "mat_gate_dust",
+     "name": "门扉之尘",
+     "type": "material",
+     "chance": 70,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_mage_starfall",
+     "name": "陨星术残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_mage_starfall",
+     "name": "《陨星术》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_mage_arcane_barrage",
+     "name": "奥术洪流残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_mage_arcane_barrage",
+     "name": "《奥术洪流》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    }
+   ]
+  },
+  {
+   "id": "boss_shub_niggurath",
+   "name": "莎布·尼古拉丝·黑山羊",
+   "family": "outer_god",
+   "baseLevel": 45,
+   "isBoss": true,
+   "baseStats": {
+    "hp": 420,
+    "mp": 100,
+    "atk": 24,
+    "def": 18,
+    "mag": 16,
+    "mdef": 14,
+    "agi": 3,
+    "luk": 3
+   },
+   "aiType": "berserk",
+   "element": "void",
+   "skills": [
+    "goat_spawn",
+    "flesh_tentacle",
+    "flesh_warp",
+    "mother_embrace"
+   ],
+   "dropTable": [
+    {
+     "itemId": "mat_thousand_seed",
+     "name": "孕育万千之种",
+     "type": "material",
+     "chance": 100,
+     "quantityMin": 2,
+     "quantityMax": 3,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "mat_brood_flesh",
+     "name": "孳生血肉",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "epic"
+    },
+    {
+     "itemId": "mat_goat_milk",
+     "name": "黑山羊之乳",
+     "type": "material",
+     "chance": 70,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_rng_storm",
+     "name": "万箭齐发残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_rng_storm",
+     "name": "《万箭齐发》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_pri_holy_purge",
+     "name": "净化之光残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_pri_holy_purge",
+     "name": "《净化之光》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    }
+   ]
+  },
+  {
+   "id": "boss_nyarlathotep",
+   "name": "奈亚拉托提普·无貌之神",
+   "family": "outer_god",
+   "baseLevel": 60,
+   "isBoss": true,
+   "baseStats": {
+    "hp": 380,
+    "mp": 140,
+    "atk": 22,
+    "def": 16,
+    "mag": 24,
+    "mdef": 16,
+    "agi": 8,
+    "luk": 5
+   },
+   "aiType": "trickster",
+   "element": "void",
+   "skills": [
+    "void_whisper_m",
+    "mask_charm",
+    "shadow_slam",
+    "chaos_trick",
+    "faceless_horror"
+   ],
+   "dropTable": [
+    {
+     "itemId": "mat_thousand_mask",
+     "name": "千面之神的面具",
+     "type": "material",
+     "chance": 100,
+     "quantityMin": 2,
+     "quantityMax": 3,
+     "quality": "legendary"
+    },
+    {
+     "itemId": "mat_faceless_shadow",
+     "name": "无貌之影",
+     "type": "material",
+     "chance": 50,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "epic"
+    },
+    {
+     "itemId": "mat_mask_shard",
+     "name": "假面碎片",
+     "type": "material",
+     "chance": 70,
+     "quantityMin": 2,
+     "quantityMax": 4,
+     "quality": "rare"
+    },
+    {
+     "itemId": "shard_war_siphon",
+     "name": "深渊虹吸残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_war_siphon",
+     "name": "《深渊虹吸》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    },
+    {
+     "itemId": "shard_pri_judgment",
+     "name": "神圣审判残页",
+     "type": "material",
+     "chance": 30,
+     "quantityMin": 1,
+     "quantityMax": 2,
+     "quality": "rare"
+    },
+    {
+     "itemId": "skillbook_pri_judgment",
+     "name": "《神圣审判》技能书",
+     "type": "skillbook",
+     "chance": 8,
+     "quantityMin": 1,
+     "quantityMax": 1,
+     "quality": "epic"
+    }
+   ]
+  }
+ ],
+ "globalDropPool": [
+  {
+   "itemId": "hp_small",
+   "name": "小型生命药水",
+   "type": "consumable",
+   "chance": 15,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "common",
+   "minLayer": 1
+  },
+  {
+   "itemId": "mp_small",
+   "name": "小型法力药水",
+   "type": "consumable",
+   "chance": 10,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "common",
+   "minLayer": 1
+  },
+  {
+   "itemId": "hp_medium",
+   "name": "中型生命药水",
+   "type": "consumable",
+   "chance": 8,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 5
+  },
+  {
+   "itemId": "scroll_town",
+   "name": "回城卷轴",
+   "type": "consumable",
+   "chance": 5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 3
+  },
+  {
+   "itemId": "coin_gold",
+   "name": "金币",
+   "type": "currency",
+   "chance": 25,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "common",
+   "minLayer": 1
+  },
+  {
+   "itemId": "herb_glow",
+   "name": "荧光草",
+   "type": "material",
+   "chance": 12,
+   "quantityMin": 1,
+   "quantityMax": 2,
+   "quality": "common",
+   "minLayer": 1
+  },
+  {
+   "itemId": "enhance_shard",
+   "name": "强化石碎片",
+   "type": "material",
+   "chance": 18,
+   "quantityMin": 1,
+   "quantityMax": 2,
+   "quality": "common",
+   "minLayer": 1
+  },
+  {
+   "itemId": "equipment:1",
+   "name": "随机装备",
+   "type": "equipment",
+   "chance": 4,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "common",
+   "minLayer": 1
+  },
+  {
+   "itemId": "equipment:2",
+   "name": "随机装备",
+   "type": "equipment",
+   "chance": 3,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "common",
+   "minLayer": 16
+  },
+  {
+   "itemId": "equipment:3",
+   "name": "随机装备",
+   "type": "equipment",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "common",
+   "minLayer": 31
+  },
+  {
+   "itemId": "equipment:4",
+   "name": "随机装备",
+   "type": "equipment",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 40
+  },
+  {
+   "itemId": "equipment:5",
+   "name": "随机装备",
+   "type": "equipment",
+   "chance": 1.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 55
+  },
+  {
+   "itemId": "equipment:6",
+   "name": "随机装备",
+   "type": "equipment",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "rare",
+   "minLayer": 70
+  },
+  {
+   "itemId": "gem_ruby_1",
+   "name": "碎裂的宝石",
+   "type": "material",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 10
+  },
+  {
+   "itemId": "gem_ruby_2",
+   "name": "无瑕的宝石",
+   "type": "material",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "epic",
+   "minLayer": 35
+  },
+  {
+   "itemId": "gem_ruby_3",
+   "name": "完美的宝石",
+   "type": "material",
+   "chance": 0.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "legendary",
+   "minLayer": 60
+  },
+  {
+   "itemId": "gem_sapphire_1",
+   "name": "碎裂的宝石",
+   "type": "material",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 10
+  },
+  {
+   "itemId": "gem_sapphire_2",
+   "name": "无瑕的宝石",
+   "type": "material",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "epic",
+   "minLayer": 35
+  },
+  {
+   "itemId": "gem_sapphire_3",
+   "name": "完美的宝石",
+   "type": "material",
+   "chance": 0.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "legendary",
+   "minLayer": 60
+  },
+  {
+   "itemId": "gem_emerald_1",
+   "name": "碎裂的宝石",
+   "type": "material",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 10
+  },
+  {
+   "itemId": "gem_emerald_2",
+   "name": "无瑕的宝石",
+   "type": "material",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "epic",
+   "minLayer": 35
+  },
+  {
+   "itemId": "gem_emerald_3",
+   "name": "完美的宝石",
+   "type": "material",
+   "chance": 0.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "legendary",
+   "minLayer": 60
+  },
+  {
+   "itemId": "gem_topaz_1",
+   "name": "碎裂的宝石",
+   "type": "material",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 10
+  },
+  {
+   "itemId": "gem_topaz_2",
+   "name": "无瑕的宝石",
+   "type": "material",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "epic",
+   "minLayer": 35
+  },
+  {
+   "itemId": "gem_topaz_3",
+   "name": "完美的宝石",
+   "type": "material",
+   "chance": 0.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "legendary",
+   "minLayer": 60
+  },
+  {
+   "itemId": "gem_onyx_1",
+   "name": "碎裂的宝石",
+   "type": "material",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 10
+  },
+  {
+   "itemId": "gem_onyx_2",
+   "name": "无瑕的宝石",
+   "type": "material",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "epic",
+   "minLayer": 35
+  },
+  {
+   "itemId": "gem_onyx_3",
+   "name": "完美的宝石",
+   "type": "material",
+   "chance": 0.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "legendary",
+   "minLayer": 60
+  },
+  {
+   "itemId": "gem_amethyst_1",
+   "name": "碎裂的宝石",
+   "type": "material",
+   "chance": 2,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "fine",
+   "minLayer": 10
+  },
+  {
+   "itemId": "gem_amethyst_2",
+   "name": "无瑕的宝石",
+   "type": "material",
+   "chance": 1,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "epic",
+   "minLayer": 35
+  },
+  {
+   "itemId": "gem_amethyst_3",
+   "name": "完美的宝石",
+   "type": "material",
+   "chance": 0.5,
+   "quantityMin": 1,
+   "quantityMax": 1,
+   "quality": "legendary",
+   "minLayer": 60
+  }
+ ],
+ "monsterSkills": [
+  {
+   "id": "club_strike",
+   "name": "棍棒猛击",
+   "damage": "atk*1.3",
+   "desc": "沉重的棍棒打击"
+  },
+  {
+   "id": "web_trap",
+   "name": "蛛网束缚",
+   "damage": "atk*0.8",
+   "status": {
+    "id": "slow",
+    "chance": 0.6,
+    "turns": 2
+   },
+   "desc": "吐出黏网束缚对手"
+  },
+  {
+   "id": "poison_bite",
+   "name": "毒牙撕咬",
+   "damage": "atk*1.1",
+   "status": {
+    "id": "poison",
+    "chance": 0.5,
+    "turns": 3
+   },
+   "desc": "带毒的撕咬"
+  },
+  {
+   "id": "toxic_splash",
+   "name": "毒液飞溅",
+   "damage": "mag*1.2",
+   "status": {
+    "id": "poison",
+    "chance": 0.4,
+    "turns": 3
+   },
+   "desc": "喷溅腐蚀性毒液"
+  },
+  {
+   "id": "bone_strike",
+   "name": "骨击",
+   "damage": "atk*1.4",
+   "desc": "挥舞白骨重击"
+  },
+  {
+   "id": "spectral_touch",
+   "name": "幽灵之触",
+   "damage": "mag*1.3",
+   "status": {
+    "id": "silence",
+    "chance": 0.3,
+    "turns": 2
+   },
+   "desc": "冰冷触手封锁咒文"
+  },
+  {
+   "id": "fear",
+   "name": "恐惧嚎叫",
+   "damage": "mag*0.5",
+   "status": {
+    "id": "fear",
+    "chance": 0.4,
+    "turns": 2
+   },
+   "desc": "令人胆寒的嚎叫"
+  },
+  {
+   "id": "slam",
+   "name": "猛击",
+   "damage": "atk*1.6",
+   "status": {
+    "id": "stun",
+    "chance": 0.25,
+    "turns": 1
+   },
+   "desc": "震天动地的猛击"
+  },
+  {
+   "id": "rock_summon",
+   "name": "落石",
+   "damage": "mag*1.8",
+   "desc": "召唤巨石砸落"
+  },
+  {
+   "id": "enrage",
+   "name": "狂暴",
+   "damage": "atk*1.5",
+   "desc": "进入狂暴状态的舍身一击"
+  },
+  {
+   "id": "flame_breath",
+   "name": "烈焰吐息",
+   "damage": "mag*1.5",
+   "status": {
+    "id": "bleed",
+    "chance": 0.4,
+    "turns": 2
+   },
+   "desc": "喷吐灼热的火焰"
+  },
+  {
+   "id": "lava_burst",
+   "name": "岩浆爆发",
+   "damage": "mag*1.8",
+   "status": {
+    "id": "bleed",
+    "chance": 0.45,
+    "turns": 3
+   },
+   "desc": "岩浆炸裂，灼伤血肉"
+  },
+  {
+   "id": "molten_slam",
+   "name": "熔岩猛击",
+   "damage": "atk*1.5",
+   "status": {
+    "id": "stun",
+    "chance": 0.2,
+    "turns": 1
+   },
+   "desc": "裹挟岩浆的重击"
+  },
+  {
+   "id": "ash_cloud",
+   "name": "灰烬之云",
+   "damage": "mag*0.8",
+   "status": {
+    "id": "silence",
+    "chance": 0.35,
+    "turns": 2
+   },
+   "desc": "呛人的灰烬封锁吟唱"
+  },
+  {
+   "id": "heat_wave",
+   "name": "灼热波动",
+   "damage": "mag*1.2",
+   "desc": "滚滚热浪"
+  },
+  {
+   "id": "chilling_touch",
+   "name": "寒触",
+   "damage": "mag*1.2",
+   "status": {
+    "id": "slow",
+    "chance": 0.4,
+    "turns": 2
+   },
+   "desc": "冰冷触碰迟滞行动"
+  },
+  {
+   "id": "ice_lance",
+   "name": "冰枪术",
+   "damage": "mag*1.7",
+   "desc": "射出锋利的冰枪"
+  },
+  {
+   "id": "frost_nova",
+   "name": "冰霜新星",
+   "damage": "mag*1.5",
+   "status": {
+    "id": "slow",
+    "chance": 0.55,
+    "turns": 2
+   },
+   "desc": "冰霜爆裂冻结四周"
+  },
+  {
+   "id": "frozen_prison",
+   "name": "冰冻禁锢",
+   "damage": "mag*1.0",
+   "status": {
+    "id": "stun",
+    "chance": 0.3,
+    "turns": 1
+   },
+   "desc": "将敌人封入寒冰"
+  },
+  {
+   "id": "blizzard",
+   "name": "暴风雪",
+   "damage": "mag*2.0",
+   "status": {
+    "id": "slow",
+    "chance": 0.45,
+    "turns": 2
+   },
+   "desc": "召唤漫天暴风雪"
+  },
+  {
+   "id": "void_touch",
+   "name": "虚空之触",
+   "damage": "mag*1.4",
+   "status": {
+    "id": "curse",
+    "chance": 0.35,
+    "turns": 2
+   },
+   "desc": "虚空能量侵蚀身躯"
+  },
+  {
+   "id": "mind_rend",
+   "name": "精神撕裂",
+   "damage": "mag*1.5",
+   "status": {
+    "id": "confusion",
+    "chance": 0.3,
+    "turns": 2
+   },
+   "desc": "撕裂心智的攻击"
+  },
+  {
+   "id": "shadow_bolt_m",
+   "name": "暗影冲击",
+   "damage": "mag*1.6",
+   "desc": "凝聚暗影之力射出"
+  },
+  {
+   "id": "soul_drain",
+   "name": "灵魂汲取",
+   "damage": "mag*1.3",
+   "status": {
+    "id": "curse",
+    "chance": 0.3,
+    "turns": 2
+   },
+   "desc": "汲取灵魂之力"
+  },
+  {
+   "id": "whisper",
+   "name": "虚空低语",
+   "damage": "mag*0.6",
+   "status": {
+    "id": "fear",
+    "chance": 0.35,
+    "turns": 2
+   },
+   "desc": "不可名状的低语"
+  },
+  {
+   "id": "entropic_field",
+   "name": "熵力场",
+   "damage": "mag*1.1",
+   "status": {
+    "id": "curse",
+    "chance": 0.4,
+    "turns": 3
+   },
+   "desc": "万物凋零的力场"
+  },
+  {
+   "id": "void_scream",
+   "name": "虚空尖啸",
+   "damage": "mag*1.2",
+   "status": {
+    "id": "silence",
+    "chance": 0.4,
+    "turns": 2
+   },
+   "desc": "撕裂耳膜的尖啸"
+  },
+  {
+   "id": "crushing_blow",
+   "name": "碎骨重击",
+   "damage": "atk*1.4",
+   "status": {
+    "id": "cripple",
+    "chance": 0.4,
+    "turns": 2
+   },
+   "desc": "沉重的打击使对手骨裂致残，攻击力大幅下降"
+  },
+  {
+   "id": "alluring_voice",
+   "name": "魅惑之音",
+   "damage": "mag*0.6",
+   "status": {
+    "id": "charm",
+    "chance": 0.35,
+    "turns": 2
+   },
+   "desc": "诡异的吟唱扰乱心智，使人敌我不分"
+  },
+  {
+   "id": "enrage_true",
+   "name": "狂暴觉醒",
+   "selfBuff": {
+    "atkBuffPct": 0.3,
+    "turns": 3
+   },
+   "desc": "真正的狂暴：攻击力提升30%，持续3回合"
+  },
+  {
+   "id": "rock_skin",
+   "name": "岩甲护体",
+   "selfBuff": {
+    "defBuffPct": 0.5,
+    "turns": 3
+   },
+   "desc": "岩石覆盖全身：防御提升50%，持续3回合"
+  },
+  {
+   "id": "blood_frenzy",
+   "name": "嗜血狂暴",
+   "selfBuff": {
+    "atkBuffPct": 0.35,
+    "regenPct": 0.02,
+    "turns": 3
+   },
+   "desc": "攻击提升35%，每回合恢复2%生命，持续3回合"
+  },
+  {
+   "id": "frost_ward",
+   "name": "冰霜护壁",
+   "selfBuff": {
+    "defBuffPct": 0.6,
+    "regenPct": 0.02,
+    "turns": 3
+   },
+   "desc": "寒冰护壁：防御提升60%，每回合恢复2%生命，持续3回合"
+  },
+  {
+   "id": "void_apotheosis",
+   "name": "虚空飞升",
+   "selfBuff": {
+    "atkBuffPct": 0.3,
+    "defBuffPct": 0.3,
+    "turns": 3
+   },
+   "desc": "虚空能量灌注：攻击与防御提升30%，持续3回合"
+  },
+  {
+   "id": "swarm_regen",
+   "name": "虫群滋养",
+   "selfBuff": {
+    "regenPct": 0.03,
+    "turns": 3
+   },
+   "desc": "蛛群反哺：每回合恢复3%生命，持续3回合"
+  },
+  {
+   "id": "chaos_dance",
+   "name": "混沌狂舞",
+   "damage": "mag*0.9",
+   "aoe": true,
+   "trueDamage": true,
+   "cooldown": 3,
+   "statuses": [
+    {
+     "id": "stun",
+     "chance": 0.35,
+     "turns": 1
+    },
+    {
+     "id": "confusion",
+     "chance": 0.3,
+     "turns": 2,
+     "resistDown": 0.2
+    },
+    {
+     "id": "idiocy",
+     "chance": 0.3,
+     "turns": 2,
+     "resistDown": 0.2
+    }
+   ],
+   "desc": "群体混沌真实伤害，眩晕+混乱+痴愚（抗性-20%）"
+  },
+  {
+   "id": "primal_dream",
+   "name": "原初幻梦",
+   "damage": "mag*0.7",
+   "aoe": true,
+   "cooldown": 2,
+   "statuses": [
+    {
+     "id": "curse",
+     "chance": 0.4,
+     "turns": 3
+    },
+    {
+     "id": "fear",
+     "chance": 0.25,
+     "turns": 2
+    },
+    {
+     "id": "dot",
+     "name": "撕裂",
+     "chance": 0.4,
+     "turns": 3,
+     "dotDmg": "mag*0.3"
+    }
+   ],
+   "desc": "群体精神伤害，诅咒+恐惧+撕裂DoT"
+  },
+  {
+   "id": "void_collapse",
+   "name": "虚无崩解",
+   "damage": "mag*1.6",
+   "aoe": true,
+   "trueDamage": true,
+   "cooldown": 6,
+   "statuses": [
+    {
+     "id": "cripple",
+     "chance": 0.5,
+     "turns": 2
+    },
+    {
+     "id": "idiocy",
+     "chance": 0.45,
+     "turns": 2
+    },
+    {
+     "id": "curse",
+     "chance": 0.45,
+     "turns": 3
+    }
+   ],
+   "desc": "【大招】高额混沌真实伤害，致残+痴愚+诅咒"
+  },
+  {
+   "id": "time_rift",
+   "name": "时空裂隙",
+   "damage": "mag*0.9",
+   "aoe": true,
+   "cooldown": 2,
+   "statuses": [
+    {
+     "id": "slow",
+     "chance": 0.45,
+     "turns": 2
+    },
+    {
+     "id": "silence",
+     "chance": 0.3,
+     "turns": 2
+    }
+   ],
+   "desc": "群体精神伤害，减速+沉默"
+  },
+  {
+   "id": "behold_truth",
+   "name": "窥见真理",
+   "damage": "mag*1.5",
+   "cooldown": 3,
+   "statuses": [
+    {
+     "id": "confusion",
+     "chance": 0.4,
+     "turns": 2
+    },
+    {
+     "id": "fear",
+     "chance": 0.35,
+     "turns": 2
+    }
+   ],
+   "bonusStatus": {
+    "requires": "fear",
+    "id": "curse",
+    "turns": 2
+   },
+   "desc": "单体高额精神伤害，混乱+恐惧；目标已有恐惧则附加诅咒"
+  },
+  {
+   "id": "gate_ferry",
+   "name": "门之引渡",
+   "damage": "mag*0.4",
+   "cooldown": 3,
+   "special": "spread_debuff",
+   "desc": "单体低精神伤害，复制目标一个精神负面传给随机队友"
+  },
+  {
+   "id": "stars_align",
+   "name": "群星归一",
+   "damage": "mag*1.4",
+   "aoe": true,
+   "cooldown": 5,
+   "statuses": [
+    {
+     "id": "charm",
+     "chance": 0.35,
+     "turns": 2,
+     "onResist": {
+      "id": "curse",
+      "turns": 3
+     }
+    }
+   ],
+   "desc": "【大招】群体精神伤害，魅惑；抵抗魅惑则改为诅咒"
+  },
+  {
+   "id": "goat_spawn",
+   "name": "黑山羊孳生",
+   "damage": "atk*0.9",
+   "aoe": true,
+   "cooldown": 2,
+   "statuses": [
+    {
+     "id": "poison",
+     "chance": 0.5,
+     "turns": 3
+    },
+    {
+     "id": "bleed",
+     "chance": 0.4,
+     "turns": 3
+    }
+   ],
+   "special": "embrace",
+   "desc": "群体物理腐蚀，中毒+流血；同时带流血/中毒者被幼崽撕咬（诅咒侵蚀）"
+  },
+  {
+   "id": "flesh_tentacle",
+   "name": "腐肉触须",
+   "damage": "atk*1.5",
+   "cooldown": 2,
+   "statuses": [
+    {
+     "id": "cripple",
+     "chance": 0.4,
+     "turns": 2
+    },
+    {
+     "id": "slow",
+     "chance": 0.3,
+     "turns": 2
+    }
+   ],
+   "desc": "单体高额物理伤害，致残+减速"
+  },
+  {
+   "id": "flesh_warp",
+   "name": "血肉畸变",
+   "damage": "atk*0.9",
+   "cooldown": 3,
+   "statuses": [
+    {
+     "id": "stun",
+     "chance": 0.25,
+     "turns": 1
+    }
+   ],
+   "special": "refresh_dot",
+   "desc": "单体物理伤害，眩晕；刷新目标流血/中毒持续时间"
+  },
+  {
+   "id": "mother_embrace",
+   "name": "母神之拥",
+   "damage": "atk*1.4",
+   "aoe": true,
+   "cooldown": 5,
+   "statuses": [
+    {
+     "id": "bleed",
+     "chance": 0.45,
+     "turns": 3
+    },
+    {
+     "id": "poison",
+     "chance": 0.35,
+     "turns": 3
+    }
+   ],
+   "special": "embrace",
+   "desc": "【大招】大范围腐蚀物理伤害，流血+中毒；带流血/中毒者追加诅咒侵蚀"
+  },
+  {
+   "id": "void_whisper_m",
+   "name": "虚空低语",
+   "damage": "mag*0.7",
+   "aoe": true,
+   "cooldown": 2,
+   "statuses": [
+    {
+     "id": "fear",
+     "chance": 0.4,
+     "turns": 2
+    },
+    {
+     "id": "curse",
+     "chance": 0.3,
+     "turns": 2
+    }
+   ],
+   "desc": "群体精神暗影伤害，恐惧+诅咒"
+  },
+  {
+   "id": "mask_charm",
+   "name": "假面蛊惑",
+   "damage": "mag*0.5",
+   "cooldown": 3,
+   "statuses": [
+    {
+     "id": "charm",
+     "chance": 0.4,
+     "turns": 2
+    }
+   ],
+   "special": "charm_strike",
+   "desc": "单体低精神伤害，魅惑成功则目标立刻普攻队友"
+  },
+  {
+   "id": "shadow_slam",
+   "name": "暗影猛击",
+   "damage": "atk*1.5",
+   "cooldown": 2,
+   "statuses": [
+    {
+     "id": "stun",
+     "chance": 0.3,
+     "turns": 1
+    },
+    {
+     "id": "silence",
+     "chance": 0.25,
+     "turns": 1
+    }
+   ],
+   "desc": "单体高额物理伤害，眩晕+沉默双压制"
+  },
+  {
+   "id": "chaos_trick",
+   "name": "混沌戏法",
+   "damage": "atk*1.0",
+   "cooldown": 1,
+   "special": "chaos_bolt",
+   "statuses": [
+    {
+     "id": "confusion",
+     "chance": 0.35,
+     "turns": 2
+    },
+    {
+     "id": "slow",
+     "chance": 0.4,
+     "turns": 2
+    },
+    {
+     "id": "silence",
+     "chance": 0.35,
+     "turns": 2
+    }
+   ],
+   "desc": "随机目标，伤害物理/精神0.8~1.3浮动，随机一条状态判定"
+  },
+  {
+   "id": "faceless_horror",
+   "name": "无貌之惊骇",
+   "damage": "mag*1.4",
+   "aoe": true,
+   "cooldown": 5,
+   "cascade": true,
+   "statuses": [
+    {
+     "id": "fear",
+     "chance": 0.4,
+     "turns": 2
+    },
+    {
+     "id": "confusion",
+     "chance": 0.4,
+     "turns": 2
+    },
+    {
+     "id": "curse",
+     "chance": 0.4,
+     "turns": 3
+    }
+   ],
+   "desc": "【大招】群体精神伤害，递进判定：恐惧→混乱→诅咒"
+  }
+ ]
 }

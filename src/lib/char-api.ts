@@ -55,6 +55,7 @@ export const charApi = {
     exec(() => apiClient.char.unsocketGem.mutate({ token: getToken(), uid, gemIndex }) as never),
   forgeAdvance: (uid: string) => exec(() => apiClient.char.forgeAdvance.mutate({ token: getToken(), uid }) as never),
   godExchange: (itemId: string) => exec(() => apiClient.char.godExchange.mutate({ token: getToken(), itemId }) as never),
+  combineSkillShards: (skillId: string) => exec(() => apiClient.char.combineSkillShards.mutate({ token: getToken(), skillId }) as never),
   advanceTier: () => exec(() => apiClient.char.advanceTier.mutate({ token: getToken() }) as never),
   awaken: () => exec(() => apiClient.char.awaken.mutate({ token: getToken() }) as never),
   learnTalent: (nodeId: string) => exec(() => apiClient.char.learnTalent.mutate({ token: getToken(), nodeId }) as never),

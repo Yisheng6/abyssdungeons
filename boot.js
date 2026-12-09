@@ -12146,6 +12146,7 @@ __export(char_ops_service_exports, {
   opAwaken: () => opAwaken,
   opBuyItem: () => opBuyItem,
   opClaimTask: () => opClaimTask,
+  opCombineSkillShards: () => opCombineSkillShards,
   opCreatePlayer: () => opCreatePlayer,
   opDisassemble: () => opDisassemble,
   opEnhance: () => opEnhance,
@@ -12366,7 +12367,7 @@ function opUseConsumable(s, itemUid) {
   if (item.type === "skillbook" && item.learnSkillId) {
     const skill = getSkillById(item.learnSkillId);
     if (!skill) return fail("\u6280\u80FD\u4E0D\u5B58\u5728");
-    if (skill.classId !== p.classId) return fail("\u804C\u4E1A\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u5B66\u4E60");
+    if (skill.classId && skill.classId !== p.classId) return fail("\u804C\u4E1A\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u5B66\u4E60");
     if ((p.skills || []).includes(item.learnSkillId)) return fail("\u5DF2\u638C\u63E1\u8BE5\u6280\u80FD");
     p.skills = [...p.skills || [], item.learnSkillId];
     s.inventory = inv.map((i) => i.uid === itemUid ? { ...i, quantity: i.quantity - 1 } : i).filter((i) => i.quantity > 0);
@@ -12702,6 +12703,7 @@ function opLearnSkill(s, skillId) {
   if (!p) return fail("\u8BF7\u5148\u521B\u5EFA\u89D2\u8272");
   const skill = getSkillById(skillId);
   if (!skill) return fail("\u6280\u80FD\u4E0D\u5B58\u5728");
+  if (skill.dropOnly || !skill.learnable) return fail("\u8BE5\u6280\u80FD\u53EA\u80FD\u901A\u8FC7\u6280\u80FD\u4E66\u5B66\u4E60");
   if (skill.classId !== p.classId) return fail("\u804C\u4E1A\u4E0D\u7B26\uFF0C\u65E0\u6CD5\u5B66\u4E60");
   if ((p.skills || []).includes(skillId)) return fail("\u5DF2\u638C\u63E1\u8BE5\u6280\u80FD");
   const reqLevel = skill.learnLevel || 1;
@@ -12878,6 +12880,36 @@ function opGodExchange(s, itemId) {
   applyRecompute(p, s.equipment || {}, s.talents);
   syncClassSave(s);
   return ok(`\u732E\u796D\u5B8C\u6210\uFF0C\u5916\u795E\u8D50\u4E88\u4F60 ${name}\uFF01`);
+}
+function opCombineSkillShards(s, skillId) {
+  const p = requirePlayer(s);
+  if (!p) return fail("\u8BF7\u5148\u521B\u5EFA\u89D2\u8272");
+  const skill = getSkillById(skillId.replace(/^shard_/, "").replace(/^skillbook_/, ""));
+  if (!skill) return fail("\u6280\u80FD\u4E0D\u5B58\u5728");
+  if ((p.skills || []).includes(skill.id)) return fail("\u5DF2\u638C\u63E1\u8BE5\u6280\u80FD\uFF0C\u65E0\u9700\u5408\u6210");
+  const shardId = `shard_${skill.id}`;
+  let inv = s.inventory || [];
+  const r = removeItemsById(inv, shardId, 10);
+  if (!r.ok) {
+    const have = inv.filter((i) => i.id === shardId).reduce((n, i) => n + i.quantity, 0);
+    return fail(`\u6B8B\u9875\u4E0D\u8DB3\uFF08\u9700\u8981 10 \u5F20\uFF0C\u73B0\u6709 ${have} \u5F20\uFF09`);
+  }
+  const book = getItemById(`skillbook_${skill.id}`);
+  if (!book) return fail("\u6280\u80FD\u4E66\u914D\u7F6E\u7F3A\u5931");
+  inv = addItemToInventory(r.inventory, {
+    uid: serverUid("combine"),
+    id: book.id,
+    name: book.name,
+    type: "skillbook",
+    quality: book.quality,
+    quantity: 1,
+    desc: book.desc,
+    learnSkillId: skill.id,
+    value: book.value
+  });
+  s.inventory = inv;
+  syncClassSave(s);
+  return ok(`\u5408\u6210\u6210\u529F\uFF1A\u300A${skill.name}\u300B\u6280\u80FD\u4E66\u5DF2\u653E\u5165\u80CC\u5305\uFF0C\u4F7F\u7528\u5373\u53EF\u5B66\u4F1A`);
 }
 var DEFAULT_CLASS_STATS2, STARTER_SKILLS, CLASS_TIER_MATS, ENHANCE_MAX_LEVEL, ENHANCE_SUCCESS_RATES, EQUIP_SLOTS, DEFAULT_EQUIPMENT, GEM_SOCKETS, DISASSEMBLE_GOLD, QUALITY_RANK_S, EMPTY_PROGRESS;
 var init_char_ops_service = __esm({
@@ -67846,6 +67878,7 @@ var charRouter = createRouter({
   unsocketGem: publicQuery.input(external_exports.object({ token: external_exports.string(), uid: external_exports.string().max(64), gemIndex: external_exports.number().int().min(0).max(5) })).mutation(({ input }) => run2(input.token, "unsocketGem", (s) => opUnsocketGem(s, input.uid, input.gemIndex))),
   forgeAdvance: publicQuery.input(external_exports.object({ token: external_exports.string(), uid: external_exports.string().max(64) })).mutation(({ input }) => run2(input.token, "forgeAdvance", (s) => opForgeAdvance(s, input.uid))),
   godExchange: publicQuery.input(external_exports.object({ token: external_exports.string(), itemId: external_exports.string().max(64) })).mutation(({ input }) => run2(input.token, "godExchange", (s) => opGodExchange(s, input.itemId))),
+  combineSkillShards: publicQuery.input(external_exports.object({ token: external_exports.string(), skillId: external_exports.string().max(64) })).mutation(({ input }) => run2(input.token, "combineSkillShards", (s) => opCombineSkillShards(s, input.skillId))),
   forgeInfo: publicQuery.input(external_exports.object({ token: external_exports.string().optional() })).query(() => getForgeConfig()),
   // ─── 成长 ───
   advanceTier: publicQuery.input(external_exports.object({ token: external_exports.string() })).mutation(({ input }) => run2(input.token, "advanceTier", (s) => opAdvanceTier(s))),

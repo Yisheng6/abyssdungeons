@@ -92,6 +92,10 @@ export const charRouter = createRouter({
     .input(z.object({ token: z.string(), itemId: z.string().max(64) }))
     .mutation(({ input }) => run(input.token, "godExchange", (s) => ops.opGodExchange(s as never, input.itemId))),
 
+  combineSkillShards: publicQuery
+    .input(z.object({ token: z.string(), skillId: z.string().max(64) }))
+    .mutation(({ input }) => run(input.token, "combineSkillShards", (s) => ops.opCombineSkillShards(s as never, input.skillId))),
+
   forgeInfo: publicQuery
     .input(z.object({ token: z.string().optional() }))
     .query(() => getForgeConfig()),

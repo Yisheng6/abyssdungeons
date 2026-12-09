@@ -206,7 +206,7 @@ export function opUseConsumable(s: PersistedState, itemUid: string): OpResult {
   if (item.type === 'skillbook' && item.learnSkillId) {
     const skill = getSkillById(item.learnSkillId) as { name?: string; classId?: string } | undefined;
     if (!skill) return fail('技能不存在');
-    if (skill.classId !== p.classId) return fail('职业不符，无法学习');
+    if (skill.classId && skill.classId !== p.classId) return fail('职业不符，无法学习'); // 通用技能无 classId，全职业可学
     if ((p.skills || []).includes(item.learnSkillId)) return fail('已掌握该技能');
     p.skills = [...(p.skills || []), item.learnSkillId];
     s.inventory = inv.map((i) => (i.uid === itemUid ? { ...i, quantity: i.quantity - 1 } : i)).filter((i) => i.quantity > 0);
@@ -525,8 +525,9 @@ export function opRespecTalents(s: PersistedState): OpResult {
 
 export function opLearnSkill(s: PersistedState, skillId: string): OpResult {
   const p = requirePlayer(s); if (!p) return fail('请先创建角色');
-  const skill = getSkillById(skillId) as { name?: string; classId?: string; learnLevel?: number | null; learnCost?: number | null } | undefined;
+  const skill = getSkillById(skillId) as { name?: string; classId?: string; learnLevel?: number | null; learnCost?: number | null; learnable?: boolean; dropOnly?: boolean } | undefined;
   if (!skill) return fail('技能不存在');
+  if (skill.dropOnly || !skill.learnable) return fail('该技能只能通过技能书学习');
   if (skill.classId !== p.classId) return fail('职业不符，无法学习');
   if ((p.skills || []).includes(skillId)) return fail('已掌握该技能');
   const reqLevel = skill.learnLevel || 1;
@@ -723,4 +724,28 @@ export function opGodExchange(s: PersistedState, itemId: string): OpResult {
   applyRecompute(p, s.equipment || {}, s.talents);
   syncClassSave(s);
   return ok(`献祭完成，外神赐予你 ${name}！`);
+}
+
+/** 技能残页合成：10 张残页 → 1 本技能书（技能 id 或残页 id 均可传入） */
+export function opCombineSkillShards(s: PersistedState, skillId: string): OpResult {
+  const p = requirePlayer(s); if (!p) return fail('请先创建角色');
+  const skill = getSkillById(skillId.replace(/^shard_/, '').replace(/^skillbook_/, '')) as { id: string; name?: string } | undefined;
+  if (!skill) return fail('技能不存在');
+  if ((p.skills || []).includes(skill.id)) return fail('已掌握该技能，无需合成');
+  const shardId = `shard_${skill.id}`;
+  let inv = s.inventory || [];
+  const r = removeItemsById(inv, shardId, 10);
+  if (!r.ok) {
+    const have = inv.filter((i) => i.id === shardId).reduce((n, i) => n + i.quantity, 0);
+    return fail(`残页不足（需要 10 张，现有 ${have} 张）`);
+  }
+  const book = getItemById(`skillbook_${skill.id}`);
+  if (!book) return fail('技能书配置缺失');
+  inv = addItemToInventory(r.inventory, {
+    uid: serverUid('combine'), id: book.id, name: book.name, type: 'skillbook',
+    quality: book.quality, quantity: 1, desc: book.desc, learnSkillId: skill.id, value: book.value,
+  });
+  s.inventory = inv;
+  syncClassSave(s);
+  return ok(`合成成功：《${skill.name}》技能书已放入背包，使用即可学会`);
 }

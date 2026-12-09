@@ -7644,6 +7644,294 @@
    "type": "equipment",
    "desc": "通用副武器，所有职业均可装备。",
    "value": 6560
+  },
+  {
+   "id": "skillbook_uni_purify",
+   "name": "《净化术》技能书",
+   "type": "skillbook",
+   "quality": "rare",
+   "desc": "记载着「净化术」的秘典：圣光涤荡，驱散自身全部负面状态。使用后学会该技能。",
+   "learnSkillId": "uni_purify",
+   "value": 2000
+  },
+  {
+   "id": "shard_uni_purify",
+   "name": "净化术残页",
+   "type": "material",
+   "quality": "fine",
+   "desc": "「净化术」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_uni_drain",
+   "name": "《汲魂打击》技能书",
+   "type": "skillbook",
+   "quality": "rare",
+   "desc": "记载着「汲魂打击」的秘典：造成 120% 攻击力的伤害，并将 50% 伤害转化为生命。使用后学会该技能。",
+   "learnSkillId": "uni_drain",
+   "value": 2000
+  },
+  {
+   "id": "shard_uni_drain",
+   "name": "汲魂打击残页",
+   "type": "material",
+   "quality": "fine",
+   "desc": "「汲魂打击」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_uni_rage",
+   "name": "《狂暴》技能书",
+   "type": "skillbook",
+   "quality": "rare",
+   "desc": "记载着「狂暴」的秘典：激发战意，自身攻击力 +8，持续 3 回合。使用后学会该技能。",
+   "learnSkillId": "uni_rage",
+   "value": 2000
+  },
+  {
+   "id": "shard_uni_rage",
+   "name": "狂暴残页",
+   "type": "material",
+   "quality": "fine",
+   "desc": "「狂暴」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_uni_stoneskin",
+   "name": "《石肤术》技能书",
+   "type": "skillbook",
+   "quality": "rare",
+   "desc": "记载着「石肤术」的秘典：皮肤硬化如岩，自身防御力 +10，持续 3 回合。使用后学会该技能。",
+   "learnSkillId": "uni_stoneskin",
+   "value": 2000
+  },
+  {
+   "id": "shard_uni_stoneskin",
+   "name": "石肤术残页",
+   "type": "material",
+   "quality": "fine",
+   "desc": "「石肤术」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_war_breaker",
+   "name": "《崩山击》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「崩山击」的秘典：崩碎山峦的一击，对所有敌人造成 220% 攻击力的伤害并削弱其防御。使用后学会该技能。",
+   "learnSkillId": "war_breaker",
+   "value": 5000
+  },
+  {
+   "id": "shard_war_breaker",
+   "name": "崩山击残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「崩山击」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_war_frenzy",
+   "name": "《战意狂怒》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「战意狂怒」的秘典：燃起不灭的战意：攻击力 +15、暴击率 +15%，持续 3 回合。使用后学会该技能。",
+   "learnSkillId": "war_frenzy",
+   "value": 5000
+  },
+  {
+   "id": "shard_war_frenzy",
+   "name": "战意狂怒残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「战意狂怒」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_mage_starfall",
+   "name": "《陨星术》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「陨星术」的秘典：召唤天外陨星轰击所有敌人，造成 300% 魔法力的伤害并留下灼烧。使用后学会该技能。",
+   "learnSkillId": "mage_starfall",
+   "value": 5000
+  },
+  {
+   "id": "shard_mage_starfall",
+   "name": "陨星术残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「陨星术」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_mage_arcane_barrage",
+   "name": "《奥术洪流》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「奥术洪流」的秘典：奥术能量三连击，每击造成 100% 魔法力的伤害。使用后学会该技能。",
+   "learnSkillId": "mage_arcane_barrage",
+   "value": 5000
+  },
+  {
+   "id": "shard_mage_arcane_barrage",
+   "name": "奥术洪流残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「奥术洪流」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_ass_vanish",
+   "name": "《绝影》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「绝影」的秘典：融入暗影后的致命一击，造成 240% 攻击力的伤害，闪避率提升，持续 2 回合。使用后学会该技能。",
+   "learnSkillId": "ass_vanish",
+   "value": 5000
+  },
+  {
+   "id": "shard_ass_vanish",
+   "name": "绝影残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「绝影」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_ass_venom",
+   "name": "《淬毒双刃》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「淬毒双刃」的秘典：双刃淬毒，造成 130% 攻击力的伤害并使敌人中毒 4 回合。使用后学会该技能。",
+   "learnSkillId": "ass_venom",
+   "value": 5000
+  },
+  {
+   "id": "shard_ass_venom",
+   "name": "淬毒双刃残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「淬毒双刃」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_rng_storm",
+   "name": "《万箭齐发》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「万箭齐发」的秘典：箭如雨下，对所有敌人造成 180% 攻击力的伤害。使用后学会该技能。",
+   "learnSkillId": "rng_storm",
+   "value": 5000
+  },
+  {
+   "id": "shard_rng_storm",
+   "name": "万箭齐发残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「万箭齐发」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_rng_mark",
+   "name": "《猎手印记》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「猎手印记」的秘典：标记猎物：防御降低 15，每回合受到 40% 攻击力的伤害，持续 4 回合。使用后学会该技能。",
+   "learnSkillId": "rng_mark",
+   "value": 5000
+  },
+  {
+   "id": "shard_rng_mark",
+   "name": "猎手印记残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「猎手印记」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_pri_holy_purge",
+   "name": "《净化之光》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「净化之光」的秘典：圣光笼罩自身：驱散全部负面状态并恢复 150% 魔法力的生命。使用后学会该技能。",
+   "learnSkillId": "pri_holy_purge",
+   "value": 5000
+  },
+  {
+   "id": "shard_pri_holy_purge",
+   "name": "净化之光残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「净化之光」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_pri_judgment",
+   "name": "《神圣审判》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「神圣审判」的秘典：降下神圣审判，造成 220% 魔法力的光明伤害，40% 概率眩晕 1 回合。使用后学会该技能。",
+   "learnSkillId": "pri_judgment",
+   "value": 5000
+  },
+  {
+   "id": "shard_pri_judgment",
+   "name": "神圣审判残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「神圣审判」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_war_siphon",
+   "name": "《深渊虹吸》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「深渊虹吸」的秘典：虹吸敌人的生命力，造成 180% 魔法力的伤害并汲取 60% 伤害转化为生命。使用后学会该技能。",
+   "learnSkillId": "war_siphon",
+   "value": 5000
+  },
+  {
+   "id": "shard_war_siphon",
+   "name": "深渊虹吸残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「深渊虹吸」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
+  },
+  {
+   "id": "skillbook_war_chaos_rot",
+   "name": "《混沌腐蚀》技能书",
+   "type": "skillbook",
+   "quality": "epic",
+   "desc": "记载着「混沌腐蚀」的秘典：混沌侵蚀：每回合造成 120% 魔法力的伤害并削弱攻击，持续 5 回合。使用后学会该技能。",
+   "learnSkillId": "war_chaos_rot",
+   "value": 5000
+  },
+  {
+   "id": "shard_war_chaos_rot",
+   "name": "混沌腐蚀残页",
+   "type": "material",
+   "quality": "rare",
+   "desc": "「混沌腐蚀」的技能残页，集齐 10 张可在铁匠铺合成完整技能书。",
+   "value": 200,
+   "stackSize": 999
   }
  ]
 }
