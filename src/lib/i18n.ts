@@ -162,6 +162,9 @@ const EN: Record<string, string> = {
   ' · 冷却 {n} 回合': ' · CD {n} turns',
   '可学习技能（消耗金币）': 'Learnable Skills (costs gold)',
   '已学会全部可学习技能': 'All learnable skills learned',
+  '熟练度 {a}/{b}': 'Mastery {a}/{b}',
+  '熟练度已满': 'Mastery MAX',
+  '战斗中施放技能累计熟练度，升级后伤害/治疗 +4%、MP 消耗 -2%（最高 Lv.10；过弱的怪物不提供熟练度）': 'Casting skills in battle builds mastery: +4% damage/healing and -2% MP cost per level (max Lv.10; much weaker monsters grant no mastery)',
   'Lv.{n} 可学': 'Lv.{n} required',
   // 装备标签
   '未装备': 'Empty',

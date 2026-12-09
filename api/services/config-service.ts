@@ -178,11 +178,48 @@ export function getClassById(id: string) {
 }
 
 // ─── Skills ───
+export interface SkillPerLevel {
+  damagePct?: number; healPct?: number; mpCostPct?: number;
+}
+
 export interface SkillDef {
   id: string; name: string; classId: string; type: string;
   element: string; mpCost: number; cooldown: number;
   description: string; effect: Record<string, unknown>;
   learnable?: boolean; learnLevel?: number; learnCost?: number;
+  dropOnly?: boolean;
+  /** 熟练度每级成长覆盖（缺省用 mastery.defaultPerLevel） */
+  perLevel?: SkillPerLevel;
+}
+
+export interface SkillMasteryConfig {
+  maxLevel: number;
+  /** 升到 2..maxLevel 每级所需熟练度（长度 maxLevel-1） */
+  expCurve: number[];
+  /** 防刷：怪物层数/等级低于玩家等级此值以上时不获得熟练度 */
+  antiFarmGap: number;
+  /** 单场战斗计入熟练度的施放次数上限 */
+  maxCastsPerBattle: number;
+  defaultPerLevel: SkillPerLevel;
+}
+
+const DEFAULT_MASTERY: SkillMasteryConfig = {
+  maxLevel: 10,
+  expCurve: [100, 250, 500, 900, 1400, 2000, 2700, 3500, 4400],
+  antiFarmGap: 20,
+  maxCastsPerBattle: 60,
+  defaultPerLevel: { damagePct: 0.04, healPct: 0.04, mpCostPct: -0.02 },
+};
+
+export function getSkillMasteryConfig(): SkillMasteryConfig {
+  const data = getConfigSync("skills") as { mastery?: Partial<SkillMasteryConfig> };
+  return { ...DEFAULT_MASTERY, ...(data.mastery || {}), defaultPerLevel: { ...DEFAULT_MASTERY.defaultPerLevel, ...(data.mastery?.defaultPerLevel || {}) } };
+}
+
+/** 某技能的每级成长（技能级 perLevel 覆盖全局默认） */
+export function getSkillPerLevel(skillId: string): SkillPerLevel {
+  const sk = getSkillById(skillId);
+  return { ...getSkillMasteryConfig().defaultPerLevel, ...(sk?.perLevel || {}) };
 }
 
 export function getSkills(): SkillDef[] {

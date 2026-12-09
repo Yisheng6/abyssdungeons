@@ -5,7 +5,7 @@ import {
   getEnemiesByFamily, getBossByFamily, getRoomTypes,
   getThemeByLayer, getConsumables, getQualities,
   getElementMultiplier, getEnemyById,
-  getItems, getEquipmentSets, getSkills, getGlobalConfig,
+  getItems, getEquipmentSets, getSkills, getGlobalConfig, getSkillMasteryConfig,
 } from "../services/config-service";
 import { generateDungeon, getRoomDirections, generateEncounter } from "../services/mapgen-service";
 import { createLootVoucher } from "../services/loot-voucher-service";
@@ -64,6 +64,9 @@ export const gameRouter = createRouter({
   getTierRules: publicQuery.query(() => {
     return getTierRules();
   }),
+
+  /** 技能熟练度配置（升级曲线 / 每级成长），供技能面板进度条使用 */
+  getSkillMastery: publicQuery.query(() => getSkillMasteryConfig()),
 
   /** 装备穿戴要求惩罚规则（配表：global.json equipment） */
   getEquipRules: publicQuery.query(() => {

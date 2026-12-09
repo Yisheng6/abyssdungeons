@@ -57,6 +57,21 @@ let classes: CatalogClass[] = []
 let classById = new Map<string, CatalogClass>()
 let tierRules: TierRules | null = null
 let equipRules = { penaltyPerLevelPct: 3, penaltyMinPct: 30 }
+/** 技能熟练度配置（升级曲线 / 每级成长） */
+export interface SkillMasteryCfg {
+  maxLevel: number
+  expCurve: number[]
+  antiFarmGap: number
+  maxCastsPerBattle: number
+  defaultPerLevel: { damagePct?: number; healPct?: number; mpCostPct?: number }
+}
+let masteryCfg: SkillMasteryCfg = {
+  maxLevel: 10,
+  expCurve: [100, 250, 500, 900, 1400, 2000, 2700, 3500, 4400],
+  antiFarmGap: 20,
+  maxCastsPerBattle: 60,
+  defaultPerLevel: { damagePct: 0.04, healPct: 0.04, mpCostPct: -0.02 },
+}
 let loaded = false
 let loading: Promise<void> | null = null
 const listeners = new Set<() => void>()
@@ -73,13 +88,14 @@ export function loadCatalogs(): Promise<void> {
   if (loaded) return Promise.resolve()
   if (loading) return loading
   loading = (async () => {
-    const [itemsData, setsData, skillsData, classesData, rulesData, equipRulesData] = await Promise.all([
+    const [itemsData, setsData, skillsData, classesData, rulesData, equipRulesData, masteryData] = await Promise.all([
       trpcGet('game.getItemCatalog'),
       trpcGet('game.getEquipmentSets'),
       trpcGet('game.getSkillCatalog'),
       trpcGet('game.getClasses'),
       trpcGet('game.getTierRules'),
       trpcGet('game.getEquipRules').catch(() => null),
+      trpcGet('game.getSkillMastery').catch(() => null),
     ])
     items = (itemsData as CatalogItem[]) || []
     itemById = new Map(items.map((i) => [i.id, i]))
@@ -91,6 +107,7 @@ export function loadCatalogs(): Promise<void> {
     classById = new Map(classes.map((c) => [c.id, c]))
     tierRules = (rulesData as TierRules) || null
     if (equipRulesData) equipRules = equipRulesData as typeof equipRules
+    if (masteryData) masteryCfg = masteryData as SkillMasteryCfg
     loaded = true
     listeners.forEach((fn) => fn())
   })().catch((e) => {
@@ -116,6 +133,11 @@ export const getAllSets = () => [...sets].sort((a, b) => a.tier - b.tier || a.id
 export const getSkillInfo = (id: string) => skillById.get(id)
 export const getSkillName = (id: string) => skillById.get(id)?.name ?? id
 export const getSkillMpCost = (id: string, fallback = 10) => skillById.get(id)?.mpCost ?? fallback
+/** 技能熟练度配置 */
+export const getSkillMasteryCfg = () => masteryCfg
+/** 技能熟练度升下一级所需经验；已满级返回 null */
+export const masteryNeed = (level: number) =>
+  level >= masteryCfg.maxLevel ? null : (masteryCfg.expCurve[level - 1] ?? null)
 export const getLearnableSkills = (classId: string) =>
   skills.filter((s) => s.classId === classId && s.learnable)
 export const getClassSkills = (classId: string) =>

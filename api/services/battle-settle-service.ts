@@ -1,7 +1,7 @@
 // 战斗结算服务：战斗结束后由服务端把奖励直接写入存档（客户端不再自行结算）
 import { loadState, writeState, serverUid, addItemToInventory, type PersistedState } from "./char-state-service";
 import { gainExp, applyRecompute, recomputePlayer } from "./character-service";
-import { getItemById } from "./config-service";
+import { getItemById, getSkillById, getSkillMasteryConfig } from "./config-service";
 import { ensureTaskState } from "./char-ops-service";
 import { getDailyRewardBonus } from "./daily-service";
 import { getWeeklyBoss, weeklyCategory } from "./weekly-service";
@@ -34,6 +34,8 @@ export interface SettleResult {
   diamonds: number;
   levelUps: number;
   items: Array<{ name: string; quantity: number; quality?: string; note?: string }>;
+  /** 技能熟练度升级列表（本场战斗施放累计触发） */
+  masteryUps?: Array<{ skillId: string; name: string; level: number }>;
   /** 每周挑战：本场对 Boss 的总伤害（服务端统计） */
   weeklyDamage?: number;
   /** 探索 Boss 通关恢复量 */
@@ -42,12 +44,57 @@ export interface SettleResult {
   version: number;
 }
 
+/** 技能熟练度入账：每次成功施放 +1，满足经验曲线升级；低级图防刷（层数远低于等级不给） */
+export function applyMastery(
+  p: Record<string, any>,
+  casts: Record<string, number> | undefined,
+  layer: number,
+): Array<{ skillId: string; name: string; level: number }> {
+  const ups: Array<{ skillId: string; name: string; level: number }> = [];
+  if (!casts || Object.keys(casts).length === 0) return ups;
+  const cfg = getSkillMasteryConfig();
+  // 防刷：怪物层数/等级低于玩家等级 antiFarmGap 以上时，本场不计熟练度
+  if ((layer || 0) + cfg.antiFarmGap < (p.level || 1)) return ups;
+  p.skillMastery = p.skillMastery || {};
+  for (const [skillId, raw] of Object.entries(casts)) {
+    const sk = getSkillById(skillId);
+    if (!sk || sk.type === "passive") continue; // 被动技能不累计熟练度
+    const n = Math.min(cfg.maxCastsPerBattle, Math.max(0, Math.floor(raw || 0)));
+    if (n <= 0) continue;
+    const m = (p.skillMastery[skillId] as { level: number; exp: number } | undefined) || { level: 1, exp: 0 };
+    if (m.level >= cfg.maxLevel) continue;
+    m.exp += n;
+    while (m.level < cfg.maxLevel && m.exp >= (cfg.expCurve[m.level - 1] ?? Infinity)) {
+      m.exp -= cfg.expCurve[m.level - 1];
+      m.level += 1;
+      ups.push({ skillId, name: sk.name, level: m.level });
+    }
+    if (m.level >= cfg.maxLevel) m.exp = 0;
+    p.skillMastery[skillId] = m;
+  }
+  return ups;
+}
+
+/** 组队副本助战等场景：不入结算也单独写入熟练度 */
+export async function applyMasteryStandalone(
+  username: string,
+  casts: Record<string, number> | undefined,
+  layer: number,
+): Promise<Array<{ skillId: string; name: string; level: number }>> {
+  if (!casts || Object.keys(casts).length === 0) return [];
+  const rec = await loadState(username);
+  if (!rec?.state?.player) return [];
+  const ups = applyMastery(rec.state.player, casts, layer);
+  await writeState(username, rec.state);
+  return ups;
+}
+
 /** 战斗结算入包：经验/金币/钻石/掉落/任务计数，全部由服务端写入存档 */
 export async function settleBattle(
   username: string,
   session: SessionForSettle,
   drops: DropEntry[],
-  opts: { victory: boolean; baseExp: number },
+  opts: { victory: boolean; baseExp: number; masteryCasts?: Record<string, number> },
 ): Promise<SettleResult | null> {
   let settlePassHeal: { hp: number; mp: number } | undefined;
   let weeklyDmg: number | undefined;
@@ -149,6 +196,14 @@ export async function settleBattle(
     var ups = 0;
   }
 
+  // ── 技能熟练度：胜利（或每周挑战结算）时按本场施放次数入账 ──
+  const masteryUps = (opts.victory || session.mode === 'weekly')
+    ? applyMastery(p, opts.masteryCasts, session.layer)
+    : [];
+  for (const u of masteryUps) {
+    items.push({ name: `「${u.name}」熟练度提升至 Lv.${u.level}`, quantity: 1, quality: 'epic', note: '技能升级' });
+  }
+
   // ── 每周挑战：按对 Boss 造成的总伤害结算参与奖 ──
   if (session.mode === 'weekly') {
     const damage = Math.max(0, Math.round(session.enemies.reduce((sum, e) => sum + ((e.maxHp || 0) - Math.max(0, e.hp || 0)), 0)));
@@ -188,5 +243,5 @@ export async function settleBattle(
         ? `战斗胜利：经验+${exp} 金币+${gold}${diamonds > 0 ? ` 钻石+${diamonds}` : ""} 掉落×${items.length}${ups > 0 ? ` 升级×${ups}` : ""}`
         : "战斗失败",
     version);
-  return { exp, gold, diamonds, levelUps: ups, items, weeklyDamage: weeklyDmg, passHeal: settlePassHeal, state: s, version };
+  return { exp, gold, diamonds, levelUps: ups, items, masteryUps: masteryUps.length > 0 ? masteryUps : undefined, weeklyDamage: weeklyDmg, passHeal: settlePassHeal, state: s, version };
 }

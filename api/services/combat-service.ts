@@ -1,7 +1,7 @@
 // Turn-based Combat Service
 // All formulas and data loaded from config - NO hardcoding
 
-import { getElementMultiplier, rollDrops, getSkillById, getMonsterSkillById, getEnemyById, getItemById, getItems } from "./config-service";
+import { getElementMultiplier, rollDrops, getSkillById, getSkillMasteryConfig, getSkillPerLevel, getMonsterSkillById, getEnemyById, getItemById, getItems } from "./config-service";
 import type { MonsterSkillDef, MonsterStatusEntry } from "./config-service";
 import { rollEquipmentInstance } from "./equipgen-service";
 
@@ -61,6 +61,10 @@ export interface Combatant {
   statuses?: StatusEffect[];
   /** 技能冷却剩余回合（玩家；战斗中由服务端维护并随结果返回） */
   cooldowns?: Record<string, number>;
+  /** 技能熟练度等级快照（skillId → Lv，仅玩家携带，开战时从存档注入） */
+  mastery?: Record<string, number>;
+  /** 本场战斗各技能成功施放次数（战斗中累计，结算时折算熟练度） */
+  masteryCasts?: Record<string, number>;
 }
 
 export interface CombatAction {
@@ -585,14 +589,25 @@ export function resolveCombat(
           }
           const skillId = action.skillId || "";
           const skillConfig = getSkillById(skillId);
+          // 熟练度：等级加成伤害/治疗、降低 MP 消耗
+          const masteryCfg = getSkillMasteryConfig();
+          const mLvl = skillConfig ? Math.min(masteryCfg.maxLevel, Math.max(1, player.mastery?.[skillId] ?? 1)) : 1;
+          const perLv = skillConfig ? getSkillPerLevel(skillId) : {};
+          const dmgLvMult = 1 + (perLv.damagePct || 0) * (mLvl - 1);
+          const healLvMult = 1 + ((perLv.healPct ?? perLv.damagePct) || 0) * (mLvl - 1);
+          const effMpCost = skillConfig ? Math.max(1, Math.round(skillConfig.mpCost * (1 + (perLv.mpCostPct || 0) * (mLvl - 1)))) : 0;
+          const lvTag = mLvl > 1 ? ` Lv.${mLvl}` : "";
           // 冷却校验：冷却中的技能自动降级为普通攻击
           const cdLeft = player.cooldowns?.[skillId] || 0;
-          const usable = skillConfig && player.mp >= skillConfig.mpCost && cdLeft <= 0;
+          const usable = skillConfig && player.mp >= effMpCost && cdLeft <= 0;
           if (skillConfig && !usable && cdLeft > 0) {
             logs.push(`${skillConfig.name} 冷却中（剩余 ${cdLeft} 回合），改为普通攻击。`);
           }
           if (skillConfig && usable) {
-            player.mp -= skillConfig.mpCost;
+            player.mp -= effMpCost;
+            // 累计熟练度施放次数（结算时统一写入存档）
+            player.masteryCasts = player.masteryCasts || {};
+            player.masteryCasts[skillId] = (player.masteryCasts[skillId] || 0) + 1;
             // 进入冷却
             const cd = (skillConfig as { cooldown?: number }).cooldown || 0;
             if (cd > 0) {
@@ -618,7 +633,7 @@ export function resolveCombat(
                   let def = isMag ? effMdef(t) : effDef(t);
                   if (effect.ignoreDef) def = 0;
                   else if (effect.defPenetration) def = Math.floor(def * (1 - (effect.defPenetration as number)));
-                  let damage = Math.floor((isMag ? effMag(player) : effAtk(player)) * mult) - def;
+                  let damage = Math.floor((isMag ? effMag(player) : effAtk(player)) * mult * dmgLvMult) - def;
                   damage = Math.max(1, damage);
                   const elMult = getElementMultiplier(skillConfig.element, t.element);
                   if (elMult !== 1) {
@@ -632,7 +647,7 @@ export function resolveCombat(
                   if (isCrit) damage = Math.floor(damage * ((effect.critDamage as number) || (1.5 + (sm.critDmg || 0) / 100)));
                   if (sm.elemDmg) damage += Math.floor(sm.elemDmg);
                   t.hp = Math.max(0, t.hp - damage);
-                  logs.push(`你施放了 ${skillConfig.name}${aoe ? "（群攻）" : ""}，对 ${t.name} 造成 ${damage} 点伤害${isCrit ? "（暴击）" : ""}。`);
+                  logs.push(`你施放了 ${skillConfig.name}${lvTag}${aoe ? "（群攻）" : ""}，对 ${t.name} 造成 ${damage} 点伤害${isCrit ? "（暴击）" : ""}。`);
                   // 吸血（词条 + 技能自身 lifesteal）
                   const ls = ((sm.lifesteal || 0) as number) / 100 + ((effect.lifesteal as number) || 0);
                   if (ls > 0) {
@@ -657,8 +672,9 @@ export function resolveCombat(
                   : healStr.includes("atk*") ? Math.floor(effAtk(player) * parseFloat(healStr.split("*")[1]))
                   : parseInt(healStr);
               }
+              heal = Math.floor(heal * healLvMult);
               player.hp = Math.min(player.maxHp, player.hp + heal);
-              logs.push(`你施放了 ${skillConfig.name}，恢复了 ${heal} 点生命。`);
+              logs.push(`你施放了 ${skillConfig.name}${lvTag}，恢复了 ${heal} 点生命。`);
             }
 
             // ─── 增益（buff，作为状态挂在玩家身上）───
@@ -684,7 +700,7 @@ export function resolveCombat(
             if (effect.dotDamage && target && target.hp > 0) {
               const dStr = effect.dotDamage as string;
               const base = dStr.includes("mag*") ? effMag(player) : effAtk(player);
-              const dotDmg = Math.max(1, Math.floor(base * parseFloat(dStr.split("*")[1])));
+              const dotDmg = Math.max(1, Math.floor(base * parseFloat(dStr.split("*")[1]) * dmgLvMult));
               const dur = (effect.dotDuration as number) || 3;
               const did = `dot_${skillId}`;
               target.statuses = (target.statuses || []).filter((s) => s.id !== did);
@@ -715,7 +731,7 @@ export function resolveCombat(
             if (effect.poisonDamage && target && target.hp > 0) {
               const pStr = effect.poisonDamage as string;
               const base = pStr.includes("mag*") ? effMag(player) : effAtk(player);
-              const dotDmg = Math.max(1, Math.floor(base * parseFloat(pStr.split("*")[1])));
+              const dotDmg = Math.max(1, Math.floor(base * parseFloat(pStr.split("*")[1]) * dmgLvMult));
               const dur = (effect.poisonDuration as number) || 3;
               const did = `dot_${skillId}_poison`;
               target.statuses = (target.statuses || []).filter((s) => s.id !== did);
@@ -733,7 +749,7 @@ export function resolveCombat(
               if (effect.trapDamage) {
                 const tStr = effect.trapDamage as string;
                 const base = tStr.includes("mag*") ? effMag(player) : effAtk(player);
-                const td = Math.max(1, Math.floor(base * parseFloat(tStr.split("*")[1])) - effDef(target));
+                const td = Math.max(1, Math.floor(base * parseFloat(tStr.split("*")[1]) * dmgLvMult) - effDef(target));
                 target.hp = Math.max(0, target.hp - td);
                 logs.push(`陷阱对 ${target.name} 造成 ${td} 点伤害。`);
                 if (target.hp <= 0) logs.push(`${target.name} 被击败了！`);

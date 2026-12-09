@@ -11252,6 +11252,14 @@ function getTierRules() {
 function getClassById(id) {
   return getClasses().find((c) => c.id === id);
 }
+function getSkillMasteryConfig() {
+  const data = getConfigSync("skills");
+  return { ...DEFAULT_MASTERY, ...data.mastery || {}, defaultPerLevel: { ...DEFAULT_MASTERY.defaultPerLevel, ...data.mastery?.defaultPerLevel || {} } };
+}
+function getSkillPerLevel(skillId) {
+  const sk = getSkillById(skillId);
+  return { ...getSkillMasteryConfig().defaultPerLevel, ...sk?.perLevel || {} };
+}
 function getSkills() {
   const data = getConfigSync("skills");
   return data.skills;
@@ -11360,7 +11368,7 @@ function getElementMultiplier(attackerEl, defenderEl) {
   if (ELEMENT_WEAKNESS[attackerEl] === defenderEl) return g.combat.elementDisadvantageMultiplier;
   return 1;
 }
-var CONFIG_DIR, CONFIG_FILES, memoryCache, ELEMENT_WEAKNESS;
+var CONFIG_DIR, CONFIG_FILES, memoryCache, DEFAULT_MASTERY, ELEMENT_WEAKNESS;
 var init_config_service = __esm({
   "api/services/config-service.ts"() {
     init_redis_service();
@@ -11377,6 +11385,13 @@ var init_config_service = __esm({
       forge: "forge.json"
     };
     memoryCache = /* @__PURE__ */ new Map();
+    DEFAULT_MASTERY = {
+      maxLevel: 10,
+      expCurve: [100, 250, 500, 900, 1400, 2e3, 2700, 3500, 4400],
+      antiFarmGap: 20,
+      maxCastsPerBattle: 60,
+      defaultPerLevel: { damagePct: 0.04, healPct: 0.04, mpCostPct: -0.02 }
+    };
     ELEMENT_WEAKNESS = {
       fire: "wind",
       wind: "earth",
@@ -12066,6 +12081,7 @@ async function computeCharacterSnapshot(username) {
   const player = {
     id: p.id,
     name: p.name,
+    isPlayer: true,
     hp: Math.max(1, Math.min(r.stats.maxHp, Math.round(p.hp || r.stats.maxHp))),
     maxHp: r.stats.maxHp,
     mp: Math.max(0, Math.min(r.stats.maxMp, Math.round(p.mp || 0))),
@@ -12082,7 +12098,11 @@ async function computeCharacterSnapshot(username) {
     element: p.element || "none",
     statuses: [],
     cooldowns: {},
-    mods: r.combatMods
+    mods: r.combatMods,
+    // 技能熟练度等级快照（skillId → Lv）
+    mastery: Object.fromEntries(
+      Object.entries(p.skillMastery || {}).map(([k, v]) => [k, Math.max(1, v?.level || 1)])
+    )
   };
   return { player, level: p.level };
 }
@@ -66292,13 +66312,22 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
           }
           const skillId = action.skillId || "";
           const skillConfig = getSkillById(skillId);
+          const masteryCfg = getSkillMasteryConfig();
+          const mLvl = skillConfig ? Math.min(masteryCfg.maxLevel, Math.max(1, player.mastery?.[skillId] ?? 1)) : 1;
+          const perLv = skillConfig ? getSkillPerLevel(skillId) : {};
+          const dmgLvMult = 1 + (perLv.damagePct || 0) * (mLvl - 1);
+          const healLvMult = 1 + ((perLv.healPct ?? perLv.damagePct) || 0) * (mLvl - 1);
+          const effMpCost = skillConfig ? Math.max(1, Math.round(skillConfig.mpCost * (1 + (perLv.mpCostPct || 0) * (mLvl - 1)))) : 0;
+          const lvTag = mLvl > 1 ? ` Lv.${mLvl}` : "";
           const cdLeft = player.cooldowns?.[skillId] || 0;
-          const usable = skillConfig && player.mp >= skillConfig.mpCost && cdLeft <= 0;
+          const usable = skillConfig && player.mp >= effMpCost && cdLeft <= 0;
           if (skillConfig && !usable && cdLeft > 0) {
             logs.push(`${skillConfig.name} \u51B7\u5374\u4E2D\uFF08\u5269\u4F59 ${cdLeft} \u56DE\u5408\uFF09\uFF0C\u6539\u4E3A\u666E\u901A\u653B\u51FB\u3002`);
           }
           if (skillConfig && usable) {
-            player.mp -= skillConfig.mpCost;
+            player.mp -= effMpCost;
+            player.masteryCasts = player.masteryCasts || {};
+            player.masteryCasts[skillId] = (player.masteryCasts[skillId] || 0) + 1;
             const cd = skillConfig.cooldown || 0;
             if (cd > 0) {
               player.cooldowns = player.cooldowns || {};
@@ -66320,7 +66349,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
                   let def = isMag ? effMdef(t2) : effDef(t2);
                   if (effect.ignoreDef) def = 0;
                   else if (effect.defPenetration) def = Math.floor(def * (1 - effect.defPenetration));
-                  let damage = Math.floor((isMag ? effMag(player) : effAtk(player)) * mult) - def;
+                  let damage = Math.floor((isMag ? effMag(player) : effAtk(player)) * mult * dmgLvMult) - def;
                   damage = Math.max(1, damage);
                   const elMult = getElementMultiplier(skillConfig.element, t2.element);
                   if (elMult !== 1) {
@@ -66333,7 +66362,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
                   if (isCrit) damage = Math.floor(damage * (effect.critDamage || 1.5 + (sm.critDmg || 0) / 100));
                   if (sm.elemDmg) damage += Math.floor(sm.elemDmg);
                   t2.hp = Math.max(0, t2.hp - damage);
-                  logs.push(`\u4F60\u65BD\u653E\u4E86 ${skillConfig.name}${aoe ? "\uFF08\u7FA4\u653B\uFF09" : ""}\uFF0C\u5BF9 ${t2.name} \u9020\u6210 ${damage} \u70B9\u4F24\u5BB3${isCrit ? "\uFF08\u66B4\u51FB\uFF09" : ""}\u3002`);
+                  logs.push(`\u4F60\u65BD\u653E\u4E86 ${skillConfig.name}${lvTag}${aoe ? "\uFF08\u7FA4\u653B\uFF09" : ""}\uFF0C\u5BF9 ${t2.name} \u9020\u6210 ${damage} \u70B9\u4F24\u5BB3${isCrit ? "\uFF08\u66B4\u51FB\uFF09" : ""}\u3002`);
                   const ls = (sm.lifesteal || 0) / 100 + (effect.lifesteal || 0);
                   if (ls > 0) {
                     const heal = Math.floor(damage * ls);
@@ -66353,8 +66382,9 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
                 const healStr = effect.heal;
                 heal = healStr.includes("mag*") ? Math.floor(effMag(player) * parseFloat(healStr.split("*")[1])) : healStr.includes("atk*") ? Math.floor(effAtk(player) * parseFloat(healStr.split("*")[1])) : parseInt(healStr);
               }
+              heal = Math.floor(heal * healLvMult);
               player.hp = Math.min(player.maxHp, player.hp + heal);
-              logs.push(`\u4F60\u65BD\u653E\u4E86 ${skillConfig.name}\uFF0C\u6062\u590D\u4E86 ${heal} \u70B9\u751F\u547D\u3002`);
+              logs.push(`\u4F60\u65BD\u653E\u4E86 ${skillConfig.name}${lvTag}\uFF0C\u6062\u590D\u4E86 ${heal} \u70B9\u751F\u547D\u3002`);
             }
             {
               const data = {};
@@ -66376,7 +66406,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
             if (effect.dotDamage && target && target.hp > 0) {
               const dStr = effect.dotDamage;
               const base = dStr.includes("mag*") ? effMag(player) : effAtk(player);
-              const dotDmg = Math.max(1, Math.floor(base * parseFloat(dStr.split("*")[1])));
+              const dotDmg = Math.max(1, Math.floor(base * parseFloat(dStr.split("*")[1]) * dmgLvMult));
               const dur = effect.dotDuration || 3;
               const did = `dot_${skillId}`;
               target.statuses = (target.statuses || []).filter((s) => s.id !== did);
@@ -66401,7 +66431,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
             if (effect.poisonDamage && target && target.hp > 0) {
               const pStr = effect.poisonDamage;
               const base = pStr.includes("mag*") ? effMag(player) : effAtk(player);
-              const dotDmg = Math.max(1, Math.floor(base * parseFloat(pStr.split("*")[1])));
+              const dotDmg = Math.max(1, Math.floor(base * parseFloat(pStr.split("*")[1]) * dmgLvMult));
               const dur = effect.poisonDuration || 3;
               const did = `dot_${skillId}_poison`;
               target.statuses = (target.statuses || []).filter((s) => s.id !== did);
@@ -66416,7 +66446,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
               if (effect.trapDamage) {
                 const tStr = effect.trapDamage;
                 const base = tStr.includes("mag*") ? effMag(player) : effAtk(player);
-                const td = Math.max(1, Math.floor(base * parseFloat(tStr.split("*")[1])) - effDef(target));
+                const td = Math.max(1, Math.floor(base * parseFloat(tStr.split("*")[1]) * dmgLvMult) - effDef(target));
                 target.hp = Math.max(0, target.hp - td);
                 logs.push(`\u9677\u9631\u5BF9 ${target.name} \u9020\u6210 ${td} \u70B9\u4F24\u5BB3\u3002`);
                 if (target.hp <= 0) logs.push(`${target.name} \u88AB\u51FB\u8D25\u4E86\uFF01`);
@@ -66905,6 +66935,8 @@ var gameRouter = createRouter({
   getTierRules: publicQuery.query(() => {
     return getTierRules();
   }),
+  /** 技能熟练度配置（升级曲线 / 每级成长），供技能面板进度条使用 */
+  getSkillMastery: publicQuery.query(() => getSkillMasteryConfig()),
   /** 装备穿戴要求惩罚规则（配表：global.json equipment） */
   getEquipRules: publicQuery.query(() => {
     const g = getGlobalConfig();
@@ -67449,6 +67481,38 @@ function todayStr() {
   const d = /* @__PURE__ */ new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+function applyMastery(p, casts, layer) {
+  const ups = [];
+  if (!casts || Object.keys(casts).length === 0) return ups;
+  const cfg = getSkillMasteryConfig();
+  if ((layer || 0) + cfg.antiFarmGap < (p.level || 1)) return ups;
+  p.skillMastery = p.skillMastery || {};
+  for (const [skillId, raw2] of Object.entries(casts)) {
+    const sk = getSkillById(skillId);
+    if (!sk || sk.type === "passive") continue;
+    const n = Math.min(cfg.maxCastsPerBattle, Math.max(0, Math.floor(raw2 || 0)));
+    if (n <= 0) continue;
+    const m = p.skillMastery[skillId] || { level: 1, exp: 0 };
+    if (m.level >= cfg.maxLevel) continue;
+    m.exp += n;
+    while (m.level < cfg.maxLevel && m.exp >= (cfg.expCurve[m.level - 1] ?? Infinity)) {
+      m.exp -= cfg.expCurve[m.level - 1];
+      m.level += 1;
+      ups.push({ skillId, name: sk.name, level: m.level });
+    }
+    if (m.level >= cfg.maxLevel) m.exp = 0;
+    p.skillMastery[skillId] = m;
+  }
+  return ups;
+}
+async function applyMasteryStandalone(username, casts, layer) {
+  if (!casts || Object.keys(casts).length === 0) return [];
+  const rec = await loadState(username);
+  if (!rec?.state?.player) return [];
+  const ups = applyMastery(rec.state.player, casts, layer);
+  await writeState(username, rec.state);
+  return ups;
+}
 async function settleBattle(username, session, drops, opts) {
   let settlePassHeal;
   let weeklyDmg;
@@ -67547,6 +67611,10 @@ async function settleBattle(username, session, drops, opts) {
     var exp = 0;
     var ups = 0;
   }
+  const masteryUps = opts.victory || session.mode === "weekly" ? applyMastery(p, opts.masteryCasts, session.layer) : [];
+  for (const u of masteryUps) {
+    items.push({ name: `\u300C${u.name}\u300D\u719F\u7EC3\u5EA6\u63D0\u5347\u81F3 Lv.${u.level}`, quantity: 1, quality: "epic", note: "\u6280\u80FD\u5347\u7EA7" });
+  }
   if (session.mode === "weekly") {
     const damage = Math.max(0, Math.round(session.enemies.reduce((sum, e) => sum + ((e.maxHp || 0) - Math.max(0, e.hp || 0)), 0)));
     if (damage > 0) {
@@ -67580,7 +67648,7 @@ async function settleBattle(username, session, drops, opts) {
     weeklyDmg ? `\u6BCF\u5468\u6311\u6218\uFF1A\u4F24\u5BB3${weeklyDmg} \u7ECF\u9A8C+${exp} \u91D1\u5E01+${gold}` : opts.victory ? `\u6218\u6597\u80DC\u5229\uFF1A\u7ECF\u9A8C+${exp} \u91D1\u5E01+${gold}${diamonds > 0 ? ` \u94BB\u77F3+${diamonds}` : ""} \u6389\u843D\xD7${items.length}${ups > 0 ? ` \u5347\u7EA7\xD7${ups}` : ""}` : "\u6218\u6597\u5931\u8D25",
     version2
   );
-  return { exp, gold, diamonds, levelUps: ups, items, weeklyDamage: weeklyDmg, passHeal: settlePassHeal, state: s, version: version2 };
+  return { exp, gold, diamonds, levelUps: ups, items, masteryUps: masteryUps.length > 0 ? masteryUps : void 0, weeklyDamage: weeklyDmg, passHeal: settlePassHeal, state: s, version: version2 };
 }
 
 // api/services/battle-service.ts
@@ -67664,7 +67732,7 @@ async function tickBattle(username, battleId, action) {
         username,
         { mode: s.mode, layer: s.layer, enemies: s.enemies },
         drops,
-        { victory, baseExp: expGain }
+        { victory, baseExp: expGain, masteryCasts: s.player.masteryCasts }
       );
     } catch (e) {
       console.error("[battle] settle failed:", e);
@@ -68979,6 +69047,9 @@ async function settle(room, victory) {
     const baseExp = Math.floor(dungeon.baseExp * (1 + shareBonus));
     try {
       if (m.helper || !victory) {
+        if (m.helper && victory && m.snapshot?.masteryCasts) {
+          await applyMasteryStandalone(m.username, m.snapshot.masteryCasts, dungeon.layer).catch(() => []);
+        }
         m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 };
       } else {
         const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
@@ -69008,7 +69079,7 @@ async function settle(room, victory) {
           m.username,
           { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
           rolled,
-          { victory, baseExp }
+          { victory, baseExp, masteryCasts: m.snapshot?.masteryCasts }
         );
         m.result = result || void 0;
       }

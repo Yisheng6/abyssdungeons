@@ -226,7 +226,7 @@ export async function computeCharacterSnapshot(username: string): Promise<Charac
   const r = recomputePlayer(p, rec.state.equipment || {}, rec.state.talents || {});
 
   const player: Combatant = {
-    id: p.id, name: p.name,
+    id: p.id, name: p.name, isPlayer: true,
     hp: Math.max(1, Math.min(r.stats.maxHp, Math.round(p.hp || r.stats.maxHp))),
     maxHp: r.stats.maxHp,
     mp: Math.max(0, Math.min(r.stats.maxMp, Math.round(p.mp || 0))),
@@ -238,6 +238,10 @@ export async function computeCharacterSnapshot(username: string): Promise<Charac
     element: p.element || 'none',
     statuses: [], cooldowns: {},
     mods: r.combatMods,
+    // 技能熟练度等级快照（skillId → Lv）
+    mastery: Object.fromEntries(
+      Object.entries((p.skillMastery || {}) as Record<string, { level?: number }>).map(([k, v]) => [k, Math.max(1, v?.level || 1)])
+    ),
   } as Combatant;
 
   return { player, level: p.level };

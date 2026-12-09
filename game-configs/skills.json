@@ -856,7 +856,11 @@
     "damage": "atk*1.2",
     "lifesteal": 0.5
    },
-   "dropOnly": true
+   "dropOnly": true,
+   "perLevel": {
+    "damagePct": 0.035,
+    "mpCostPct": -0.02
+   }
   },
   {
    "id": "uni_rage",
@@ -902,7 +906,11 @@
     "debuffDuration": 3,
     "element": "earth"
    },
-   "dropOnly": true
+   "dropOnly": true,
+   "perLevel": {
+    "damagePct": 0.03,
+    "mpCostPct": -0.02
+   }
   },
   {
    "id": "war_frenzy",
@@ -936,7 +944,11 @@
     "dotDuration": 3,
     "element": "fire"
    },
-   "dropOnly": true
+   "dropOnly": true,
+   "perLevel": {
+    "damagePct": 0.03,
+    "mpCostPct": -0.02
+   }
   },
   {
    "id": "mage_arcane_barrage",
@@ -1032,7 +1044,11 @@
     "dispel": true,
     "heal": "mag*1.5"
    },
-   "dropOnly": true
+   "dropOnly": true,
+   "perLevel": {
+    "healPct": 0.05,
+    "mpCostPct": -0.02
+   }
   },
   {
    "id": "pri_judgment",
@@ -1085,5 +1101,27 @@
    },
    "dropOnly": true
   }
- ]
+ ],
+ "mastery": {
+  "desc": "技能熟练度：战斗中每次成功施放 +1 熟练度，满足经验曲线后升级（最高 Lv.10）。每级提升伤害/治疗 4%、MP 消耗 -2%。怪物等级低于玩家 20 级以上时不获得熟练度。",
+  "maxLevel": 10,
+  "expCurve": [
+   100,
+   250,
+   500,
+   900,
+   1400,
+   2000,
+   2700,
+   3500,
+   4400
+  ],
+  "antiFarmGap": 20,
+  "maxCastsPerBattle": 60,
+  "defaultPerLevel": {
+   "damagePct": 0.04,
+   "healPct": 0.04,
+   "mpCostPct": -0.02
+  }
+ }
 }

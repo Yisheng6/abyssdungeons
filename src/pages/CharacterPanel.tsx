@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { ArrowLeft, User, Swords, Shield, Sparkles, Zap, Heart, Brain, Wind, Star, Droplets, Clock, BookOpen, Lock, Crown, X } from 'lucide-react'
 import { useGameStore, getEffectiveStats, getEquipScale, getItemDisplayName, getDerivedStats, getEquipmentAffixMods, getPlayerMods, PCT_AFFIX_KEYS, STAT_NAMES, getExpNeed, DEFAULT_CLASS_STATS, CLASS_CON_WIL_GROWTH, type Item } from '@/stores/gameStore'
 import { trpc } from '@/providers/trpc'
-import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo, computeSetBonuses, getClassInfo } from '@/lib/catalog'
+import { loadCatalogs, onCatalogLoaded, getSkillInfo, getLearnableSkills, getTierName, getTierRules, FALLBACK_TIER_NAMES, getSetInfo, getItemInfo, computeSetBonuses, getClassInfo, getSkillMasteryCfg, masteryNeed } from '@/lib/catalog'
 import { getAffixRollRange, getMainRollRange, applyEnhanceToRange, applyEnhance } from '@/lib/affixes'
 import { charApi } from '@/lib/char-api'
 import { useT } from '@/lib/i18n'
@@ -411,6 +411,9 @@ export default function CharacterPanel() {
                 <div className="mb-2 text-xs font-bold" style={{ color: 'var(--accent)' }}>
                   {t('已掌握技能（{n}）· 按顺序自动释放', { n: player.skills.length })}
                 </div>
+                <div className="mb-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                  {t('战斗中施放技能累计熟练度，升级后伤害/治疗 +4%、MP 消耗 -2%（最高 Lv.10；过弱的怪物不提供熟练度）')}
+                </div>
                 {player.skills.length === 0 ? (
                   <div className="rounded-lg p-4 text-center text-xs" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                     {t('尚未掌握任何技能')}
@@ -419,6 +422,11 @@ export default function CharacterPanel() {
                   <div className="space-y-2">
                     {player.skills.map((skillId, idx) => {
                       const skill = getSkillInfo(skillId)
+                      const mcfg = getSkillMasteryCfg()
+                      const m = ((player as unknown as { skillMastery?: Record<string, { level: number; exp: number }> }).skillMastery || {})[skillId]
+                      const mLv = Math.min(mcfg.maxLevel, Math.max(1, m?.level || 1))
+                      const need = masteryNeed(mLv)
+                      const isPassive = skill?.type === 'passive'
                       return (
                         <div key={skillId} className="game-card flex items-center gap-2 py-2">
                           <div className="flex flex-col gap-0.5">
@@ -439,6 +447,12 @@ export default function CharacterPanel() {
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
                               {skill?.name || skillId}
+                              {!isPassive && (
+                                <span className="ml-1.5 rounded px-1 py-px text-[9px] font-bold"
+                                  style={{ backgroundColor: mLv >= mcfg.maxLevel ? 'rgba(201,168,76,0.2)' : 'var(--bg-hover)', color: mLv >= mcfg.maxLevel ? '#C9A84C' : '#79C0FF' }}>
+                                  {mLv >= mcfg.maxLevel ? 'MAX' : `Lv.${mLv}`}
+                                </span>
+                              )}
                               <span className="ml-2 text-[10px] font-normal" style={{ color: 'var(--text-muted)' }}>
                                 {skill ? (skill.type === 'active' ? t('主动') : skill.type === 'passive' ? t('被动') : t('终极')) : ''}
                                 {skill && skill.mpCost > 0 ? ` · MP ${skill.mpCost}` : ''}
@@ -447,6 +461,20 @@ export default function CharacterPanel() {
                             </div>
                             {skill?.description && (
                               <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>{skill.description}</div>
+                            )}
+                            {!isPassive && (
+                              <div className="mt-1 flex items-center gap-1.5">
+                                <div className="h-1 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-hover)' }}>
+                                  <div className="h-full rounded-full transition-all"
+                                    style={{
+                                      width: mLv >= mcfg.maxLevel ? '100%' : `${Math.min(100, Math.floor(((m?.exp || 0) / (need || 1)) * 100))}%`,
+                                      backgroundColor: mLv >= mcfg.maxLevel ? '#C9A84C' : '#79C0FF',
+                                    }} />
+                                </div>
+                                <span className="shrink-0 text-[9px]" style={{ color: 'var(--text-muted)' }}>
+                                  {mLv >= mcfg.maxLevel ? t('熟练度已满') : t('熟练度 {a}/{b}', { a: m?.exp || 0, b: need || 0 })}
+                                </span>
+                              </div>
                             )}
                           </div>
                         </div>

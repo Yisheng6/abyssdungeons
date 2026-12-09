@@ -119,7 +119,7 @@ export async function tickBattle(username: string, battleId: string, action: Com
   if (ended && (victory || s.mode === "weekly")) {
     try {
       settle = await settleBattle(username, { mode: s.mode, layer: s.layer, enemies: s.enemies },
-        drops as never, { victory, baseExp: expGain });
+        drops as never, { victory, baseExp: expGain, masteryCasts: s.player.masteryCasts });
     } catch (e) {
       console.error("[battle] settle failed:", e);
     }

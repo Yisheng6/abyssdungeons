@@ -18,7 +18,7 @@ import { resolveCombat, processStatuses, execMonsterSkill, SimpleRNG, rollEquipm
 import { getBuildSnapshot } from "./build-lock-service";
 import { getEnemyById, getMonsterSkillById, getConfigSync, getSkillById, rollDrops } from "./config-service";
 import { scaleMonsterStats } from "./mapgen-service";
-import { settleBattle, type SettleResult } from "./battle-settle-service";
+import { settleBattle, applyMasteryStandalone, type SettleResult } from "./battle-settle-service";
 import { loadState } from "./char-state-service";
 
 // ─── 常量 ───
@@ -655,6 +655,10 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
     try {
       if (m.helper || !victory) {
         // 助战 / 战败：无奖励（保留结算画面展示贡献）；战败不扣次数
+        // 助战仍累计技能熟练度（正常参与了战斗；仅胜利时入账，与正式成员一致）
+        if (m.helper && victory && m.snapshot?.masteryCasts) {
+          await applyMasteryStandalone(m.username, m.snapshot.masteryCasts, dungeon.layer).catch(() => []);
+        }
         m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 } as unknown as SettleResult;
       } else {
         // 掉落逐人独立 roll（个人掉落表 + 全局池，配置内置减半率），避免抢装备
@@ -685,7 +689,7 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
         m.username,
         { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
         rolled,
-        { victory, baseExp },
+        { victory, baseExp, masteryCasts: m.snapshot?.masteryCasts },
       );
       m.result = result || undefined;
       }
