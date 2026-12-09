@@ -68943,9 +68943,9 @@ async function settle(room, victory) {
   for (const m of room.members) {
     const share = m.damageDone / totalDmg;
     const shareBonus = victory ? Math.min(0.5, Math.max(0, share - 1 / room.members.length) * 2) : 0;
-    const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
+    const baseExp = Math.floor(dungeon.baseExp * (1 + shareBonus));
     try {
-      if (m.helper) {
+      if (m.helper || !victory) {
         m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 };
       } else {
         const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
@@ -68987,7 +68987,7 @@ async function settle(room, victory) {
   }
   await storeRoom(room);
   await pushLog(room.id, room.round, [
-    victory ? `\u2550\u2550\u2550 \u8BA8\u4F10\u6210\u529F\uFF01\u5956\u52B1\u5DF2\u53D1\u653E\uFF08\u4F24\u5BB3\u5360\u6BD4\u8D8A\u9AD8\u5956\u52B1\u8D8A\u591A\uFF09\u2550\u2550\u2550` : `\u2550\u2550\u2550 \u8BA8\u4F10\u5931\u8D25\uFF0C\u83B7\u5F97\u4E86\u5C11\u91CF\u5B89\u6170\u5956\u52B1 \u2550\u2550\u2550`,
+    victory ? `\u2550\u2550\u2550 \u8BA8\u4F10\u6210\u529F\uFF01\u5956\u52B1\u5DF2\u53D1\u653E\uFF08\u4F24\u5BB3\u5360\u6BD4\u8D8A\u9AD8\u5956\u52B1\u8D8A\u591A\uFF09\u2550\u2550\u2550` : `\u2550\u2550\u2550 \u8BA8\u4F10\u5931\u8D25\uFF0C\u672A\u80FD\u83B7\u5F97\u5956\u52B1\uFF08\u6311\u6218\u6B21\u6570\u4E0D\u6263\u9664\uFF09\u2550\u2550\u2550`,
     ...room.members.map((m) => `${m.name} \u603B\u4F24\u5BB3 ${m.damageDone.toLocaleString()}\uFF08${Math.round(m.damageDone / totalDmg * 100)}%\uFF09${m.helper ? "\uFF08\u52A9\u6218\uFF0C\u65E0\u5956\u52B1\uFF09" : ""}`)
   ]);
 }

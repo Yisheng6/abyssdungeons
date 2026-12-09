@@ -21,7 +21,7 @@ const redisMock = {
 };
 vi.mock("../api/services/redis-service", () => ({ getRedis: () => redisMock }));
 
-// ─── 假构筑快照：两个不同战力的玩家 ───
+// ─── 假构筑快照：两个不同战力的玩家（可被 snapOverrides 覆盖）───
 const mkSnap = (name: string, level: number, atk: number, hp: number) => ({
   level,
   player: {
@@ -31,8 +31,10 @@ const mkSnap = (name: string, level: number, atk: number, hp: number) => ({
     mods: {},
   },
 });
+const snapOverrides = new Map<string, ReturnType<typeof mkSnap>>();
 vi.mock("../api/services/build-lock-service", () => ({
-  getBuildSnapshot: async (u: string) => (u === "alice" ? mkSnap("阿豪", 300, 50000, 5000) : mkSnap("小鱼", 300, 40000, 4000)),
+  getBuildSnapshot: async (u: string) =>
+    snapOverrides.get(u) ?? (u === "alice" ? mkSnap("阿豪", 300, 50000, 5000) : mkSnap("小鱼", 300, 40000, 4000)),
 }));
 
 // ─── 假结算：不写库，只回执 ───
@@ -49,7 +51,7 @@ import {
 
 describe("组队副本", () => {
   beforeEach(() => {
-    store.clear(); lists.clear();
+    store.clear(); lists.clear(); snapOverrides.clear();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-07T12:00:00Z"));
   });
@@ -179,5 +181,29 @@ describe("组队副本", () => {
 
     // 第三场：达到上限，创建被拒绝
     await expect(createRoom("alice", "raid_shub")).rejects.toThrow("今日挑战次数已用完");
+  }, 60000);
+
+  it("战败：无奖励、不扣当日次数", async () => {
+    // alice 变成 1 攻 100 血的弱鸡，单挑必败
+    snapOverrides.set("alice", mkSnap("阿豪", 300, 1, 100));
+    const { roomId } = await createRoom("alice", "raid_azathoth");
+    await startRaid("alice");
+    for (let i = 0; i < 90; i++) {
+      vi.setSystemTime(Date.now() + 3100);
+      await maybeAdvanceRound(roomId);
+      const cur = await getRaidState("alice", 0);
+      if (cur.room?.status === "settled") break;
+      await submitAction("alice", { type: "attack" }).catch(() => undefined);
+    }
+    const st = await getRaidState("alice", 0);
+    expect(st.room?.status).toBe("settled");
+    expect(st.room?.victory).toBe(false);
+    // 零奖励
+    expect(st.room?.result?.exp).toBe(0);
+    expect(st.room?.result?.items).toHaveLength(0);
+    // 次数保留
+    expect((await getRaidDaily("alice")).used).toBe(0);
+    const texts = st.logs.map((l) => l.text).join("\n");
+    expect(texts).toContain("不扣除");
   }, 60000);
 });

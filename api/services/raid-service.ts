@@ -651,10 +651,10 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
     const share = m.damageDone / totalDmg;
     // 伤害占比加成：占比 25% 为基准，超出部分最多 +50% 奖励
     const shareBonus = victory ? Math.min(0.5, Math.max(0, share - 1 / room.members.length) * 2) : 0;
-    const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
+    const baseExp = Math.floor(dungeon.baseExp * (1 + shareBonus));
     try {
-      if (m.helper) {
-        // 助战：无奖励（但保留结算画面，展示贡献）
+      if (m.helper || !victory) {
+        // 助战 / 战败：无奖励（保留结算画面展示贡献）；战败不扣次数
         m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 } as unknown as SettleResult;
       } else {
         // 掉落逐人独立 roll（个人掉落表 + 全局池，配置内置减半率），避免抢装备
@@ -700,7 +700,7 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
   await pushLog(room.id, room.round, [
     victory
       ? `═══ 讨伐成功！奖励已发放（伤害占比越高奖励越多）═══`
-      : `═══ 讨伐失败，获得了少量安慰奖励 ═══`,
+      : `═══ 讨伐失败，未能获得奖励（挑战次数不扣除）═══`,
     ...room.members.map((m) => `${m.name} 总伤害 ${m.damageDone.toLocaleString()}（${Math.round(m.damageDone / totalDmg * 100)}%）${m.helper ? "（助战，无奖励）" : ""}`),
   ]);
 }
