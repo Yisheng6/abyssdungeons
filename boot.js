@@ -68634,10 +68634,12 @@ async function startRaid(username) {
   const scaled = scaleMonsterStats(bossTpl.baseStats, {
     layer: dungeon.layer,
     isElite: false,
-    isBoss: true,
+    isBoss: false,
     perLayerGrowth: 0.1
   });
-  const hpMult = 1 + dungeon.hpScalePerExtraMember * (room.members.length - 1);
+  const hpMult = (1 + dungeon.hpScalePerExtraMember * (room.members.length - 1)) * (dungeon.bossHpMult ?? 4);
+  const atkMult = dungeon.bossAtkMult ?? 2;
+  const defMult = dungeon.bossDefMult ?? 1.2;
   room.boss = {
     id: bossTpl.id,
     uid: `${bossTpl.id}#raid`,
@@ -68645,6 +68647,10 @@ async function startRaid(username) {
     ...scaled,
     hp: Math.round(scaled.hp * hpMult),
     maxHp: Math.round(scaled.maxHp * hpMult),
+    atk: Math.round(scaled.atk * atkMult),
+    mag: Math.round(scaled.mag * atkMult),
+    def: Math.round(scaled.def * defMult),
+    mdef: Math.round(scaled.mdef * defMult),
     skills: bossTpl.skills,
     element: bossTpl.element,
     aiType: bossTpl.aiType,

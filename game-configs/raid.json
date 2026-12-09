@@ -13,7 +13,10 @@
       "roundIntervalMs": 3000,
       "maxRounds": 60,
       "baseExp": 15000,
-      "baseGold": 6000
+      "baseGold": 6000,
+      "bossHpMult": 7,
+      "bossAtkMult": 2.2,
+      "bossDefMult": 1.2
     },
     {
       "id": "raid_yog",
@@ -28,7 +31,10 @@
       "roundIntervalMs": 3000,
       "maxRounds": 60,
       "baseExp": 32000,
-      "baseGold": 12000
+      "baseGold": 12000,
+      "bossHpMult": 12,
+      "bossAtkMult": 2.7,
+      "bossDefMult": 1.2
     },
     {
       "id": "raid_shub",
@@ -43,7 +49,10 @@
       "roundIntervalMs": 3000,
       "maxRounds": 60,
       "baseExp": 55000,
-      "baseGold": 22000
+      "baseGold": 22000,
+      "bossHpMult": 24,
+      "bossAtkMult": 2.9,
+      "bossDefMult": 1.2
     },
     {
       "id": "raid_nyarlathotep",
@@ -56,9 +65,12 @@
       "hpScalePerExtraMember": 0.8,
       "targetRule": "back",
       "roundIntervalMs": 3000,
-      "maxRounds": 45,
+      "maxRounds": 60,
       "baseExp": 80000,
-      "baseGold": 32000
+      "baseGold": 32000,
+      "bossHpMult": 36,
+      "bossAtkMult": 3.4,
+      "bossDefMult": 1.2
     }
   ],
   "sharedDaily": {

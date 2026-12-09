@@ -31,6 +31,8 @@ export interface RaidDungeonConfig {
   id: string; name: string; description: string;
   bossId: string; layer: number; minLevel: number; maxMembers: number;
   hpScalePerExtraMember: number;          // 每多一人 BOSS 血量 +80%
+  /** 外神虚影专用缩放：血量/攻击/防御倍率（在层数成长之上再乘），默认 4 / 2 / 1.2 */
+  bossHpMult?: number; bossAtkMult?: number; bossDefMult?: number;
   targetRule: "front" | "back" | "aoe" | "random";
   roundIntervalMs: number; maxRounds: number;
   baseExp: number; baseGold: number; dailyLimit?: number;
@@ -310,17 +312,21 @@ export async function startRaid(username: string): Promise<void> {
     logs.push(`${m.name}（Lv.${snap.level}，${m.slot} 号位）准备就绪`);
   }
 
-  // BOSS 生成：复用层数缩放，血量按人数加成
+  // BOSS 生成：外神虚影用独立的配表缩放（不沿用深渊 Boss 的攻防 ×3，否则高等级玩家打不动也扛不住）
   const bossTpl = getEnemyById(dungeon.bossId);
   if (!bossTpl) throw new Error("副本 BOSS 配置缺失");
   const scaled = scaleMonsterStats(bossTpl.baseStats, {
-    layer: dungeon.layer, isElite: false, isBoss: true, perLayerGrowth: 0.10,
+    layer: dungeon.layer, isElite: false, isBoss: false, perLayerGrowth: 0.10,
   });
-  const hpMult = 1 + dungeon.hpScalePerExtraMember * (room.members.length - 1);
+  const hpMult = (1 + dungeon.hpScalePerExtraMember * (room.members.length - 1)) * (dungeon.bossHpMult ?? 4);
+  const atkMult = dungeon.bossAtkMult ?? 2;
+  const defMult = dungeon.bossDefMult ?? 1.2;
   room.boss = {
     id: bossTpl.id, uid: `${bossTpl.id}#raid`, name: bossTpl.name,
     ...scaled,
     hp: Math.round(scaled.hp * hpMult), maxHp: Math.round(scaled.maxHp * hpMult),
+    atk: Math.round(scaled.atk * atkMult), mag: Math.round(scaled.mag * atkMult),
+    def: Math.round(scaled.def * defMult), mdef: Math.round(scaled.mdef * defMult),
     skills: bossTpl.skills, element: bossTpl.element, aiType: bossTpl.aiType,
     isPlayer: false, statuses: [],
   };
