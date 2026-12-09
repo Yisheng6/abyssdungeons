@@ -103,13 +103,16 @@ export default function Raid() {
     return (
       <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4">
         <h2 className="flex flex-shrink-0 items-center gap-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-          <Users size={15} style={{ color: 'var(--accent)' }} /> {t('组队副本')}
+          <Users size={15} style={{ color: 'var(--accent)' }} /> {t('外神虚影')}
           {daily && (
             <span className="ml-auto text-[11px] font-normal" style={{ color: daily.used >= daily.limit ? 'var(--danger)' : 'var(--text-muted)' }}>
               {t('今日挑战次数')} {daily.used}/{daily.limit}{t('（全部副本共享，等阶≥6 +1 次）')}
             </span>
           )}
         </h2>
+        <div className="flex-shrink-0 text-[11px] leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+          {t('自虚空彼岸投射而来的残像。四位外神的力量在此交织凝聚，虽非真身，疯狂与侵蚀依旧足以碾碎理智。')}
+        </div>
 
         {/* 加入队伍 */}
         <div className="game-card flex-shrink-0 p-3">
@@ -174,7 +177,7 @@ export default function Raid() {
       <div className="flex h-full min-h-0 flex-col gap-3 overflow-y-auto p-4">
         <div className="flex flex-shrink-0 items-center justify-between">
           <h2 className="flex items-center gap-2 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>
-            <Users size={15} style={{ color: 'var(--accent)' }} /> {t('组队副本')} · {t('准备中')}
+            <Users size={15} style={{ color: 'var(--accent)' }} /> {t('外神虚影')} · {t('准备中')}
           </h2>
           <button onClick={() => leaveMut.mutate({ token })}
             className="flex items-center gap-1 rounded border px-2 py-1 text-[11px]"

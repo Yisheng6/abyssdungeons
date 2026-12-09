@@ -29,7 +29,7 @@ const SIDE_NAV: Array<{
     children: [
       { path: '/explore', label: '混乱深渊', icon: 'stairs' },
       { path: '/lawful', label: '守序深渊', icon: 'temple' },
-      { path: '/raid', label: '组队副本', icon: 'sword' },
+      { path: '/raid', label: '外神虚影', icon: 'sword' },
     ],
   },
   { path: '/rift', label: '每日秘境', icon: 'rift' },

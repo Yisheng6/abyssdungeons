@@ -275,6 +275,8 @@ const EN: Record<string, string> = {
   '加载中……': 'Loading…',
   // ─── 组队副本 ───
   '组队副本': 'Raid',
+  '外神虚影': 'Outer God Phantoms',
+  '自虚空彼岸投射而来的残像。四位外神的力量在此交织凝聚，虽非真身，疯狂与侵蚀依旧足以碾碎理智。': 'Phantoms projected from beyond the void. The power of four Outer Gods converges here — though not their true forms, their madness and corruption are enough to crush any sanity.',
   '加入队伍': 'Join Party',
   '输入 6 位邀请码': 'Enter 6-digit invite code',
   '加入': 'Join',
