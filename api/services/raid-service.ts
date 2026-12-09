@@ -674,7 +674,7 @@ export async function getRaidState(username: string, afterSeq: number): Promise<
           alive: m.alive, isLeader: m.username === room.leader,
         })),
       boss: room.boss ? {
-        name: room.boss.name, hp: room.boss.hp, maxHp: room.boss.maxHp,
+        id: room.boss.id, name: room.boss.name, hp: room.boss.hp, maxHp: room.boss.maxHp,
         statuses: room.boss.statuses || [],
       } : undefined,
       formation: fighters

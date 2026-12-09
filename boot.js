@@ -68853,6 +68853,7 @@ async function getRaidState(username, afterSeq) {
         isLeader: m.username === room.leader
       })),
       boss: room.boss ? {
+        id: room.boss.id,
         name: room.boss.name,
         hp: room.boss.hp,
         maxHp: room.boss.maxHp,

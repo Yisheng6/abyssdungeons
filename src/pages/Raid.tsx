@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Swords, Users, Copy, LogOut, Play, Skull } from 'lucide-react'
 import PixIcon from '@/components/PixIcon'
+import { EnemySprite } from '@/lib/sprites'
 import { trpc } from '@/providers/trpc'
 import { getToken, getPlayerName } from '@/lib/auth'
 import { useGameStore } from '@/stores/gameStore'
@@ -128,7 +129,10 @@ export default function Raid() {
         {(dungeonsQ.data || []).map((d) => (
           <div key={d.id} className="game-card flex-shrink-0 p-3">
             <div className="flex items-center justify-between">
-              <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t(d.name)}</span>
+              <div className="flex items-center gap-2">
+                <EnemySprite id={d.bossId} size={36} />
+                <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{t(d.name)}</span>
+              </div>
               <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>Lv.{d.minLevel}+ · {t('每日')} {d.dailyLimit} {t('次')}</span>
             </div>
             <div className="mt-1 text-[11px]" style={{ color: 'var(--text-secondary)' }}>{t(d.description)}</div>
@@ -247,6 +251,7 @@ export default function Raid() {
       {room.boss && (
         <div className="game-card flex-shrink-0 p-3" style={{ borderColor: fighting ? '#F85149' : 'var(--border-color)' }}>
           <div className="mb-1 flex items-center gap-1.5">
+            <EnemySprite id={room.boss.id} size={40} />
             <Skull size={14} style={{ color: '#F85149' }} />
             <span className="text-sm font-bold" style={{ color: '#F85149' }}>{room.boss.name}</span>
             {/* BOSS 增益/异常状态徽标 */}

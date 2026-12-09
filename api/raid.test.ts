@@ -32,7 +32,7 @@ const mkSnap = (name: string, level: number, atk: number, hp: number) => ({
   },
 });
 vi.mock("../api/services/build-lock-service", () => ({
-  getBuildSnapshot: async (u: string) => (u === "alice" ? mkSnap("阿豪", 30, 50000, 5000) : mkSnap("小鱼", 30, 40000, 4000)),
+  getBuildSnapshot: async (u: string) => (u === "alice" ? mkSnap("阿豪", 300, 50000, 5000) : mkSnap("小鱼", 300, 40000, 4000)),
 }));
 
 // ─── 假结算：不写库，只回执 ───

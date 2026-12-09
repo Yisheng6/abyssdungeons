@@ -67,9 +67,13 @@ const ENEMY_PNG_ALIAS: Record<string, string> = {
   boss_void_tyrant: 'boss_azathoth',  // 虚空暴君 → 阿撒托斯
   vampire_spawn: 'boss_nyarl',        // 血族侍从 → 奈亚拉托提普
   tomb_spider_queen: 'wboss_atlach',  // 墓穴蛛后 → 阿特拉克
+  boss_yog_sothoth: 'boss_yog',       // 犹格·索托斯
+  boss_shub_niggurath: 'boss_shub',   // 莎布·尼古拉丝
+  boss_nyarlathotep: 'boss_nyarl',    // 奈亚拉托提普
 }
 
 const ENEMY_PNG_KNOWN = new Set([
+  'boss_azathoth',
   'bat_cave', 'miner_corrupted', 'spider_giant', 'slime_toxic', 'skeleton', 'ghost',
   'zombie', 'boss_golem_ore', 'flame_imp', 'lava_hound', 'magma_slug', 'ash_wraith',
   'fire_elemental', 'obsidian_golem', 'cinder_spider', 'boss_balrog', 'frost_wolf', 'ice_sprite',
