@@ -14,7 +14,7 @@
 
 import { randomBytes } from "crypto";
 import { getRedis } from "./redis-service";
-import { resolveCombat, processStatuses, SimpleRNG, type Combatant, type CombatAction } from "./combat-service";
+import { resolveCombat, processStatuses, execMonsterSkill, SimpleRNG, type Combatant, type CombatAction } from "./combat-service";
 import { getBuildSnapshot } from "./build-lock-service";
 import { getEnemyById, getMonsterSkillById, getConfigSync, getSkillById, rollDrops } from "./config-service";
 import { scaleMonsterStats } from "./mapgen-service";
@@ -441,7 +441,7 @@ function statusDataSum(c: Combatant, key: string): number {
   return sum;
 }
 
-/** BOSS 行动：front=打最前排存活者 back=打最后排 aoe=全体 random=随机 */
+/** BOSS 行动：按副本索敌规则选目标，技能走统一执行器（冷却/多状态/特殊机制全支持） */
 function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): string[] {
   const boss = room.boss!;
   const logs: string[] = [];
@@ -451,20 +451,56 @@ function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): s
     .sort((a, b) => a.slot - b.slot);
   if (targets.length === 0) return logs;
 
-  let victims: RaidMember[];
-  switch (dungeon.targetRule) {
-    case "front": victims = [targets[0]]; break;
-    case "back": victims = [targets[targets.length - 1]]; break;
-    case "random": victims = [targets[Math.floor(rng.next() * targets.length)]]; break;
-    case "aoe": victims = targets; break;
-    default: victims = [targets[0]];
+  // BOSS 技能冷却递减（与玩家同机制）
+  if (boss.cooldowns) {
+    for (const k of Object.keys(boss.cooldowns)) {
+      boss.cooldowns[k] = Math.max(0, boss.cooldowns[k] - 1);
+      if (boss.cooldowns[k] === 0) delete boss.cooldowns[k];
+    }
   }
 
-  // BOSS 技能：35% 概率释放（复用怪物技能表）；已生效的自我增益不重复释放
+  // 光环：每回合自动结算（无名之笛等被动），作用于全体存活成员
+  const aura = getEnemyById(boss.id)?.aura;
+  if (aura && boss.hp > 0) {
+    for (const m of targets) {
+      const snap = m.snapshot!;
+      if (aura.damage) {
+        const isMag = aura.damage.includes("mag*");
+        const mult = parseFloat(aura.damage.split("*")[1]) || 0.2;
+        const defPct = ((snap.mods?.defPct || 0) as number) / 100;
+        const mdefPct = ((snap.mods?.mdefPct || 0) as number) / 100;
+        const def = isMag ? snap.mdef * (1 + mdefPct) : snap.def * (1 + defPct);
+        const aDmg = Math.max(1, Math.floor((isMag ? (boss.mag || 1) : boss.atk) * mult) - def);
+        snap.hp = Math.max(0, snap.hp - aDmg);
+        logs.push(`${boss.name} 的光环侵蚀着 ${m.name}，损失 ${aDmg} 点生命。`);
+        if (snap.hp <= 0 && m.alive) { m.alive = false; logs.push(`${m.name} 倒下了！`); }
+      }
+      if (aura.status && snap.hp > 0) {
+        const st = aura.status;
+        const resist = Math.min(((snap.wil || 0) * 0.006) + ((snap.mods?.magRes || 0) as number) / 100, 0.6);
+        if (rng.next() < st.chance * (1 - resist)) {
+          snap.statuses = (snap.statuses || []).filter((x) => x.id !== st.id);
+          snap.statuses!.push({ id: st.id, name: st.id, kind: "mental", turns: st.turns ?? 1 });
+          logs.push(`${m.name} 陷入了「${st.id}」状态！`);
+        }
+      }
+    }
+  }
+
+  const alive = room.members.filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0)
+    .sort((a, b) => a.slot - b.slot);
+  if (alive.length === 0) return logs;
+
+  // BOSS 技能：35% 概率释放；冷却中/已生效的自我增益不可用；痴愚 50% 施放失败
   const usable = (boss.skills || []).map(getMonsterSkillById)
     .filter((x): x is NonNullable<typeof x> => !!x)
+    .filter((x) => !x.cooldown || !(boss.cooldowns?.[x.id] > 0))
     .filter((x) => !x.selfBuff || !(boss.statuses || []).some((s) => s.id === `buff_${x.id}`));
-  const skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+  let skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+  if (skill && (boss.statuses || []).some((s) => s.id === "idiocy") && rng.next() < 0.5) {
+    logs.push(`${boss.name} 因痴愚忘记了如何施放技能！`);
+    skill = null;
+  }
 
   // 自我增益：按释放时实际属性折算，本回合不攻击
   if (skill?.selfBuff) {
@@ -482,67 +518,71 @@ function bossTurn(room: RaidRoom, dungeon: RaidDungeonConfig, rng: SimpleRNG): s
     if (sb.magBuffPct) parts.push(`魔力提升 ${Math.round(sb.magBuffPct * 100)}%`);
     if (sb.regenPct) parts.push(`每回合恢复 ${Math.round(sb.regenPct * 100)}% 生命`);
     logs.push(`${boss.name} 使用了 ${skill.name}：${parts.join("、")}，持续 ${sb.turns} 回合！`);
+    if (skill.cooldown) { boss.cooldowns = boss.cooldowns || {}; boss.cooldowns[skill.id] = skill.cooldown; }
     return logs;
   }
 
-  // BOSS 实际攻击/魔力：含增益状态加成（atkBuff 固定值、magMult 倍率）
-  const bossAtk = Math.max(1, boss.atk + statusDataSum(boss, "atkBuff"));
-  const bossMag = Math.max(1, Math.floor((boss.mag || 1) * (1 + statusDataSum(boss, "magMult"))));
+  // 技能目标：aoe 技能打全体；否则按副本索敌规则
+  let victims: RaidMember[];
+  if (skill?.aoe) {
+    victims = alive;
+  } else {
+    switch (dungeon.targetRule) {
+      case "front": victims = [alive[0]]; break;
+      case "back": victims = [alive[alive.length - 1]]; break;
+      case "random": victims = [alive[Math.floor(rng.next() * alive.length)]]; break;
+      case "aoe": victims = alive; break;
+      default: victims = [alive[0]];
+    }
+  }
 
-  for (const victim of victims) {
+  // 反伤归属回调：记入对应成员的伤害统计
+  const victimOf = (snap: Combatant) => alive.find((m) => m.snapshot === snap);
+  const onReflect = (amount: number, from: Combatant) => {
+    const m = victimOf(from);
+    if (m) m.damageDone += amount;
+  };
+  // 防御姿态：本回合受伤减半
+  const defendMult = (t: Combatant) => (victimOf(t)?.defending ? 0.5 : 1);
+
+  const hpBefore = new Map(alive.map((m) => [m.snapshot!, m.snapshot!.hp]));
+
+  if (skill) {
+    execMonsterSkill(boss, skill, victims.map((v) => v.snapshot!), rng, logs,
+      alive.map((m) => m.snapshot!), onReflect, defendMult);
+    if (skill.cooldown) { boss.cooldowns = boss.cooldowns || {}; boss.cooldowns[skill.id] = skill.cooldown; }
+  } else {
+    // 普攻：单体，按索敌规则第一个目标
+    const victim = victims[0];
     const snap = victim.snapshot!;
-    // 闪避（与单人战斗同公式：agi * 0.003，上限 0.3）
     if (rng.next() < Math.min((snap.agi || 0) * 0.003, 0.3)) {
       logs.push(`${victim.name} 闪避了 ${boss.name} 的攻击！`);
-      continue;
-    }
-    // 防御/魔防 + 防御姿态减半 + 词条减伤加成 + 玩家增益状态（岩壁术等 defBuff）
-    const defPct = ((snap.mods?.defPct || 0) as number) / 100;
-    const mdefPct = ((snap.mods?.mdefPct || 0) as number) / 100;
-    const pDefBuff = statusDataSum(snap, "defBuff");
-    let damage: number;
-    if (skill) {
-      const dmgStr = skill.damage || "atk*1";
-      const mult = parseFloat(dmgStr.split("*")[1]) || 1;
-      const isMag = dmgStr.includes("mag*");
-      const raw = (isMag ? bossMag : bossAtk) * mult;
-      const def = isMag ? snap.mdef * (1 + mdefPct) + pDefBuff : snap.def * (1 + defPct) + pDefBuff;
-      damage = Math.max(1, Math.floor(raw - def));
-      damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
-      if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
-      snap.hp = Math.max(0, snap.hp - damage);
-      logs.push(`${boss.name} 使用了 ${skill.name}，对 ${victim.name} 造成 ${damage} 点伤害！`);
-      // 技能附带异常（简化抗性：物抗/魔抗直接减概率）
-      if (skill.status && snap.hp > 0) {
-        const st = skill.status;
-        const resist = Math.min(((snap.con || 0) * 0.006) + ((snap.mods?.physRes || 0) as number) / 100, 0.6);
-        if (rng.next() < st.chance * (1 - resist)) {
-          snap.statuses = (snap.statuses || []).filter((x) => x.id !== st.id);
-          snap.statuses!.push({ id: st.id, name: st.id, kind: "physical", turns: st.turns ?? 2 });
-          logs.push(`${victim.name} 陷入「${st.id}」状态！`);
-        }
-      }
     } else {
-      const def = snap.def * (1 + defPct) + pDefBuff;
-      damage = Math.max(1, Math.floor(bossAtk - def));
+      const bossAtk = Math.max(1, boss.atk + statusDataSum(boss, "atkBuff"));
+      const defPct = ((snap.mods?.defPct || 0) as number) / 100;
+      const def = snap.def * (1 + defPct) + statusDataSum(snap, "defBuff");
+      let damage = Math.max(1, Math.floor(bossAtk - def));
       damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
       if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
       snap.hp = Math.max(0, snap.hp - damage);
       logs.push(`${boss.name} 对 ${victim.name} 造成 ${damage} 点伤害。`);
-    }
-    // 反伤词条
-    const reflect = (snap.mods?.reflect || 0) as number;
-    if (reflect > 0 && damage > 0) {
-      const refl = Math.floor(damage * reflect / 100);
-      if (refl > 0) {
-        boss.hp = Math.max(0, boss.hp - refl);
-        victim.damageDone += refl;
-        logs.push(`荆棘反伤：${boss.name} 受到 ${refl} 点反弹伤害！`);
+      const reflect = (snap.mods?.reflect || 0) as number;
+      if (reflect > 0 && damage > 0) {
+        const refl = Math.floor(damage * reflect / 100);
+        if (refl > 0) {
+          boss.hp = Math.max(0, boss.hp - refl);
+          victim.damageDone += refl;
+          logs.push(`荆棘反伤：${boss.name} 受到 ${refl} 点反弹伤害！`);
+        }
       }
     }
-    if (snap.hp <= 0 && victim.alive) {
-      victim.alive = false;
-      logs.push(`${victim.name} 倒下了！`);
+  }
+
+  // 阵亡判定（技能/普攻统一收尾）
+  for (const m of alive) {
+    if (m.snapshot!.hp <= 0 && m.alive) {
+      m.alive = false;
+      if ((hpBefore.get(m.snapshot!) || 0) > 0) logs.push(`${m.name} 倒下了！`);
     }
   }
   return logs;

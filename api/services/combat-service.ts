@@ -1,7 +1,8 @@
 // Turn-based Combat Service
 // All formulas and data loaded from config - NO hardcoding
 
-import { getElementMultiplier, rollDrops, getSkillById, getMonsterSkillById, getItemById, getItems } from "./config-service";
+import { getElementMultiplier, rollDrops, getSkillById, getMonsterSkillById, getEnemyById, getItemById, getItems } from "./config-service";
+import type { MonsterSkillDef, MonsterStatusEntry } from "./config-service";
 import { rollEquipmentInstance } from "./equipgen-service";
 
 // ═══ 异常状态 ═══
@@ -27,6 +28,7 @@ export const STATUS_DEFS: Record<string, { name: string; kind: "physical" | "men
   charm:     { name: "魅惑", kind: "mental" },
   curse:     { name: "诅咒", kind: "mental" },
   confusion: { name: "混乱", kind: "mental" },
+  idiocy:    { name: "痴愚", kind: "mental" },
 };
 
 export interface Combatant {
@@ -181,6 +183,174 @@ function tryApplyStatus(target: Combatant, statusId: string, chance: number, tur
     target.statuses.push({ id: statusId, name: def.name, kind: def.kind, turns });
   }
   logs.push(`${target.name} 陷入了${def.name}状态！${sourceName ? `（来自 ${sourceName}）` : ""}`);
+}
+
+/** 怪物技能单条状态判定：独立概率、抗性削减（resistDown）、抵抗转状态（onResist）、自定义 DoT（id="dot"）
+ *  返回 true = 本次判定命中（cascade 递进判定用） */
+function applyMonsterStatusEntry(
+  target: Combatant, entry: MonsterStatusEntry, caster: Combatant,
+  rng: SimpleRNG, logs: string[], sourceName: string,
+): boolean {
+  if (target.hp <= 0) return false;
+  // 自定义持续伤害（撕裂/诅咒侵蚀等，物理侵蚀抗性）
+  if (entry.id === "dot" && entry.dotDmg) {
+    const resist = Math.max(0, physResist(target) - (entry.resistDown || 0));
+    if (rng.next() >= entry.chance * (1 - resist)) return false;
+    const base = entry.dotDmg.includes("mag*") ? effMag(caster) : effAtk(caster);
+    const dotDmg = Math.max(1, Math.floor(base * parseFloat(entry.dotDmg.split("*")[1])));
+    const turns = entry.turns ?? 3;
+    const did = `dot_${sourceName}`;
+    target.statuses = (target.statuses || []).filter((s) => s.id !== did);
+    target.statuses.push({ id: did, name: entry.name || sourceName, kind: "physical", turns, data: { dotDmg } });
+    logs.push(`${target.name} 受到「${entry.name || sourceName}」侵蚀，每回合损失 ${dotDmg} 点生命，持续 ${turns} 回合！`);
+    return true;
+  }
+  const def = STATUS_DEFS[entry.id];
+  if (!def) return false;
+  const resist = Math.max(0, (def.kind === "physical" ? physResist(target) : magResist(target)) - (entry.resistDown || 0));
+  if (rng.next() < entry.chance * (1 - resist)) {
+    target.statuses = target.statuses || [];
+    const turns = entry.turns ?? 2;
+    const existing = target.statuses.find((s) => s.id === entry.id);
+    if (existing) existing.turns = Math.max(existing.turns, turns);
+    else target.statuses.push({ id: entry.id, name: def.name, kind: def.kind, turns });
+    logs.push(`${target.name} 陷入了${def.name}状态！（来自 ${sourceName}）`);
+    return true;
+  }
+  if (resist > 0.15) logs.push(`${target.name} 抵抗了${def.name}！`);
+  // 抵抗转状态（群星归一：魅惑被抵抗→诅咒）
+  if (entry.onResist && target.hp > 0) {
+    const rdef = STATUS_DEFS[entry.onResist.id];
+    if (rdef) {
+      target.statuses = target.statuses || [];
+      const existing = target.statuses.find((s) => s.id === entry.onResist!.id);
+      if (existing) existing.turns = Math.max(existing.turns, entry.onResist.turns);
+      else target.statuses.push({ id: entry.onResist.id, name: rdef.name, kind: rdef.kind, turns: entry.onResist.turns });
+      logs.push(`${target.name} 虽然抵抗了${def.name}，但仍被${rdef.name}侵蚀！`);
+      return true;
+    }
+  }
+  return false;
+}
+
+/** 怪物技能统一执行器（单人战斗与组队副本共用）：伤害/真实伤害/AOE/多状态判定/特殊机制
+ *  targets 由调用方按索敌规则选定（aoe 技能由调用方传全体存活目标）
+ *  allies 为目标方全体存活成员（门之引渡/假面蛊惑需要队友概念，单人传 undefined 安全降级）
+ *  onDamageToCaster：反伤等对自身造成的伤害回调（组队副本用于伤害归属统计） */
+export function execMonsterSkill(
+  enemy: Combatant, skill: MonsterSkillDef, targets: Combatant[],
+  rng: SimpleRNG, logs: string[],
+  allies?: Combatant[],
+  onDamageToCaster?: (amount: number, from: Combatant) => void,
+  damageTakenMult?: (target: Combatant) => number,
+): void {
+  for (const target of targets) {
+    if (target.hp <= 0) continue;
+    // 母神之拥等机制按「施放前已携带」判定，本次新挂上的不计
+    const hadBleedOrPoison = hasStatus(target, "bleed") || hasStatus(target, "poison");
+    if (skill.damage) {
+      let isMag = skill.damage.includes("mag*");
+      let mult = parseFloat(skill.damage.split("*")[1]) || 1;
+      if (skill.special === "chaos_bolt") {
+        isMag = rng.next() < 0.5;               // 随机物理/精神
+        mult = 0.8 + rng.next() * 0.5;          // 0.8~1.3 浮动
+      }
+      if (checkDodge(effAgi(target), rng)) {
+        logs.push(`${target.name} 闪避了 ${enemy.name} 的 ${skill.name}！`);
+      } else {
+        const def = skill.trueDamage ? 0 : (isMag ? effMdef(target) : effDef(target));
+        let damage = Math.max(1, Math.floor((isMag ? effMag(enemy) : effAtk(enemy)) * mult) - def);
+        damage = rollDamage(damage, rng);
+        if (damageTakenMult) damage = Math.max(1, Math.floor(damage * damageTakenMult(target)));
+        damage = applyPlayerDefense(target, damage, logs, rng, enemy.name);
+        if (damage > 0) {
+          target.hp = Math.max(0, target.hp - damage);
+          logs.push(`${enemy.name} 使用了 ${skill.name}，对 ${target.name} 造成 ${damage} 点${skill.trueDamage ? "真实" : ""}伤害！`);
+          // 反伤词条
+          const rm = modsOf(target);
+          if (rm.reflect) {
+            const refl = Math.floor(damage * (rm.reflect as number) / 100);
+            if (refl > 0) {
+              enemy.hp = Math.max(0, enemy.hp - refl);
+              logs.push(`荆棘反伤：${enemy.name} 受到 ${refl} 点反弹伤害！`);
+              onDamageToCaster?.(refl, target);
+              if (enemy.hp <= 0) logs.push(`${enemy.name} 被反弹击败了！`);
+            }
+          }
+          if (target.hp <= 0) logs.push(`${target.name} 倒下了！`);
+        }
+      }
+    }
+    if (target.hp <= 0) continue;
+
+    // ─── 多状态判定（cascade=递进：前一条未命中才判定下一条；chaos_bolt=随机抽一条）───
+    let entries: MonsterStatusEntry[] = skill.statuses || (skill.status ? [skill.status] : []);
+    if (skill.special === "chaos_bolt" && entries.length > 0) {
+      entries = [entries[Math.floor(rng.next() * entries.length)]];
+    }
+    for (const entry of entries) {
+      const applied = applyMonsterStatusEntry(target, entry, enemy, rng, logs, skill.name);
+      if (skill.cascade && applied) break;
+    }
+
+    // ─── 条件追加（窥见真理：目标已有恐惧→附加诅咒）───
+    if (skill.bonusStatus && hasStatus(target, skill.bonusStatus.requires)) {
+      applyMonsterStatusEntry(
+        target, { id: skill.bonusStatus.id, chance: 1, turns: skill.bonusStatus.turns },
+        enemy, rng, logs, skill.name,
+      );
+    }
+
+    // ─── 特殊机制 ───
+    switch (skill.special) {
+      case "spread_debuff": {
+        // 门之引渡：复制目标身上一个精神负面给随机队友（单人无队友则失效）
+        const mental = (target.statuses || []).filter((s) => s.kind === "mental" && !s.id.startsWith("buff_"));
+        const others = (allies || []).filter((a) => a !== target && a.hp > 0);
+        if (mental.length > 0 && others.length > 0) {
+          const picked = mental[Math.floor(rng.next() * mental.length)];
+          const dest = others[Math.floor(rng.next() * others.length)];
+          dest.statuses = (dest.statuses || []).filter((s) => s.id !== picked.id);
+          dest.statuses.push({ ...picked, data: picked.data ? { ...picked.data } : undefined });
+          logs.push(`${enemy.name} 打开了传送门：${target.name} 的「${picked.name}」被引渡到了 ${dest.name} 身上！`);
+        }
+        break;
+      }
+      case "charm_strike": {
+        // 假面蛊惑：魅惑成功时目标立刻普攻一名随机队友
+        if (hasStatus(target, "charm")) {
+          const others = (allies || []).filter((a) => a !== target && a.hp > 0);
+          if (others.length > 0) {
+            const dest = others[Math.floor(rng.next() * others.length)];
+            const dmg = Math.max(1, effAtk(target) - effDef(dest));
+            dest.hp = Math.max(0, dest.hp - dmg);
+            logs.push(`${target.name} 被魅惑所控，转身攻击了 ${dest.name}，造成 ${dmg} 点伤害！`);
+            if (dest.hp <= 0) logs.push(`${dest.name} 倒下了！`);
+          }
+        }
+        break;
+      }
+      case "refresh_dot": {
+        // 血肉畸变：刷新目标流血/中毒持续时间
+        let refreshed = false;
+        for (const s of target.statuses || []) {
+          if ((s.id === "bleed" || s.id === "poison") && s.turns < 3) { s.turns = 3; refreshed = true; }
+        }
+        if (refreshed) logs.push(`${target.name} 身上的流血/中毒被畸变之力重新激活了！`);
+        break;
+      }
+      case "embrace": {
+        // 母神之拥：施放前已带流血/中毒的目标追加诅咒侵蚀 DoT
+        if (hadBleedOrPoison) {
+          applyMonsterStatusEntry(
+            target, { id: "dot", name: "母神侵蚀", chance: 1, turns: 3, dotDmg: "mag*0.25" },
+            enemy, rng, logs, skill.name,
+          );
+        }
+        break;
+      }
+    }
+  }
 }
 
 /** 回合开始时的状态结算；返回 true = 本回合无法行动 */
@@ -394,8 +564,12 @@ export function resolveCombat(
           break;
         }
         case "skill": {
-          if (hasStatus(player, "silence")) {
-            logs.push("你处于沉默状态，无法施放技能！改为普通攻击。");
+          // 痴愚：50% 概率施放失败（精神系异常，吃意志抗性）
+          const idiocyProc = !hasStatus(player, "silence") && hasStatus(player, "idiocy") && rng.next() < 0.5;
+          if (hasStatus(player, "silence") || idiocyProc) {
+            logs.push(hasStatus(player, "silence")
+              ? "你处于沉默状态，无法施放技能！改为普通攻击。"
+              : "痴愚发作，你忘记了咒文！改为普通攻击。");
             const target = enemies.find((e) => (e.uid ?? e.id) === action.targetId && e.hp > 0);
             if (target) {
               if (checkDodge(effAgi(target), rng)) {
@@ -675,14 +849,48 @@ export function resolveCombat(
         continue;
       }
 
-      // 敌人技能：30% 概率使用（有配置时），否则普攻；已生效的自我增益不重复释放
+      // 怪物技能冷却递减（与玩家同机制）
+      if (enemy.cooldowns) {
+        for (const k of Object.keys(enemy.cooldowns)) {
+          enemy.cooldowns[k] = Math.max(0, enemy.cooldowns[k] - 1);
+          if (enemy.cooldowns[k] === 0) delete enemy.cooldowns[k];
+        }
+      }
+
+      // 光环：每回合自动结算微量伤害/状态判定（无名之笛等被动）
+      const aura = getEnemyById(enemy.id)?.aura;
+      if (aura && enemy.hp > 0) {
+        if (aura.damage) {
+          const isMag = aura.damage.includes("mag*");
+          const mult = parseFloat(aura.damage.split("*")[1]) || 0.2;
+          const aDmg = Math.max(1, Math.floor((isMag ? effMag(enemy) : effAtk(enemy)) * mult) - (isMag ? effMdef(player) : effDef(player)));
+          player.hp = Math.max(0, player.hp - aDmg);
+          logs.push(`${enemy.name} 的光环侵蚀着你，损失 ${aDmg} 点生命。`);
+          if (player.hp <= 0) {
+            logs.push("你被击败了...");
+            ended = true;
+            break;
+          }
+        }
+        if (aura.status) {
+          tryApplyStatus(player, aura.status.id, aura.status.chance, aura.status.turns ?? 1, rng, logs, enemy.name);
+        }
+      }
+
+      // 敌人技能：35% 概率使用（有配置时），否则普攻；冷却中/已生效的自我增益不可用
       const usableSkills = (enemy.skills || [])
         .map((sid) => getMonsterSkillById(sid))
         .filter((s): s is NonNullable<typeof s> => !!s)
+        .filter((s) => !s.cooldown || !(enemy.cooldowns?.[s.id] > 0))
         .filter((s) => !s.selfBuff || !hasStatus(enemy, `buff_${s.id}`));
-      const skill = usableSkills.length > 0 && rng.next() < 0.35
+      let skill = usableSkills.length > 0 && rng.next() < 0.35
         ? usableSkills[Math.floor(rng.next() * usableSkills.length)]
         : null;
+      // 痴愚：50% 概率技能施放失败，降为普攻
+      if (skill && hasStatus(enemy, "idiocy") && rng.next() < 0.5) {
+        logs.push(`${enemy.name} 因痴愚忘记了如何施放技能！`);
+        skill = null;
+      }
 
       if (skill?.selfBuff) {
         // 自我增益：按释放时实际属性折算为状态负载，持续若干回合
@@ -700,33 +908,17 @@ export function resolveCombat(
         if (sb.magBuffPct) parts.push(`魔力提升 ${Math.round(sb.magBuffPct * 100)}%`);
         if (sb.regenPct) parts.push(`每回合恢复 ${Math.round(sb.regenPct * 100)}% 生命`);
         logs.push(`${enemy.name} 使用了 ${skill.name}：${parts.join("、")}，持续 ${sb.turns} 回合！`);
+        if (skill.cooldown) {
+          enemy.cooldowns = enemy.cooldowns || {};
+          enemy.cooldowns[skill.id] = skill.cooldown;
+        }
       } else if (skill) {
-        // 技能伤害
-        let damage = 0;
-        const dmgStr = skill.damage || "atk*1";
-        if (dmgStr.includes("mag*")) {
-          damage = Math.floor((enemy.mag || 1) * parseFloat(dmgStr.split("*")[1])) - effMdef(player);
-        } else if (dmgStr.includes("atk*")) {
-          damage = Math.floor(effAtk(enemy) * parseFloat(dmgStr.split("*")[1])) - effDef(player);
-        }
-        damage = Math.max(1, rollDamage(damage, rng));
-        damage = applyPlayerDefense(player, damage, logs, rng, enemy.name);
-        if (damage <= 0) continue;
-        player.hp = Math.max(0, player.hp - damage);
-        logs.push(`${enemy.name} 使用了 ${skill.name}，对你造成 ${damage} 点伤害！`);
-        // 反伤词条
-        const rm1 = modsOf(player);
-        if (rm1.reflect) {
-          const refl = Math.floor(damage * (rm1.reflect as number) / 100);
-          if (refl > 0) {
-            enemy.hp = Math.max(0, enemy.hp - refl);
-            logs.push(`荆棘反伤：${enemy.name} 受到 ${refl} 点反弹伤害！`);
-            if (enemy.hp <= 0) logs.push(`${enemy.name} 被反弹击败了！`);
-          }
-        }
-        // 技能附带异常
-        if (skill.status && player.hp > 0) {
-          tryApplyStatus(player, skill.status.id, skill.status.chance, skill.status.turns ?? 2, rng, logs, enemy.name);
+        // 统一执行器：伤害/真实伤害/多状态判定/特殊机制（单人目标即玩家）
+        execMonsterSkill(enemy, skill, [player], rng, logs);
+        // 进入冷却
+        if (skill.cooldown) {
+          enemy.cooldowns = enemy.cooldowns || {};
+          enemy.cooldowns[skill.id] = skill.cooldown;
         }
       } else {
         if (checkDodge(effAgi(player), rng)) {

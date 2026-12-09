@@ -282,9 +282,38 @@ export interface DropItem {
 }
 
 // ─── Monster skills (怪物技能表，存于 monsters.json) ───
+/** 怪物技能的多状态判定条目：按 chance 独立判定，吃目标抗性（resistDown 削减抗性） */
+export interface MonsterStatusEntry {
+  id: string;               // STATUS_DEFS 中的状态 id；特殊值 "dot" 表示自定义持续伤害
+  chance: number;           // 基础命中概率（0-1）
+  turns?: number;
+  resistDown?: number;      // 本次判定削减目标抗性（如 0.2 = 抗性 -20%）
+  name?: string;            // id="dot" 时的自定义名称
+  dotDmg?: string;          // id="dot" 时的每回合伤害公式（如 "mag*0.3"）
+  onResist?: { id: string; turns: number };  // 被抵抗时改为附加的状态（如魅惑被抵抗→诅咒）
+}
+
 export interface MonsterSkillDef {
   id: string; name: string; damage?: string;
-  status?: { id: string; chance: number; turns?: number };
+  status?: { id: string; chance: number; turns?: number };   // 旧版单状态（兼容保留）
+  /** 多状态判定数组（新格式）；cascade=true 时前一条被抵抗才判定下一条（递进判定） */
+  statuses?: MonsterStatusEntry[];
+  cascade?: boolean;
+  /** 冷却回合数（怪物冷却与玩家同机制，每场战斗独立） */
+  cooldown?: number;
+  /** 群体技能：命中所有目标（组队副本覆盖副本级索敌规则） */
+  aoe?: boolean;
+  /** 真实伤害：无视防御/魔防（仍吃闪避） */
+  trueDamage?: boolean;
+  /** 条件追加：目标已带 requires 状态时，额外附加 id 状态 */
+  bonusStatus?: { requires: string; id: string; turns: number };
+  /** 特殊机制钩子（服务端代码实现）：
+   *  spread_debuff 门之引渡：复制目标一个精神负面给随机队友
+   *  charm_strike 假面蛊惑：魅惑成功时目标立刻普攻一名队友
+   *  refresh_dot  血肉畸变：刷新目标流血/中毒持续时间
+   *  embrace      母神之拥：目标带流血/中毒时追加诅咒侵蚀 DoT
+   *  chaos_bolt   混沌戏法：伤害随机物理/精神 0.8~1.3 倍浮动 */
+  special?: "spread_debuff" | "charm_strike" | "refresh_dot" | "embrace" | "chaos_bolt";
   /** 自我增益：释放后给自身挂 buff 状态（百分比按释放时实际属性折算），有 damage 字段时本字段不生效 */
   selfBuff?: {
     atkBuffPct?: number;   // 攻击力提升（按当前攻击力的百分比折算为固定值）
@@ -310,6 +339,8 @@ export function getEnemies() {
     id: string; family: string; name: string; baseLevel: number;
     isBoss?: boolean; phases?: number; baseStats: Record<string, number>;
     aiType: string; skills: string[]; element: string;
+    /** 光环：每回合开始时自动对敌方全体结算（微量伤害/状态判定） */
+    aura?: { damage?: string; status?: { id: string; chance: number; turns?: number } };
     dropTable?: DropItem[];
   }>};
   return data.enemies;

@@ -65730,7 +65730,8 @@ var STATUS_DEFS = {
   fear: { name: "\u6050\u60E7", kind: "mental" },
   charm: { name: "\u9B45\u60D1", kind: "mental" },
   curse: { name: "\u8BC5\u5492", kind: "mental" },
-  confusion: { name: "\u6DF7\u4E71", kind: "mental" }
+  confusion: { name: "\u6DF7\u4E71", kind: "mental" },
+  idiocy: { name: "\u75F4\u611A", kind: "mental" }
 };
 var SimpleRNG = class {
   seed;
@@ -65817,6 +65818,154 @@ function tryApplyStatus(target, statusId, chance, turns, rng, logs, sourceName =
     target.statuses.push({ id: statusId, name: def.name, kind: def.kind, turns });
   }
   logs.push(`${target.name} \u9677\u5165\u4E86${def.name}\u72B6\u6001\uFF01${sourceName ? `\uFF08\u6765\u81EA ${sourceName}\uFF09` : ""}`);
+}
+function applyMonsterStatusEntry(target, entry, caster, rng, logs, sourceName) {
+  if (target.hp <= 0) return false;
+  if (entry.id === "dot" && entry.dotDmg) {
+    const resist2 = Math.max(0, physResist(target) - (entry.resistDown || 0));
+    if (rng.next() >= entry.chance * (1 - resist2)) return false;
+    const base = entry.dotDmg.includes("mag*") ? effMag(caster) : effAtk(caster);
+    const dotDmg = Math.max(1, Math.floor(base * parseFloat(entry.dotDmg.split("*")[1])));
+    const turns = entry.turns ?? 3;
+    const did = `dot_${sourceName}`;
+    target.statuses = (target.statuses || []).filter((s) => s.id !== did);
+    target.statuses.push({ id: did, name: entry.name || sourceName, kind: "physical", turns, data: { dotDmg } });
+    logs.push(`${target.name} \u53D7\u5230\u300C${entry.name || sourceName}\u300D\u4FB5\u8680\uFF0C\u6BCF\u56DE\u5408\u635F\u5931 ${dotDmg} \u70B9\u751F\u547D\uFF0C\u6301\u7EED ${turns} \u56DE\u5408\uFF01`);
+    return true;
+  }
+  const def = STATUS_DEFS[entry.id];
+  if (!def) return false;
+  const resist = Math.max(0, (def.kind === "physical" ? physResist(target) : magResist(target)) - (entry.resistDown || 0));
+  if (rng.next() < entry.chance * (1 - resist)) {
+    target.statuses = target.statuses || [];
+    const turns = entry.turns ?? 2;
+    const existing = target.statuses.find((s) => s.id === entry.id);
+    if (existing) existing.turns = Math.max(existing.turns, turns);
+    else target.statuses.push({ id: entry.id, name: def.name, kind: def.kind, turns });
+    logs.push(`${target.name} \u9677\u5165\u4E86${def.name}\u72B6\u6001\uFF01\uFF08\u6765\u81EA ${sourceName}\uFF09`);
+    return true;
+  }
+  if (resist > 0.15) logs.push(`${target.name} \u62B5\u6297\u4E86${def.name}\uFF01`);
+  if (entry.onResist && target.hp > 0) {
+    const rdef = STATUS_DEFS[entry.onResist.id];
+    if (rdef) {
+      target.statuses = target.statuses || [];
+      const existing = target.statuses.find((s) => s.id === entry.onResist.id);
+      if (existing) existing.turns = Math.max(existing.turns, entry.onResist.turns);
+      else target.statuses.push({ id: entry.onResist.id, name: rdef.name, kind: rdef.kind, turns: entry.onResist.turns });
+      logs.push(`${target.name} \u867D\u7136\u62B5\u6297\u4E86${def.name}\uFF0C\u4F46\u4ECD\u88AB${rdef.name}\u4FB5\u8680\uFF01`);
+      return true;
+    }
+  }
+  return false;
+}
+function execMonsterSkill(enemy, skill, targets, rng, logs, allies, onDamageToCaster, damageTakenMult) {
+  for (const target of targets) {
+    if (target.hp <= 0) continue;
+    const hadBleedOrPoison = hasStatus(target, "bleed") || hasStatus(target, "poison");
+    if (skill.damage) {
+      let isMag = skill.damage.includes("mag*");
+      let mult = parseFloat(skill.damage.split("*")[1]) || 1;
+      if (skill.special === "chaos_bolt") {
+        isMag = rng.next() < 0.5;
+        mult = 0.8 + rng.next() * 0.5;
+      }
+      if (checkDodge(effAgi(target), rng)) {
+        logs.push(`${target.name} \u95EA\u907F\u4E86 ${enemy.name} \u7684 ${skill.name}\uFF01`);
+      } else {
+        const def = skill.trueDamage ? 0 : isMag ? effMdef(target) : effDef(target);
+        let damage = Math.max(1, Math.floor((isMag ? effMag(enemy) : effAtk(enemy)) * mult) - def);
+        damage = rollDamage(damage, rng);
+        if (damageTakenMult) damage = Math.max(1, Math.floor(damage * damageTakenMult(target)));
+        damage = applyPlayerDefense(target, damage, logs, rng, enemy.name);
+        if (damage > 0) {
+          target.hp = Math.max(0, target.hp - damage);
+          logs.push(`${enemy.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF0C\u5BF9 ${target.name} \u9020\u6210 ${damage} \u70B9${skill.trueDamage ? "\u771F\u5B9E" : ""}\u4F24\u5BB3\uFF01`);
+          const rm = modsOf(target);
+          if (rm.reflect) {
+            const refl = Math.floor(damage * rm.reflect / 100);
+            if (refl > 0) {
+              enemy.hp = Math.max(0, enemy.hp - refl);
+              logs.push(`\u8346\u68D8\u53CD\u4F24\uFF1A${enemy.name} \u53D7\u5230 ${refl} \u70B9\u53CD\u5F39\u4F24\u5BB3\uFF01`);
+              onDamageToCaster?.(refl, target);
+              if (enemy.hp <= 0) logs.push(`${enemy.name} \u88AB\u53CD\u5F39\u51FB\u8D25\u4E86\uFF01`);
+            }
+          }
+          if (target.hp <= 0) logs.push(`${target.name} \u5012\u4E0B\u4E86\uFF01`);
+        }
+      }
+    }
+    if (target.hp <= 0) continue;
+    let entries = skill.statuses || (skill.status ? [skill.status] : []);
+    if (skill.special === "chaos_bolt" && entries.length > 0) {
+      entries = [entries[Math.floor(rng.next() * entries.length)]];
+    }
+    for (const entry of entries) {
+      const applied = applyMonsterStatusEntry(target, entry, enemy, rng, logs, skill.name);
+      if (skill.cascade && applied) break;
+    }
+    if (skill.bonusStatus && hasStatus(target, skill.bonusStatus.requires)) {
+      applyMonsterStatusEntry(
+        target,
+        { id: skill.bonusStatus.id, chance: 1, turns: skill.bonusStatus.turns },
+        enemy,
+        rng,
+        logs,
+        skill.name
+      );
+    }
+    switch (skill.special) {
+      case "spread_debuff": {
+        const mental = (target.statuses || []).filter((s) => s.kind === "mental" && !s.id.startsWith("buff_"));
+        const others = (allies || []).filter((a) => a !== target && a.hp > 0);
+        if (mental.length > 0 && others.length > 0) {
+          const picked = mental[Math.floor(rng.next() * mental.length)];
+          const dest = others[Math.floor(rng.next() * others.length)];
+          dest.statuses = (dest.statuses || []).filter((s) => s.id !== picked.id);
+          dest.statuses.push({ ...picked, data: picked.data ? { ...picked.data } : void 0 });
+          logs.push(`${enemy.name} \u6253\u5F00\u4E86\u4F20\u9001\u95E8\uFF1A${target.name} \u7684\u300C${picked.name}\u300D\u88AB\u5F15\u6E21\u5230\u4E86 ${dest.name} \u8EAB\u4E0A\uFF01`);
+        }
+        break;
+      }
+      case "charm_strike": {
+        if (hasStatus(target, "charm")) {
+          const others = (allies || []).filter((a) => a !== target && a.hp > 0);
+          if (others.length > 0) {
+            const dest = others[Math.floor(rng.next() * others.length)];
+            const dmg = Math.max(1, effAtk(target) - effDef(dest));
+            dest.hp = Math.max(0, dest.hp - dmg);
+            logs.push(`${target.name} \u88AB\u9B45\u60D1\u6240\u63A7\uFF0C\u8F6C\u8EAB\u653B\u51FB\u4E86 ${dest.name}\uFF0C\u9020\u6210 ${dmg} \u70B9\u4F24\u5BB3\uFF01`);
+            if (dest.hp <= 0) logs.push(`${dest.name} \u5012\u4E0B\u4E86\uFF01`);
+          }
+        }
+        break;
+      }
+      case "refresh_dot": {
+        let refreshed = false;
+        for (const s of target.statuses || []) {
+          if ((s.id === "bleed" || s.id === "poison") && s.turns < 3) {
+            s.turns = 3;
+            refreshed = true;
+          }
+        }
+        if (refreshed) logs.push(`${target.name} \u8EAB\u4E0A\u7684\u6D41\u8840/\u4E2D\u6BD2\u88AB\u7578\u53D8\u4E4B\u529B\u91CD\u65B0\u6FC0\u6D3B\u4E86\uFF01`);
+        break;
+      }
+      case "embrace": {
+        if (hadBleedOrPoison) {
+          applyMonsterStatusEntry(
+            target,
+            { id: "dot", name: "\u6BCD\u795E\u4FB5\u8680", chance: 1, turns: 3, dotDmg: "mag*0.25" },
+            enemy,
+            rng,
+            logs,
+            skill.name
+          );
+        }
+        break;
+      }
+    }
+  }
 }
 function processStatuses(c, rng, logs, isPlayerSide) {
   if (!c.statuses || c.statuses.length === 0) return false;
@@ -65991,8 +66140,9 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
           break;
         }
         case "skill": {
-          if (hasStatus(player, "silence")) {
-            logs.push("\u4F60\u5904\u4E8E\u6C89\u9ED8\u72B6\u6001\uFF0C\u65E0\u6CD5\u65BD\u653E\u6280\u80FD\uFF01\u6539\u4E3A\u666E\u901A\u653B\u51FB\u3002");
+          const idiocyProc = !hasStatus(player, "silence") && hasStatus(player, "idiocy") && rng.next() < 0.5;
+          if (hasStatus(player, "silence") || idiocyProc) {
+            logs.push(hasStatus(player, "silence") ? "\u4F60\u5904\u4E8E\u6C89\u9ED8\u72B6\u6001\uFF0C\u65E0\u6CD5\u65BD\u653E\u6280\u80FD\uFF01\u6539\u4E3A\u666E\u901A\u653B\u51FB\u3002" : "\u75F4\u611A\u53D1\u4F5C\uFF0C\u4F60\u5FD8\u8BB0\u4E86\u5492\u6587\uFF01\u6539\u4E3A\u666E\u901A\u653B\u51FB\u3002");
             const target = enemies.find((e) => (e.uid ?? e.id) === action.targetId && e.hp > 0);
             if (target) {
               if (checkDodge(effAgi(target), rng)) {
@@ -66235,8 +66385,36 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
         if (enemy.hp <= 0) logs.push(`${enemy.name} \u88AB\u51FB\u8D25\u4E86\uFF01`);
         continue;
       }
-      const usableSkills = (enemy.skills || []).map((sid) => getMonsterSkillById(sid)).filter((s) => !!s).filter((s) => !s.selfBuff || !hasStatus(enemy, `buff_${s.id}`));
-      const skill = usableSkills.length > 0 && rng.next() < 0.35 ? usableSkills[Math.floor(rng.next() * usableSkills.length)] : null;
+      if (enemy.cooldowns) {
+        for (const k of Object.keys(enemy.cooldowns)) {
+          enemy.cooldowns[k] = Math.max(0, enemy.cooldowns[k] - 1);
+          if (enemy.cooldowns[k] === 0) delete enemy.cooldowns[k];
+        }
+      }
+      const aura = getEnemyById(enemy.id)?.aura;
+      if (aura && enemy.hp > 0) {
+        if (aura.damage) {
+          const isMag = aura.damage.includes("mag*");
+          const mult = parseFloat(aura.damage.split("*")[1]) || 0.2;
+          const aDmg = Math.max(1, Math.floor((isMag ? effMag(enemy) : effAtk(enemy)) * mult) - (isMag ? effMdef(player) : effDef(player)));
+          player.hp = Math.max(0, player.hp - aDmg);
+          logs.push(`${enemy.name} \u7684\u5149\u73AF\u4FB5\u8680\u7740\u4F60\uFF0C\u635F\u5931 ${aDmg} \u70B9\u751F\u547D\u3002`);
+          if (player.hp <= 0) {
+            logs.push("\u4F60\u88AB\u51FB\u8D25\u4E86...");
+            ended = true;
+            break;
+          }
+        }
+        if (aura.status) {
+          tryApplyStatus(player, aura.status.id, aura.status.chance, aura.status.turns ?? 1, rng, logs, enemy.name);
+        }
+      }
+      const usableSkills = (enemy.skills || []).map((sid) => getMonsterSkillById(sid)).filter((s) => !!s).filter((s) => !s.cooldown || !(enemy.cooldowns?.[s.id] > 0)).filter((s) => !s.selfBuff || !hasStatus(enemy, `buff_${s.id}`));
+      let skill = usableSkills.length > 0 && rng.next() < 0.35 ? usableSkills[Math.floor(rng.next() * usableSkills.length)] : null;
+      if (skill && hasStatus(enemy, "idiocy") && rng.next() < 0.5) {
+        logs.push(`${enemy.name} \u56E0\u75F4\u611A\u5FD8\u8BB0\u4E86\u5982\u4F55\u65BD\u653E\u6280\u80FD\uFF01`);
+        skill = null;
+      }
       if (skill?.selfBuff) {
         const sb = skill.selfBuff;
         const data = {};
@@ -66252,30 +66430,15 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
         if (sb.magBuffPct) parts.push(`\u9B54\u529B\u63D0\u5347 ${Math.round(sb.magBuffPct * 100)}%`);
         if (sb.regenPct) parts.push(`\u6BCF\u56DE\u5408\u6062\u590D ${Math.round(sb.regenPct * 100)}% \u751F\u547D`);
         logs.push(`${enemy.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF1A${parts.join("\u3001")}\uFF0C\u6301\u7EED ${sb.turns} \u56DE\u5408\uFF01`);
+        if (skill.cooldown) {
+          enemy.cooldowns = enemy.cooldowns || {};
+          enemy.cooldowns[skill.id] = skill.cooldown;
+        }
       } else if (skill) {
-        let damage = 0;
-        const dmgStr = skill.damage || "atk*1";
-        if (dmgStr.includes("mag*")) {
-          damage = Math.floor((enemy.mag || 1) * parseFloat(dmgStr.split("*")[1])) - effMdef(player);
-        } else if (dmgStr.includes("atk*")) {
-          damage = Math.floor(effAtk(enemy) * parseFloat(dmgStr.split("*")[1])) - effDef(player);
-        }
-        damage = Math.max(1, rollDamage(damage, rng));
-        damage = applyPlayerDefense(player, damage, logs, rng, enemy.name);
-        if (damage <= 0) continue;
-        player.hp = Math.max(0, player.hp - damage);
-        logs.push(`${enemy.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF0C\u5BF9\u4F60\u9020\u6210 ${damage} \u70B9\u4F24\u5BB3\uFF01`);
-        const rm1 = modsOf(player);
-        if (rm1.reflect) {
-          const refl = Math.floor(damage * rm1.reflect / 100);
-          if (refl > 0) {
-            enemy.hp = Math.max(0, enemy.hp - refl);
-            logs.push(`\u8346\u68D8\u53CD\u4F24\uFF1A${enemy.name} \u53D7\u5230 ${refl} \u70B9\u53CD\u5F39\u4F24\u5BB3\uFF01`);
-            if (enemy.hp <= 0) logs.push(`${enemy.name} \u88AB\u53CD\u5F39\u51FB\u8D25\u4E86\uFF01`);
-          }
-        }
-        if (skill.status && player.hp > 0) {
-          tryApplyStatus(player, skill.status.id, skill.status.chance, skill.status.turns ?? 2, rng, logs, enemy.name);
+        execMonsterSkill(enemy, skill, [player], rng, logs);
+        if (skill.cooldown) {
+          enemy.cooldowns = enemy.cooldowns || {};
+          enemy.cooldowns[skill.id] = skill.cooldown;
         }
       } else {
         if (checkDodge(effAgi(player), rng)) {
@@ -68485,25 +68648,49 @@ function bossTurn(room, dungeon, rng) {
   const logs = [];
   const targets = room.members.filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0).sort((a, b) => a.slot - b.slot);
   if (targets.length === 0) return logs;
-  let victims;
-  switch (dungeon.targetRule) {
-    case "front":
-      victims = [targets[0]];
-      break;
-    case "back":
-      victims = [targets[targets.length - 1]];
-      break;
-    case "random":
-      victims = [targets[Math.floor(rng.next() * targets.length)]];
-      break;
-    case "aoe":
-      victims = targets;
-      break;
-    default:
-      victims = [targets[0]];
+  if (boss.cooldowns) {
+    for (const k of Object.keys(boss.cooldowns)) {
+      boss.cooldowns[k] = Math.max(0, boss.cooldowns[k] - 1);
+      if (boss.cooldowns[k] === 0) delete boss.cooldowns[k];
+    }
   }
-  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x) => !!x).filter((x) => !x.selfBuff || !(boss.statuses || []).some((s) => s.id === `buff_${x.id}`));
-  const skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+  const aura = getEnemyById(boss.id)?.aura;
+  if (aura && boss.hp > 0) {
+    for (const m of targets) {
+      const snap = m.snapshot;
+      if (aura.damage) {
+        const isMag = aura.damage.includes("mag*");
+        const mult = parseFloat(aura.damage.split("*")[1]) || 0.2;
+        const defPct = (snap.mods?.defPct || 0) / 100;
+        const mdefPct = (snap.mods?.mdefPct || 0) / 100;
+        const def = isMag ? snap.mdef * (1 + mdefPct) : snap.def * (1 + defPct);
+        const aDmg = Math.max(1, Math.floor((isMag ? boss.mag || 1 : boss.atk) * mult) - def);
+        snap.hp = Math.max(0, snap.hp - aDmg);
+        logs.push(`${boss.name} \u7684\u5149\u73AF\u4FB5\u8680\u7740 ${m.name}\uFF0C\u635F\u5931 ${aDmg} \u70B9\u751F\u547D\u3002`);
+        if (snap.hp <= 0 && m.alive) {
+          m.alive = false;
+          logs.push(`${m.name} \u5012\u4E0B\u4E86\uFF01`);
+        }
+      }
+      if (aura.status && snap.hp > 0) {
+        const st = aura.status;
+        const resist = Math.min((snap.wil || 0) * 6e-3 + (snap.mods?.magRes || 0) / 100, 0.6);
+        if (rng.next() < st.chance * (1 - resist)) {
+          snap.statuses = (snap.statuses || []).filter((x) => x.id !== st.id);
+          snap.statuses.push({ id: st.id, name: st.id, kind: "mental", turns: st.turns ?? 1 });
+          logs.push(`${m.name} \u9677\u5165\u4E86\u300C${st.id}\u300D\u72B6\u6001\uFF01`);
+        }
+      }
+    }
+  }
+  const alive = room.members.filter((m) => m.alive && m.snapshot && m.snapshot.hp > 0).sort((a, b) => a.slot - b.slot);
+  if (alive.length === 0) return logs;
+  const usable = (boss.skills || []).map(getMonsterSkillById).filter((x) => !!x).filter((x) => !x.cooldown || !(boss.cooldowns?.[x.id] > 0)).filter((x) => !x.selfBuff || !(boss.statuses || []).some((s) => s.id === `buff_${x.id}`));
+  let skill = usable.length > 0 && rng.next() < 0.35 ? usable[Math.floor(rng.next() * usable.length)] : null;
+  if (skill && (boss.statuses || []).some((s) => s.id === "idiocy") && rng.next() < 0.5) {
+    logs.push(`${boss.name} \u56E0\u75F4\u611A\u5FD8\u8BB0\u4E86\u5982\u4F55\u65BD\u653E\u6280\u80FD\uFF01`);
+    skill = null;
+  }
   if (skill?.selfBuff) {
     const sb = skill.selfBuff;
     const data = {};
@@ -68519,60 +68706,84 @@ function bossTurn(room, dungeon, rng) {
     if (sb.magBuffPct) parts.push(`\u9B54\u529B\u63D0\u5347 ${Math.round(sb.magBuffPct * 100)}%`);
     if (sb.regenPct) parts.push(`\u6BCF\u56DE\u5408\u6062\u590D ${Math.round(sb.regenPct * 100)}% \u751F\u547D`);
     logs.push(`${boss.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF1A${parts.join("\u3001")}\uFF0C\u6301\u7EED ${sb.turns} \u56DE\u5408\uFF01`);
+    if (skill.cooldown) {
+      boss.cooldowns = boss.cooldowns || {};
+      boss.cooldowns[skill.id] = skill.cooldown;
+    }
     return logs;
   }
-  const bossAtk = Math.max(1, boss.atk + statusDataSum(boss, "atkBuff"));
-  const bossMag = Math.max(1, Math.floor((boss.mag || 1) * (1 + statusDataSum(boss, "magMult"))));
-  for (const victim of victims) {
+  let victims;
+  if (skill?.aoe) {
+    victims = alive;
+  } else {
+    switch (dungeon.targetRule) {
+      case "front":
+        victims = [alive[0]];
+        break;
+      case "back":
+        victims = [alive[alive.length - 1]];
+        break;
+      case "random":
+        victims = [alive[Math.floor(rng.next() * alive.length)]];
+        break;
+      case "aoe":
+        victims = alive;
+        break;
+      default:
+        victims = [alive[0]];
+    }
+  }
+  const victimOf = (snap) => alive.find((m) => m.snapshot === snap);
+  const onReflect = (amount, from) => {
+    const m = victimOf(from);
+    if (m) m.damageDone += amount;
+  };
+  const defendMult = (t2) => victimOf(t2)?.defending ? 0.5 : 1;
+  const hpBefore = new Map(alive.map((m) => [m.snapshot, m.snapshot.hp]));
+  if (skill) {
+    execMonsterSkill(
+      boss,
+      skill,
+      victims.map((v) => v.snapshot),
+      rng,
+      logs,
+      alive.map((m) => m.snapshot),
+      onReflect,
+      defendMult
+    );
+    if (skill.cooldown) {
+      boss.cooldowns = boss.cooldowns || {};
+      boss.cooldowns[skill.id] = skill.cooldown;
+    }
+  } else {
+    const victim = victims[0];
     const snap = victim.snapshot;
     if (rng.next() < Math.min((snap.agi || 0) * 3e-3, 0.3)) {
       logs.push(`${victim.name} \u95EA\u907F\u4E86 ${boss.name} \u7684\u653B\u51FB\uFF01`);
-      continue;
-    }
-    const defPct = (snap.mods?.defPct || 0) / 100;
-    const mdefPct = (snap.mods?.mdefPct || 0) / 100;
-    const pDefBuff = statusDataSum(snap, "defBuff");
-    let damage;
-    if (skill) {
-      const dmgStr = skill.damage || "atk*1";
-      const mult = parseFloat(dmgStr.split("*")[1]) || 1;
-      const isMag = dmgStr.includes("mag*");
-      const raw2 = (isMag ? bossMag : bossAtk) * mult;
-      const def = isMag ? snap.mdef * (1 + mdefPct) + pDefBuff : snap.def * (1 + defPct) + pDefBuff;
-      damage = Math.max(1, Math.floor(raw2 - def));
-      damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
-      if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
-      snap.hp = Math.max(0, snap.hp - damage);
-      logs.push(`${boss.name} \u4F7F\u7528\u4E86 ${skill.name}\uFF0C\u5BF9 ${victim.name} \u9020\u6210 ${damage} \u70B9\u4F24\u5BB3\uFF01`);
-      if (skill.status && snap.hp > 0) {
-        const st = skill.status;
-        const resist = Math.min((snap.con || 0) * 6e-3 + (snap.mods?.physRes || 0) / 100, 0.6);
-        if (rng.next() < st.chance * (1 - resist)) {
-          snap.statuses = (snap.statuses || []).filter((x) => x.id !== st.id);
-          snap.statuses.push({ id: st.id, name: st.id, kind: "physical", turns: st.turns ?? 2 });
-          logs.push(`${victim.name} \u9677\u5165\u300C${st.id}\u300D\u72B6\u6001\uFF01`);
-        }
-      }
     } else {
-      const def = snap.def * (1 + defPct) + pDefBuff;
-      damage = Math.max(1, Math.floor(bossAtk - def));
+      const bossAtk = Math.max(1, boss.atk + statusDataSum(boss, "atkBuff"));
+      const defPct = (snap.mods?.defPct || 0) / 100;
+      const def = snap.def * (1 + defPct) + statusDataSum(snap, "defBuff");
+      let damage = Math.max(1, Math.floor(bossAtk - def));
       damage = Math.floor(damage * (0.9 + rng.next() * 0.2));
       if (victim.defending) damage = Math.max(1, Math.floor(damage / 2));
       snap.hp = Math.max(0, snap.hp - damage);
       logs.push(`${boss.name} \u5BF9 ${victim.name} \u9020\u6210 ${damage} \u70B9\u4F24\u5BB3\u3002`);
-    }
-    const reflect = snap.mods?.reflect || 0;
-    if (reflect > 0 && damage > 0) {
-      const refl = Math.floor(damage * reflect / 100);
-      if (refl > 0) {
-        boss.hp = Math.max(0, boss.hp - refl);
-        victim.damageDone += refl;
-        logs.push(`\u8346\u68D8\u53CD\u4F24\uFF1A${boss.name} \u53D7\u5230 ${refl} \u70B9\u53CD\u5F39\u4F24\u5BB3\uFF01`);
+      const reflect = snap.mods?.reflect || 0;
+      if (reflect > 0 && damage > 0) {
+        const refl = Math.floor(damage * reflect / 100);
+        if (refl > 0) {
+          boss.hp = Math.max(0, boss.hp - refl);
+          victim.damageDone += refl;
+          logs.push(`\u8346\u68D8\u53CD\u4F24\uFF1A${boss.name} \u53D7\u5230 ${refl} \u70B9\u53CD\u5F39\u4F24\u5BB3\uFF01`);
+        }
       }
     }
-    if (snap.hp <= 0 && victim.alive) {
-      victim.alive = false;
-      logs.push(`${victim.name} \u5012\u4E0B\u4E86\uFF01`);
+  }
+  for (const m of alive) {
+    if (m.snapshot.hp <= 0 && m.alive) {
+      m.alive = false;
+      if ((hpBefore.get(m.snapshot) || 0) > 0) logs.push(`${m.name} \u5012\u4E0B\u4E86\uFF01`);
     }
   }
   return logs;

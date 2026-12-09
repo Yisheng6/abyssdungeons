@@ -1954,6 +1954,118 @@
         }
       ],
       "isBoss": true
+    },
+    {
+      "id": "boss_azathoth",
+      "name": "撒托斯·盲目痴愚之神",
+      "family": "outer_god",
+      "baseLevel": 20,
+      "isBoss": true,
+      "baseStats": {
+        "hp": 340,
+        "mp": 120,
+        "atk": 16,
+        "def": 14,
+        "mag": 22,
+        "mdef": 16,
+        "agi": 4,
+        "luk": 3
+      },
+      "aiType": "berserk",
+      "element": "void",
+      "skills": [
+        "chaos_dance",
+        "primal_dream",
+        "void_collapse"
+      ],
+      "aura": {
+        "damage": "mag*0.2",
+        "status": {
+          "id": "silence",
+          "chance": 0.2,
+          "turns": 1
+        }
+      },
+      "dropTable": []
+    },
+    {
+      "id": "boss_yog_sothoth",
+      "name": "犹格·索托斯·万物归一者",
+      "family": "outer_god",
+      "baseLevel": 35,
+      "isBoss": true,
+      "baseStats": {
+        "hp": 360,
+        "mp": 150,
+        "atk": 14,
+        "def": 15,
+        "mag": 26,
+        "mdef": 18,
+        "agi": 6,
+        "luk": 4
+      },
+      "aiType": "caster",
+      "element": "void",
+      "skills": [
+        "time_rift",
+        "behold_truth",
+        "gate_ferry",
+        "stars_align"
+      ],
+      "dropTable": []
+    },
+    {
+      "id": "boss_shub_niggurath",
+      "name": "莎布·尼古拉丝·黑山羊",
+      "family": "outer_god",
+      "baseLevel": 45,
+      "isBoss": true,
+      "baseStats": {
+        "hp": 420,
+        "mp": 100,
+        "atk": 24,
+        "def": 18,
+        "mag": 16,
+        "mdef": 14,
+        "agi": 3,
+        "luk": 3
+      },
+      "aiType": "berserk",
+      "element": "void",
+      "skills": [
+        "goat_spawn",
+        "flesh_tentacle",
+        "flesh_warp",
+        "mother_embrace"
+      ],
+      "dropTable": []
+    },
+    {
+      "id": "boss_nyarlathotep",
+      "name": "奈亚拉托提普·无貌之神",
+      "family": "outer_god",
+      "baseLevel": 60,
+      "isBoss": true,
+      "baseStats": {
+        "hp": 380,
+        "mp": 140,
+        "atk": 22,
+        "def": 16,
+        "mag": 24,
+        "mdef": 16,
+        "agi": 8,
+        "luk": 5
+      },
+      "aiType": "trickster",
+      "element": "void",
+      "skills": [
+        "void_whisper_m",
+        "mask_charm",
+        "shadow_slam",
+        "chaos_trick",
+        "faceless_horror"
+      ],
+      "dropTable": []
     }
   ],
   "globalDropPool": [
@@ -2609,6 +2721,339 @@
         "turns": 3
       },
       "desc": "蛛群反哺：每回合恢复3%生命，持续3回合"
+    },
+    {
+      "id": "chaos_dance",
+      "name": "混沌狂舞",
+      "damage": "mag*0.9",
+      "aoe": true,
+      "trueDamage": true,
+      "cooldown": 3,
+      "statuses": [
+        {
+          "id": "stun",
+          "chance": 0.35,
+          "turns": 1
+        },
+        {
+          "id": "confusion",
+          "chance": 0.3,
+          "turns": 2,
+          "resistDown": 0.2
+        },
+        {
+          "id": "idiocy",
+          "chance": 0.3,
+          "turns": 2,
+          "resistDown": 0.2
+        }
+      ],
+      "desc": "群体混沌真实伤害，眩晕+混乱+痴愚（抗性-20%）"
+    },
+    {
+      "id": "primal_dream",
+      "name": "原初幻梦",
+      "damage": "mag*0.7",
+      "aoe": true,
+      "cooldown": 2,
+      "statuses": [
+        {
+          "id": "curse",
+          "chance": 0.4,
+          "turns": 3
+        },
+        {
+          "id": "fear",
+          "chance": 0.25,
+          "turns": 2
+        },
+        {
+          "id": "dot",
+          "name": "撕裂",
+          "chance": 0.4,
+          "turns": 3,
+          "dotDmg": "mag*0.3"
+        }
+      ],
+      "desc": "群体精神伤害，诅咒+恐惧+撕裂DoT"
+    },
+    {
+      "id": "void_collapse",
+      "name": "虚无崩解",
+      "damage": "mag*1.6",
+      "aoe": true,
+      "trueDamage": true,
+      "cooldown": 6,
+      "statuses": [
+        {
+          "id": "cripple",
+          "chance": 0.5,
+          "turns": 2
+        },
+        {
+          "id": "idiocy",
+          "chance": 0.45,
+          "turns": 2
+        },
+        {
+          "id": "curse",
+          "chance": 0.45,
+          "turns": 3
+        }
+      ],
+      "desc": "【大招】高额混沌真实伤害，致残+痴愚+诅咒"
+    },
+    {
+      "id": "time_rift",
+      "name": "时空裂隙",
+      "damage": "mag*0.9",
+      "aoe": true,
+      "cooldown": 2,
+      "statuses": [
+        {
+          "id": "slow",
+          "chance": 0.45,
+          "turns": 2
+        },
+        {
+          "id": "silence",
+          "chance": 0.3,
+          "turns": 2
+        }
+      ],
+      "desc": "群体精神伤害，减速+沉默"
+    },
+    {
+      "id": "behold_truth",
+      "name": "窥见真理",
+      "damage": "mag*1.5",
+      "cooldown": 3,
+      "statuses": [
+        {
+          "id": "confusion",
+          "chance": 0.4,
+          "turns": 2
+        },
+        {
+          "id": "fear",
+          "chance": 0.35,
+          "turns": 2
+        }
+      ],
+      "bonusStatus": {
+        "requires": "fear",
+        "id": "curse",
+        "turns": 2
+      },
+      "desc": "单体高额精神伤害，混乱+恐惧；目标已有恐惧则附加诅咒"
+    },
+    {
+      "id": "gate_ferry",
+      "name": "门之引渡",
+      "damage": "mag*0.4",
+      "cooldown": 3,
+      "special": "spread_debuff",
+      "desc": "单体低精神伤害，复制目标一个精神负面传给随机队友"
+    },
+    {
+      "id": "stars_align",
+      "name": "群星归一",
+      "damage": "mag*1.4",
+      "aoe": true,
+      "cooldown": 5,
+      "statuses": [
+        {
+          "id": "charm",
+          "chance": 0.35,
+          "turns": 2,
+          "onResist": {
+            "id": "curse",
+            "turns": 3
+          }
+        }
+      ],
+      "desc": "【大招】群体精神伤害，魅惑；抵抗魅惑则改为诅咒"
+    },
+    {
+      "id": "goat_spawn",
+      "name": "黑山羊孳生",
+      "damage": "atk*0.9",
+      "aoe": true,
+      "cooldown": 2,
+      "statuses": [
+        {
+          "id": "poison",
+          "chance": 0.5,
+          "turns": 3
+        },
+        {
+          "id": "bleed",
+          "chance": 0.4,
+          "turns": 3
+        }
+      ],
+      "special": "embrace",
+      "desc": "群体物理腐蚀，中毒+流血；同时带流血/中毒者被幼崽撕咬（诅咒侵蚀）"
+    },
+    {
+      "id": "flesh_tentacle",
+      "name": "腐肉触须",
+      "damage": "atk*1.5",
+      "cooldown": 2,
+      "statuses": [
+        {
+          "id": "cripple",
+          "chance": 0.4,
+          "turns": 2
+        },
+        {
+          "id": "slow",
+          "chance": 0.3,
+          "turns": 2
+        }
+      ],
+      "desc": "单体高额物理伤害，致残+减速"
+    },
+    {
+      "id": "flesh_warp",
+      "name": "血肉畸变",
+      "damage": "atk*0.9",
+      "cooldown": 3,
+      "statuses": [
+        {
+          "id": "stun",
+          "chance": 0.25,
+          "turns": 1
+        }
+      ],
+      "special": "refresh_dot",
+      "desc": "单体物理伤害，眩晕；刷新目标流血/中毒持续时间"
+    },
+    {
+      "id": "mother_embrace",
+      "name": "母神之拥",
+      "damage": "atk*1.4",
+      "aoe": true,
+      "cooldown": 5,
+      "statuses": [
+        {
+          "id": "bleed",
+          "chance": 0.45,
+          "turns": 3
+        },
+        {
+          "id": "poison",
+          "chance": 0.35,
+          "turns": 3
+        }
+      ],
+      "special": "embrace",
+      "desc": "【大招】大范围腐蚀物理伤害，流血+中毒；带流血/中毒者追加诅咒侵蚀"
+    },
+    {
+      "id": "void_whisper_m",
+      "name": "虚空低语",
+      "damage": "mag*0.7",
+      "aoe": true,
+      "cooldown": 2,
+      "statuses": [
+        {
+          "id": "fear",
+          "chance": 0.4,
+          "turns": 2
+        },
+        {
+          "id": "curse",
+          "chance": 0.3,
+          "turns": 2
+        }
+      ],
+      "desc": "群体精神暗影伤害，恐惧+诅咒"
+    },
+    {
+      "id": "mask_charm",
+      "name": "假面蛊惑",
+      "damage": "mag*0.5",
+      "cooldown": 3,
+      "statuses": [
+        {
+          "id": "charm",
+          "chance": 0.4,
+          "turns": 2
+        }
+      ],
+      "special": "charm_strike",
+      "desc": "单体低精神伤害，魅惑成功则目标立刻普攻队友"
+    },
+    {
+      "id": "shadow_slam",
+      "name": "暗影猛击",
+      "damage": "atk*1.5",
+      "cooldown": 2,
+      "statuses": [
+        {
+          "id": "stun",
+          "chance": 0.3,
+          "turns": 1
+        },
+        {
+          "id": "silence",
+          "chance": 0.25,
+          "turns": 1
+        }
+      ],
+      "desc": "单体高额物理伤害，眩晕+沉默双压制"
+    },
+    {
+      "id": "chaos_trick",
+      "name": "混沌戏法",
+      "damage": "atk*1.0",
+      "cooldown": 1,
+      "special": "chaos_bolt",
+      "statuses": [
+        {
+          "id": "confusion",
+          "chance": 0.35,
+          "turns": 2
+        },
+        {
+          "id": "slow",
+          "chance": 0.4,
+          "turns": 2
+        },
+        {
+          "id": "silence",
+          "chance": 0.35,
+          "turns": 2
+        }
+      ],
+      "desc": "随机目标，伤害物理/精神0.8~1.3浮动，随机一条状态判定"
+    },
+    {
+      "id": "faceless_horror",
+      "name": "无貌之惊骇",
+      "damage": "mag*1.4",
+      "aoe": true,
+      "cooldown": 5,
+      "cascade": true,
+      "statuses": [
+        {
+          "id": "fear",
+          "chance": 0.4,
+          "turns": 2
+        },
+        {
+          "id": "confusion",
+          "chance": 0.4,
+          "turns": 2
+        },
+        {
+          "id": "curse",
+          "chance": 0.4,
+          "turns": 3
+        }
+      ],
+      "desc": "【大招】群体精神伤害，递进判定：恐惧→混乱→诅咒"
     }
   ]
 }

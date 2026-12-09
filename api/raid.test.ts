@@ -55,7 +55,7 @@ describe("组队副本", () => {
   });
 
   it("完整流程：建房→入队→换位→开打→回合推进→胜利结算", async () => {
-    const { roomId, inviteCode } = await createRoom("alice", "raid_golem");
+    const { roomId, inviteCode } = await createRoom("alice", "raid_azathoth");
     expect(inviteCode).toHaveLength(6);
 
     const join = await joinRoom("bob", inviteCode.toLowerCase()); // 邀请码不区分大小写
@@ -95,7 +95,7 @@ describe("组队副本", () => {
   }, 30000);
 
   it("约束校验：满员/重复入队/战斗中离队", async () => {
-    const { inviteCode } = await createRoom("alice", "raid_golem");
+    const { inviteCode } = await createRoom("alice", "raid_azathoth");
     await joinRoom("bob", inviteCode);
     await expect(joinRoom("bob", inviteCode)).resolves.toBeTruthy(); // 幂等返回
     await startRaid("alice");
@@ -104,7 +104,7 @@ describe("组队副本", () => {
   });
 
   it("副本配置加载", () => {
-    expect(getRaidDungeons().length).toBe(3);
-    expect(getRaidDungeon("raid_frost")?.targetRule).toBe("back");
+    expect(getRaidDungeons().length).toBe(4);
+    expect(getRaidDungeon("raid_yog")?.targetRule).toBe("random");
   });
 });
