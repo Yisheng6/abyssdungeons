@@ -44,6 +44,7 @@ interface RaidMember {
   actedRound: number;                     // 动作对应的回合号（防重复提交）
   snapshot?: Combatant;                   // 锁阵快照（战斗中实时 hp/mp/statuses/cooldowns）
   defending?: boolean;                    // 本回合防御姿态（伤害减半）
+  helper?: boolean;                       // 助战身份：次数耗尽后加入，有战斗无奖励、不扣次数
   result?: SettleResult;                  // 结算后写入，state 接口返回给本人
 }
 
@@ -227,8 +228,9 @@ export async function joinRoom(username: string, inviteCode: string): Promise<{ 
   if (!snap) throw new Error("NO_CHARACTER");
   if (snap.level < dungeon.minLevel) throw new Error(`等级不足，需要 Lv.${dungeon.minLevel}`);
 
+  // 次数耗尽仍可助战：正常参战，但胜利后无奖励、不扣次数
   const daily = await getRaidDaily(username);
-  if (daily.used >= daily.limit) throw new Error(`今日挑战次数已用完（${daily.used}/${daily.limit}），明天再来吧`);
+  const helper = daily.used >= daily.limit;
 
   const used = new Set(room.members.map((m) => m.slot));
   let slot = 1;
@@ -236,11 +238,11 @@ export async function joinRoom(username: string, inviteCode: string): Promise<{ 
 
   room.members.push({
     username, name: snap.player.name || username, level: snap.level,
-    slot, alive: true, damageDone: 0, actedRound: -1,
+    slot, alive: true, damageDone: 0, actedRound: -1, helper,
   });
   await storeRoom(room);
   await redis.setex(playerKey(username), ROOM_TTL, roomId);
-  await pushLog(roomId, 0, [`${snap.player.name || username} 加入了队伍（${slot} 号位）`]);
+  await pushLog(roomId, 0, [`${snap.player.name || username} 加入了队伍（${slot} 号位）${helper ? "（助战身份，无奖励）" : ""}`]);
   return { roomId, slot };
 }
 
@@ -645,7 +647,11 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
     const shareBonus = victory ? Math.min(0.5, Math.max(0, share - 1 / room.members.length) * 2) : 0;
     const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
     try {
-      // 掉落逐人独立 roll（个人掉落表 + 全局池，配置内置减半率），避免抢装备
+      if (m.helper) {
+        // 助战：无奖励（但保留结算画面，展示贡献）
+        m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 } as unknown as SettleResult;
+      } else {
+        // 掉落逐人独立 roll（个人掉落表 + 全局池，配置内置减半率），避免抢装备
       const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
       if (victory) {
         // 保底：配置中 chance>=100 的条目不受减半影响（外神专属素材必掉）
@@ -676,9 +682,10 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
         { victory, baseExp },
       );
       m.result = result || undefined;
+      }
     } catch { /* 单人结算失败不影响全队 */ }
-    // 胜利才扣当日共享次数
-    if (victory) await consumeRaidDaily(m.username).catch(() => {});
+    // 胜利才扣当日共享次数（助战不扣）
+    if (victory && !m.helper) await consumeRaidDaily(m.username).catch(() => {});
     // 保留玩家→房间映射 5 分钟，供客户端拉取结算画面；查看结果后由 leave 清理
     await getRedis().setex(playerKey(m.username), 300, room.id);
   }
@@ -688,7 +695,7 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
     victory
       ? `═══ 讨伐成功！奖励已发放（伤害占比越高奖励越多）═══`
       : `═══ 讨伐失败，获得了少量安慰奖励 ═══`,
-    ...room.members.map((m) => `${m.name} 总伤害 ${m.damageDone.toLocaleString()}（${Math.round(m.damageDone / totalDmg * 100)}%）`),
+    ...room.members.map((m) => `${m.name} 总伤害 ${m.damageDone.toLocaleString()}（${Math.round(m.damageDone / totalDmg * 100)}%）${m.helper ? "（助战，无奖励）" : ""}`),
   ]);
 }
 
@@ -701,7 +708,7 @@ export async function getRaidState(username: string, afterSeq: number): Promise<
   room?: {
     id: string; inviteCode: string; leader: string; dungeonId: string;
     status: string; round: number; victory?: boolean;
-    members: Array<{ username: string; name: string; level: number; slot: number; alive: boolean; isLeader: boolean }>;
+    members: Array<{ username: string; name: string; level: number; slot: number; alive: boolean; isLeader: boolean; helper: boolean }>;
     boss?: { name: string; hp: number; maxHp: number; statuses: unknown[] };
     formation: Array<{ slot: number; name: string; hp: number; maxHp: number; alive: boolean }>;
     myActionSubmitted: boolean; myAlive: boolean;
@@ -735,7 +742,7 @@ export async function getRaidState(username: string, afterSeq: number): Promise<
         .sort((a, b) => a.slot - b.slot)
         .map((m) => ({
           username: m.username, name: m.name, level: m.level, slot: m.slot,
-          alive: m.alive, isLeader: m.username === room.leader,
+          alive: m.alive, isLeader: m.username === room.leader, helper: !!m.helper,
         })),
       boss: room.boss ? {
         id: room.boss.id, name: room.boss.name, hp: room.boss.hp, maxHp: room.boss.maxHp,

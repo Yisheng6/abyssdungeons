@@ -108,6 +108,39 @@ describe("组队副本", () => {
     expect(getRaidDungeon("raid_yog")?.targetRule).toBe("random");
   });
 
+  it("助战模式：次数耗尽可加入别人队伍参战，胜利无奖励、不扣次数", async () => {
+    // bob 当日次数已用完（北京时间 2026-12-07，上限 2）
+    store.set("raid:daily:bob:2026-12-07", "2");
+
+    const { roomId, inviteCode } = await createRoom("alice", "raid_azathoth");
+    const join = await joinRoom("bob", inviteCode);
+    expect(join.slot).toBe(2);
+
+    // 状态视图里 bob 标记为助战
+    let st = await getRaidState("alice", 0);
+    expect(st.room?.members.find((m) => m.username === "bob")?.helper).toBe(true);
+
+    await startRaid("alice");
+    for (let i = 0; i < 80; i++) {
+      vi.setSystemTime(Date.now() + 3100);
+      await maybeAdvanceRound(roomId);
+      const cur = await getRaidState("alice", 0);
+      if (cur.room?.status === "settled") break;
+      await submitAction("alice", { type: "attack" }).catch(() => undefined);
+      await submitAction("bob", { type: "attack" }).catch(() => undefined);
+    }
+    st = await getRaidState("alice", 0);
+    expect(st.room?.victory).toBe(true);
+
+    // alice 正常拿奖励并扣次数；bob 助战零奖励、次数不变
+    expect((st.room?.members.find((m) => m.username === "alice") as never as { helper: boolean }).helper).toBe(false);
+    expect((await getRaidDaily("alice")).used).toBe(1);
+    expect((await getRaidDaily("bob")).used).toBe(2);
+    const stBob = await getRaidState("bob", 0);
+    expect(stBob.room?.result?.exp).toBe(0);
+    expect(stBob.room?.result?.items).toHaveLength(0);
+  }, 60000);
+
   it("每日共享次数：胜利扣次数、四副本互通、达到上限后无法创建", async () => {
     const runRaid = async (dungeonId: string) => {
       const { roomId, inviteCode } = await createRoom("alice", dungeonId);

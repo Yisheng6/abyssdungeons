@@ -68557,7 +68557,7 @@ async function joinRoom(username, inviteCode) {
   if (!snap) throw new Error("NO_CHARACTER");
   if (snap.level < dungeon.minLevel) throw new Error(`\u7B49\u7EA7\u4E0D\u8DB3\uFF0C\u9700\u8981 Lv.${dungeon.minLevel}`);
   const daily = await getRaidDaily(username);
-  if (daily.used >= daily.limit) throw new Error(`\u4ECA\u65E5\u6311\u6218\u6B21\u6570\u5DF2\u7528\u5B8C\uFF08${daily.used}/${daily.limit}\uFF09\uFF0C\u660E\u5929\u518D\u6765\u5427`);
+  const helper = daily.used >= daily.limit;
   const used = new Set(room.members.map((m) => m.slot));
   let slot = 1;
   while (used.has(slot)) slot++;
@@ -68568,11 +68568,12 @@ async function joinRoom(username, inviteCode) {
     slot,
     alive: true,
     damageDone: 0,
-    actedRound: -1
+    actedRound: -1,
+    helper
   });
   await storeRoom(room);
   await redis2.setex(playerKey(username), ROOM_TTL, roomId);
-  await pushLog(roomId, 0, [`${snap.player.name || username} \u52A0\u5165\u4E86\u961F\u4F0D\uFF08${slot} \u53F7\u4F4D\uFF09`]);
+  await pushLog(roomId, 0, [`${snap.player.name || username} \u52A0\u5165\u4E86\u961F\u4F0D\uFF08${slot} \u53F7\u4F4D\uFF09${helper ? "\uFF08\u52A9\u6218\u8EAB\u4EFD\uFF0C\u65E0\u5956\u52B1\uFF09" : ""}`]);
   return { roomId, slot };
 }
 async function leaveRoom(username) {
@@ -68938,46 +68939,50 @@ async function settle(room, victory) {
     const shareBonus = victory ? Math.min(0.5, Math.max(0, share - 1 / room.members.length) * 2) : 0;
     const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
     try {
-      const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
-      if (victory) {
-        const enemyDef = getEnemyById(boss.id);
-        for (const dt of enemyDef?.dropTable || []) {
-          if (dt.chance >= 100 && !drops.some((x) => x.itemId === dt.itemId)) {
-            drops.push({
-              itemId: dt.itemId,
-              name: dt.name,
-              type: dt.type,
-              quantity: dt.quantityMin + Math.floor(Math.random() * (dt.quantityMax - dt.quantityMin + 1)),
-              quality: dt.quality
-            });
+      if (m.helper) {
+        m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 };
+      } else {
+        const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
+        if (victory) {
+          const enemyDef = getEnemyById(boss.id);
+          for (const dt of enemyDef?.dropTable || []) {
+            if (dt.chance >= 100 && !drops.some((x) => x.itemId === dt.itemId)) {
+              drops.push({
+                itemId: dt.itemId,
+                name: dt.name,
+                type: dt.type,
+                quantity: dt.quantityMin + Math.floor(Math.random() * (dt.quantityMax - dt.quantityMin + 1)),
+                quality: dt.quality
+              });
+            }
           }
         }
+        const rolled = drops.map((d) => rollEquipmentDrop(d, Math.random));
+        if (victory) {
+          const tier = dungeon.layer >= 270 ? 9 : dungeon.layer >= 220 ? 8 : dungeon.layer >= 135 ? 7 : 6;
+          rolled.push(rollEquipmentDrop(
+            { itemId: `equipment:${tier}`, name: "\u88C5\u5907", type: "equipment", quantity: 1, quality: "rare" },
+            Math.random
+          ));
+        }
+        const result = await settleBattle(
+          m.username,
+          { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
+          rolled,
+          { victory, baseExp }
+        );
+        m.result = result || void 0;
       }
-      const rolled = drops.map((d) => rollEquipmentDrop(d, Math.random));
-      if (victory) {
-        const tier = dungeon.layer >= 270 ? 9 : dungeon.layer >= 220 ? 8 : dungeon.layer >= 135 ? 7 : 6;
-        rolled.push(rollEquipmentDrop(
-          { itemId: `equipment:${tier}`, name: "\u88C5\u5907", type: "equipment", quantity: 1, quality: "rare" },
-          Math.random
-        ));
-      }
-      const result = await settleBattle(
-        m.username,
-        { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
-        rolled,
-        { victory, baseExp }
-      );
-      m.result = result || void 0;
     } catch {
     }
-    if (victory) await consumeRaidDaily(m.username).catch(() => {
+    if (victory && !m.helper) await consumeRaidDaily(m.username).catch(() => {
     });
     await getRedis().setex(playerKey(m.username), 300, room.id);
   }
   await storeRoom(room);
   await pushLog(room.id, room.round, [
     victory ? `\u2550\u2550\u2550 \u8BA8\u4F10\u6210\u529F\uFF01\u5956\u52B1\u5DF2\u53D1\u653E\uFF08\u4F24\u5BB3\u5360\u6BD4\u8D8A\u9AD8\u5956\u52B1\u8D8A\u591A\uFF09\u2550\u2550\u2550` : `\u2550\u2550\u2550 \u8BA8\u4F10\u5931\u8D25\uFF0C\u83B7\u5F97\u4E86\u5C11\u91CF\u5B89\u6170\u5956\u52B1 \u2550\u2550\u2550`,
-    ...room.members.map((m) => `${m.name} \u603B\u4F24\u5BB3 ${m.damageDone.toLocaleString()}\uFF08${Math.round(m.damageDone / totalDmg * 100)}%\uFF09`)
+    ...room.members.map((m) => `${m.name} \u603B\u4F24\u5BB3 ${m.damageDone.toLocaleString()}\uFF08${Math.round(m.damageDone / totalDmg * 100)}%\uFF09${m.helper ? "\uFF08\u52A9\u6218\uFF0C\u65E0\u5956\u52B1\uFF09" : ""}`)
   ]);
 }
 async function getRaidState(username, afterSeq) {
@@ -69013,7 +69018,8 @@ async function getRaidState(username, afterSeq) {
         level: m.level,
         slot: m.slot,
         alive: m.alive,
-        isLeader: m.username === room.leader
+        isLeader: m.username === room.leader,
+        helper: !!m.helper
       })),
       boss: room.boss ? {
         id: room.boss.id,
@@ -77731,4 +77737,87 @@ long/umd/index.js:
    *
    *     http://www.apache.org/licenses/LICENSE-2.0
    *
-   * Unless require
+   * Unless required by applicable law or agreed to in writing, software
+   * distributed under the License is distributed on an "AS IS" BASIS,
+   * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   * See the License for the specific language governing permissions and
+   * limitations under the License.
+   *
+   * SPDX-License-Identifier: Apache-2.0
+   *)
+
+negotiator/index.js:
+  (*!
+   * negotiator
+   * Copyright(c) 2012 Federico Romero
+   * Copyright(c) 2012-2014 Isaac Z. Schlueter
+   * Copyright(c) 2015 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+mime-db/index.js:
+  (*!
+   * mime-db
+   * Copyright(c) 2014 Jonathan Ong
+   * Copyright(c) 2015-2022 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+mime-types/index.js:
+  (*!
+   * mime-types
+   * Copyright(c) 2014 Jonathan Ong
+   * Copyright(c) 2015 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+accepts/index.js:
+  (*!
+   * accepts
+   * Copyright(c) 2014 Jonathan Ong
+   * Copyright(c) 2015 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+base64id/lib/base64id.js:
+  (*!
+   * base64id v0.1.0
+   *)
+
+engine.io/build/parser-v3/utf8.js:
+  (*! https://mths.be/utf8js v2.1.2 by @mathias *)
+
+cookie/index.js:
+  (*!
+   * cookie
+   * Copyright(c) 2012-2014 Roman Shtylman
+   * Copyright(c) 2015 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+object-assign/index.js:
+  (*
+  object-assign
+  (c) Sindre Sorhus
+  @license MIT
+  *)
+
+vary/index.js:
+  (*!
+   * vary
+   * Copyright(c) 2014-2017 Douglas Christopher Wilson
+   * MIT Licensed
+   *)
+
+@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
+  (* istanbul ignore if -- @preserve *)
+  (*!
+  * is-plain-object <https://github.com/jonschlinkert/is-plain-object>
+  *
+  * Copyright (c) 2014-2017, Jon Schlinkert.
+  * Released under the MIT License.
+  *)
+
+@trpc/server/dist/resolveResponse-CdASWfAV.mjs:
+  (* istanbul ignore if -- @preserve *)
+*/

@@ -283,6 +283,8 @@ const EN: Record<string, string> = {
   '今日挑战次数': 'Daily Attempts',
   '今日次数已用完': 'No attempts left today',
   '（全部副本共享，等阶≥6 +1 次）': '(shared across all raids, +1 at Tier 6)',
+  '助战': 'Helper',
+  '创建队伍后把邀请码发给朋友；全程自动战斗，每 3 秒结算一回合。次数用完后仍可以助战身份加入朋友的队伍，助战无奖励、不扣次数。': 'Share the invite code with friends. Fully auto battle, one round per 3s. Out of attempts? You can still join as a helper — no rewards, no attempt consumed.',
   '每日': 'Daily',
   '次': 'times',
   '索敌规则': 'Targeting',

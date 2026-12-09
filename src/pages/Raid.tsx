@@ -125,7 +125,7 @@ export default function Raid() {
             />
             <button
               onClick={() => { setError(''); joinMut.mutate({ token, inviteCode: inviteInput.trim() }) }}
-              disabled={inviteInput.trim().length !== 6 || joinMut.isPending || (!!daily && daily.used >= daily.limit)}
+              disabled={inviteInput.trim().length !== 6 || joinMut.isPending}
               className="game-btn-primary px-4 py-1.5 text-xs disabled:opacity-50">
               {t('加入')}
             </button>
@@ -159,7 +159,7 @@ export default function Raid() {
 
         {error && <div className="text-xs" style={{ color: 'var(--danger)' }}>{error}</div>}
         <div className="py-4 text-center text-[10px]" style={{ color: 'var(--text-muted)' }}>
-          {t('创建队伍后把邀请码发给朋友；全程自动战斗，每 3 秒结算一回合。')}
+          {t('创建队伍后把邀请码发给朋友；全程自动战斗，每 3 秒结算一回合。次数用完后仍可以助战身份加入朋友的队伍，助战无奖励、不扣次数。')}
         </div>
       </div>
     )
@@ -222,6 +222,7 @@ export default function Raid() {
                       <span className="font-bold">{m.name}</span>
                       <span style={{ color: 'var(--text-muted)' }}>Lv.{m.level}</span>
                       {m.isLeader && <span className="rounded px-1 text-[9px] font-bold" style={{ backgroundColor: 'var(--accent)', color: '#fff' }}>{t('队长')}</span>}
+                      {m.helper && <span className="rounded px-1 text-[9px] font-bold" style={{ backgroundColor: 'rgba(201,168,76,0.2)', color: '#C9A84C' }}>{t('助战')}</span>}
                     </>
                   ) : (
                     <span>{t('（空位）')}</span>
