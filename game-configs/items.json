@@ -1330,10 +1330,18 @@
      }
     },
     {
+     "pieces": 3,
+     "stats": {
+      "lifesteal": 8,
+      "physRes": 10
+     }
+    },
+    {
      "pieces": 5,
      "stats": {
       "atk": 1081,
-      "luk": 403
+      "atkPct": 10,
+      "critDmg": 25
      }
     }
    ]
@@ -1417,10 +1425,18 @@
      }
     },
     {
+     "pieces": 3,
+     "stats": {
+      "elemDmg": 12,
+      "magRes": 10
+     }
+    },
+    {
      "pieces": 5,
      "stats": {
       "mag": 1081,
-      "luk": 403
+      "magPct": 10,
+      "critRate": 8
      }
     }
    ]
@@ -1504,10 +1520,18 @@
      }
     },
     {
+     "pieces": 3,
+     "stats": {
+      "critRate": 10,
+      "critDmg": 20
+     }
+    },
+    {
      "pieces": 5,
      "stats": {
       "atk": 1081,
-      "luk": 403
+      "atkPct": 10,
+      "comboRate": 10
      }
     }
    ]
@@ -1591,10 +1615,18 @@
      }
     },
     {
+     "pieces": 3,
+     "stats": {
+      "comboRate": 12,
+      "critRate": 6
+     }
+    },
+    {
      "pieces": 5,
      "stats": {
       "atk": 1081,
-      "luk": 403
+      "atkPct": 10,
+      "elemDmg": 8
      }
     }
    ]
@@ -1678,10 +1710,18 @@
      }
     },
     {
+     "pieces": 3,
+     "stats": {
+      "physRes": 12,
+      "magRes": 12
+     }
+    },
+    {
      "pieces": 5,
      "stats": {
       "mag": 1081,
-      "luk": 403
+      "magPct": 10,
+      "hp": 2702
      }
     }
    ]
@@ -1765,10 +1805,18 @@
      }
     },
     {
+     "pieces": 3,
+     "stats": {
+      "lifesteal": 10,
+      "elemDmg": 8
+     }
+    },
+    {
      "pieces": 5,
      "stats": {
       "mag": 1081,
-      "luk": 403
+      "magPct": 10,
+      "critDmg": 20
      }
     }
    ]
