@@ -7,6 +7,7 @@ import { loadState, writeState } from "../services/char-state-service";
 import { logOp } from "../services/oplog-service";
 import * as ops from "../services/char-ops-service";
 import { claimLootVoucher } from "../services/loot-voucher-service";
+import { getForgeConfig } from "../services/config-service";
 
 async function auth(token: string): Promise<string> {
   try {
@@ -82,6 +83,18 @@ export const charRouter = createRouter({
   unsocketGem: publicQuery
     .input(z.object({ token: z.string(), uid: z.string().max(64), gemIndex: z.number().int().min(0).max(5) }))
     .mutation(({ input }) => run(input.token, "unsocketGem", (s) => ops.opUnsocketGem(s as never, input.uid, input.gemIndex))),
+
+  forgeAdvance: publicQuery
+    .input(z.object({ token: z.string(), uid: z.string().max(64) }))
+    .mutation(({ input }) => run(input.token, "forgeAdvance", (s) => ops.opForgeAdvance(s as never, input.uid))),
+
+  godExchange: publicQuery
+    .input(z.object({ token: z.string(), itemId: z.string().max(64) }))
+    .mutation(({ input }) => run(input.token, "godExchange", (s) => ops.opGodExchange(s as never, input.itemId))),
+
+  forgeInfo: publicQuery
+    .input(z.object({ token: z.string().optional() }))
+    .query(() => getForgeConfig()),
 
   // ─── 成长 ───
   advanceTier: publicQuery

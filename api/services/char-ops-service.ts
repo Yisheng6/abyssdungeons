@@ -1,7 +1,8 @@
 // 角色操作服务：所有改动角色数据的操作唯一实现（服务端权威）
 // 客户端页面一律通过 char.* 接口调用；操作后由 applyRecompute 重算属性
 import { randomBytes } from "crypto";
-import { getItemById, getSkillById, getClassById, getTierRules } from "./config-service";
+import { getItemById, getSkillById, getClassById, getTierRules, getItems, getForgeConfig } from "./config-service";
+import { rollEquipmentInstance } from "./equipgen-service";
 import {
   applyRecompute, gainExp, recomputePlayer, effectiveStats, equipReqLevel, getExpNeed,
 } from "./character-service";
@@ -624,4 +625,102 @@ export function opUpdateSettings(s: PersistedState, patch: Record<string, unknow
   }
   s.settings = out;
   return ok('ok');
+}
+
+// ═══ 外神锻造 ═══
+/** 统计背包中多种材料的总数量 */
+function countByIds(inv: any[], ids: string[]): number {
+  return inv.filter((i) => ids.includes(i.id)).reduce((n, i) => n + i.quantity, 0);
+}
+
+/** 从背包中按 id 列表贪心扣除总量 count 的材料 */
+function removeByIds(inv: any[], ids: string[], count: number): { ok: boolean; inventory: any[] } {
+  if (countByIds(inv, ids) < count) return { ok: false, inventory: inv };
+  let left = count;
+  const out = inv.map((i) => {
+    if (!ids.includes(i.id) || left <= 0) return i;
+    const take = Math.min(i.quantity, left);
+    left -= take;
+    return { ...i, quantity: i.quantity - take };
+  }).filter((i) => i.quantity > 0);
+  return { ok: true, inventory: out };
+}
+
+/** 9 阶模板挑选：同部位，优先当前职业套装，其次无职业限制的散件 */
+function pickTier9Template(slot: string, classId: string): any | undefined {
+  const pool = getItems().filter((i: any) => i.type === 'equipment' && i.setTier === 9 && i.slot === slot);
+  if (!pool.length) return undefined;
+  const cls = pool.filter((i: any) => i.classId === classId);
+  const neutral = pool.filter((i: any) => !i.classId);
+  const candidates = cls.length ? cls : neutral.length ? neutral : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+/** 把 9 阶模板实例化为随机装备并放入背包 */
+function grantTier9(s: PersistedState, tpl: any): string {
+  const rolled = rollEquipmentInstance(tpl, Math.random);
+  const item = {
+    uid: serverUid('forge'), id: tpl.id, name: rolled.displayName, type: 'equipment',
+    slot: tpl.slot, quality: rolled.quality, quantity: 1,
+    desc: tpl.desc || tpl.name,
+    stats: rolled.stats, affixes: rolled.affixes,
+    setId: tpl.setId, setTier: tpl.setTier, value: tpl.value,
+  };
+  s.inventory = addItemToInventory(s.inventory || [], item);
+  return rolled.displayName;
+}
+
+/** 外神进阶锻造：1 件 8 阶装备 + 外神传说素材×N + 金币 → 同部位 9 阶随机装备 */
+export function opForgeAdvance(s: PersistedState, itemUid: string): OpResult {
+  const p = requirePlayer(s); if (!p) return fail('请先创建角色');
+  const cfg = getForgeConfig().advance;
+  const { item, invIdx, equipSlot } = findEquipmentAnywhere(s, itemUid);
+  if (!item) return fail('装备不存在');
+  if (item.type !== 'equipment') return fail('只能选择装备');
+  if ((item.setTier || 0) !== cfg.inputTier) return fail(`需要一件 ${cfg.inputTier} 阶装备作为胚子`);
+
+  let inv = s.inventory || [];
+  const have = countByIds(inv, cfg.matIds);
+  if (have < cfg.matCount) return fail(`外神传说素材不足（需要 ${cfg.matCount}，现有 ${have}）`);
+  if ((p.gold || 0) < cfg.gold) return fail(`金币不足（需要 ${cfg.gold}）`);
+
+  const tpl = pickTier9Template(item.slot, p.classId || s.activeClassId);
+  if (!tpl) return fail('该部位没有可锻造的 9 阶装备');
+
+  const r = removeByIds(inv, cfg.matIds, cfg.matCount); inv = r.inventory;
+  // 移除胚子装备
+  if (invIdx >= 0) inv = inv.filter((i) => i.uid !== itemUid);
+  if (equipSlot) s.equipment = { ...(s.equipment || {}), [equipSlot]: null };
+  s.inventory = inv;
+  p.gold -= cfg.gold;
+
+  const name = grantTier9(s, tpl);
+  applyRecompute(p, s.equipment || {}, s.talents);
+  syncClassSave(s);
+  return ok(`外神的低语在炉火中回响……锻造成功，获得 ${name}！`);
+}
+
+/** 外神套装兑换：传说素材×N + 史诗素材×M + 金币 → 指定 9 阶装备 */
+export function opGodExchange(s: PersistedState, itemId: string): OpResult {
+  const p = requirePlayer(s); if (!p) return fail('请先创建角色');
+  const cfg = getForgeConfig().exchange;
+  const tpl: any = getItemById(itemId);
+  if (!tpl || tpl.type !== 'equipment' || (tpl.setTier || 0) !== cfg.outputTier) return fail('只能兑换 9 阶装备');
+
+  let inv = s.inventory || [];
+  const haveL = countByIds(inv, cfg.legendary.ids);
+  if (haveL < cfg.legendary.count) return fail(`外神传说素材不足（需要 ${cfg.legendary.count}，现有 ${haveL}）`);
+  const haveE = countByIds(inv, cfg.epic.ids);
+  if (haveE < cfg.epic.count) return fail(`外神史诗素材不足（需要 ${cfg.epic.count}，现有 ${haveE}）`);
+  if ((p.gold || 0) < cfg.gold) return fail(`金币不足（需要 ${cfg.gold}）`);
+
+  let r = removeByIds(inv, cfg.legendary.ids, cfg.legendary.count); inv = r.inventory;
+  r = removeByIds(inv, cfg.epic.ids, cfg.epic.count); inv = r.inventory;
+  s.inventory = inv;
+  p.gold -= cfg.gold;
+
+  const name = grantTier9(s, tpl);
+  applyRecompute(p, s.equipment || {}, s.talents);
+  syncClassSave(s);
+  return ok(`献祭完成，外神赐予你 ${name}！`);
 }

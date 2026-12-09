@@ -11266,6 +11266,9 @@ function getConsumables() {
   const data = getConfigSync("items");
   return data.consumables;
 }
+function getForgeConfig() {
+  return getConfigSync("forge");
+}
 function getItems() {
   const data = getConfigSync("items");
   return data.items || [];
@@ -11370,7 +11373,8 @@ var init_config_service = __esm({
       items: "items.json",
       monsters: "monsters.json",
       dungeons: "dungeons.json",
-      raid: "raid.json"
+      raid: "raid.json",
+      forge: "forge.json"
     };
     memoryCache = /* @__PURE__ */ new Map();
     ELEMENT_WEAKNESS = {
@@ -11507,6 +11511,77 @@ var init_affixes = __esm({
       eternal: 7
     };
     REFORGE_DIAMOND_COST = 5;
+  }
+});
+
+// api/services/equipgen-service.ts
+function getQualities() {
+  const data = getConfigSync("items");
+  return data.itemQualities || [];
+}
+function rollEquipmentInstance(base, rng = Math.random) {
+  const qualities = getQualities();
+  const tier = Math.max(1, base.setTier || 1);
+  const tierBoost = 1 + (tier - 1) * 0.5;
+  const effWeight = (qIdx, w) => w * Math.pow(tierBoost, qIdx);
+  const totalWeight = qualities.reduce((s, q, i) => s + effWeight(i, q.dropWeight), 0);
+  let r = rng() * totalWeight;
+  let quality = qualities[0]?.id || "common";
+  for (let i = 0; i < qualities.length; i++) {
+    const w = effWeight(i, qualities[i].dropWeight);
+    if (r < w) {
+      quality = qualities[i].id;
+      break;
+    }
+    r -= w;
+  }
+  const qDef = qualities.find((q) => q.id === quality);
+  const main = {};
+  for (const [k, v] of Object.entries(base.stats || {})) {
+    main[k] = Math.max(1, Math.round(v * (0.9 + rng() * 0.2)));
+  }
+  const affixes = {};
+  const maxAffixes = qDef?.extraStatsMax ?? 0;
+  const qMult = QUALITY_MULT2[quality] ?? 1;
+  if (maxAffixes > 0) {
+    const count = 1 + Math.floor(rng() * maxAffixes);
+    const pool = AFFIX_POOL.filter((a) => !(a.stat in main));
+    for (let i = 0; i < count && pool.length > 0; i++) {
+      const tw = pool.reduce((s, a2) => s + a2.weight, 0);
+      let wr = rng() * tw;
+      let idx = 0;
+      for (let j = 0; j < pool.length; j++) {
+        if (wr < pool[j].weight) {
+          idx = j;
+          break;
+        }
+        wr -= pool[j].weight;
+      }
+      const a = pool.splice(idx, 1)[0];
+      const raw2 = a.min + rng() * (a.max - a.min);
+      affixes[a.stat] = roundAffixValue(a.stat, raw2 * (a.scaleTier ? tier : 1) * qMult);
+    }
+  }
+  const stats = { ...main };
+  for (const [k, v] of Object.entries(affixes)) {
+    stats[k] = (stats[k] || 0) + v;
+  }
+  return { quality, stats, affixes, displayName: base.name };
+}
+var QUALITY_MULT2;
+var init_equipgen_service = __esm({
+  "api/services/equipgen-service.ts"() {
+    init_config_service();
+    init_affixes();
+    QUALITY_MULT2 = {
+      common: 1,
+      fine: 1,
+      rare: 1.2,
+      epic: 1.5,
+      legendary: 1.8,
+      mythic: 2.2,
+      eternal: 2.6
+    };
   }
 });
 
@@ -12075,6 +12150,8 @@ __export(char_ops_service_exports, {
   opDisassemble: () => opDisassemble,
   opEnhance: () => opEnhance,
   opEquip: () => opEquip,
+  opForgeAdvance: () => opForgeAdvance,
+  opGodExchange: () => opGodExchange,
   opLearnSkill: () => opLearnSkill,
   opLearnTalent: () => opLearnTalent,
   opReforge: () => opReforge,
@@ -12712,10 +12789,101 @@ function opUpdateSettings(s, patch) {
   s.settings = out;
   return ok("ok");
 }
+function countByIds(inv, ids) {
+  return inv.filter((i) => ids.includes(i.id)).reduce((n, i) => n + i.quantity, 0);
+}
+function removeByIds(inv, ids, count) {
+  if (countByIds(inv, ids) < count) return { ok: false, inventory: inv };
+  let left = count;
+  const out = inv.map((i) => {
+    if (!ids.includes(i.id) || left <= 0) return i;
+    const take = Math.min(i.quantity, left);
+    left -= take;
+    return { ...i, quantity: i.quantity - take };
+  }).filter((i) => i.quantity > 0);
+  return { ok: true, inventory: out };
+}
+function pickTier9Template(slot, classId) {
+  const pool = getItems().filter((i) => i.type === "equipment" && i.setTier === 9 && i.slot === slot);
+  if (!pool.length) return void 0;
+  const cls = pool.filter((i) => i.classId === classId);
+  const neutral = pool.filter((i) => !i.classId);
+  const candidates = cls.length ? cls : neutral.length ? neutral : pool;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+function grantTier9(s, tpl) {
+  const rolled = rollEquipmentInstance(tpl, Math.random);
+  const item = {
+    uid: serverUid("forge"),
+    id: tpl.id,
+    name: rolled.displayName,
+    type: "equipment",
+    slot: tpl.slot,
+    quality: rolled.quality,
+    quantity: 1,
+    desc: tpl.desc || tpl.name,
+    stats: rolled.stats,
+    affixes: rolled.affixes,
+    setId: tpl.setId,
+    setTier: tpl.setTier,
+    value: tpl.value
+  };
+  s.inventory = addItemToInventory(s.inventory || [], item);
+  return rolled.displayName;
+}
+function opForgeAdvance(s, itemUid) {
+  const p = requirePlayer(s);
+  if (!p) return fail("\u8BF7\u5148\u521B\u5EFA\u89D2\u8272");
+  const cfg = getForgeConfig().advance;
+  const { item, invIdx, equipSlot } = findEquipmentAnywhere(s, itemUid);
+  if (!item) return fail("\u88C5\u5907\u4E0D\u5B58\u5728");
+  if (item.type !== "equipment") return fail("\u53EA\u80FD\u9009\u62E9\u88C5\u5907");
+  if ((item.setTier || 0) !== cfg.inputTier) return fail(`\u9700\u8981\u4E00\u4EF6 ${cfg.inputTier} \u9636\u88C5\u5907\u4F5C\u4E3A\u80DA\u5B50`);
+  let inv = s.inventory || [];
+  const have = countByIds(inv, cfg.matIds);
+  if (have < cfg.matCount) return fail(`\u5916\u795E\u4F20\u8BF4\u7D20\u6750\u4E0D\u8DB3\uFF08\u9700\u8981 ${cfg.matCount}\uFF0C\u73B0\u6709 ${have}\uFF09`);
+  if ((p.gold || 0) < cfg.gold) return fail(`\u91D1\u5E01\u4E0D\u8DB3\uFF08\u9700\u8981 ${cfg.gold}\uFF09`);
+  const tpl = pickTier9Template(item.slot, p.classId || s.activeClassId);
+  if (!tpl) return fail("\u8BE5\u90E8\u4F4D\u6CA1\u6709\u53EF\u953B\u9020\u7684 9 \u9636\u88C5\u5907");
+  const r = removeByIds(inv, cfg.matIds, cfg.matCount);
+  inv = r.inventory;
+  if (invIdx >= 0) inv = inv.filter((i) => i.uid !== itemUid);
+  if (equipSlot) s.equipment = { ...s.equipment || {}, [equipSlot]: null };
+  s.inventory = inv;
+  p.gold -= cfg.gold;
+  const name = grantTier9(s, tpl);
+  applyRecompute(p, s.equipment || {}, s.talents);
+  syncClassSave(s);
+  return ok(`\u5916\u795E\u7684\u4F4E\u8BED\u5728\u7089\u706B\u4E2D\u56DE\u54CD\u2026\u2026\u953B\u9020\u6210\u529F\uFF0C\u83B7\u5F97 ${name}\uFF01`);
+}
+function opGodExchange(s, itemId) {
+  const p = requirePlayer(s);
+  if (!p) return fail("\u8BF7\u5148\u521B\u5EFA\u89D2\u8272");
+  const cfg = getForgeConfig().exchange;
+  const tpl = getItemById(itemId);
+  if (!tpl || tpl.type !== "equipment" || (tpl.setTier || 0) !== cfg.outputTier) return fail("\u53EA\u80FD\u5151\u6362 9 \u9636\u88C5\u5907");
+  let inv = s.inventory || [];
+  const haveL = countByIds(inv, cfg.legendary.ids);
+  if (haveL < cfg.legendary.count) return fail(`\u5916\u795E\u4F20\u8BF4\u7D20\u6750\u4E0D\u8DB3\uFF08\u9700\u8981 ${cfg.legendary.count}\uFF0C\u73B0\u6709 ${haveL}\uFF09`);
+  const haveE = countByIds(inv, cfg.epic.ids);
+  if (haveE < cfg.epic.count) return fail(`\u5916\u795E\u53F2\u8BD7\u7D20\u6750\u4E0D\u8DB3\uFF08\u9700\u8981 ${cfg.epic.count}\uFF0C\u73B0\u6709 ${haveE}\uFF09`);
+  if ((p.gold || 0) < cfg.gold) return fail(`\u91D1\u5E01\u4E0D\u8DB3\uFF08\u9700\u8981 ${cfg.gold}\uFF09`);
+  let r = removeByIds(inv, cfg.legendary.ids, cfg.legendary.count);
+  inv = r.inventory;
+  r = removeByIds(inv, cfg.epic.ids, cfg.epic.count);
+  inv = r.inventory;
+  s.inventory = inv;
+  p.gold -= cfg.gold;
+  const name = grantTier9(s, tpl);
+  applyRecompute(p, s.equipment || {}, s.talents);
+  syncClassSave(s);
+  return ok(`\u732E\u796D\u5B8C\u6210\uFF0C\u5916\u795E\u8D50\u4E88\u4F60 ${name}\uFF01`);
+}
 var DEFAULT_CLASS_STATS2, STARTER_SKILLS, CLASS_TIER_MATS, ENHANCE_MAX_LEVEL, ENHANCE_SUCCESS_RATES, EQUIP_SLOTS, DEFAULT_EQUIPMENT, GEM_SOCKETS, DISASSEMBLE_GOLD, QUALITY_RANK_S, EMPTY_PROGRESS;
 var init_char_ops_service = __esm({
   "api/services/char-ops-service.ts"() {
     init_config_service();
+    init_equipgen_service();
     init_character_service();
     init_char_state_service();
     init_tasks();
@@ -64989,75 +65157,8 @@ init_config_service();
 
 // api/services/mapgen-service.ts
 init_config_service();
+init_equipgen_service();
 import crypto2 from "crypto";
-
-// api/services/equipgen-service.ts
-init_config_service();
-init_affixes();
-var QUALITY_MULT2 = {
-  common: 1,
-  fine: 1,
-  rare: 1.2,
-  epic: 1.5,
-  legendary: 1.8,
-  mythic: 2.2,
-  eternal: 2.6
-};
-function getQualities() {
-  const data = getConfigSync("items");
-  return data.itemQualities || [];
-}
-function rollEquipmentInstance(base, rng = Math.random) {
-  const qualities = getQualities();
-  const tier = Math.max(1, base.setTier || 1);
-  const tierBoost = 1 + (tier - 1) * 0.5;
-  const effWeight = (qIdx, w) => w * Math.pow(tierBoost, qIdx);
-  const totalWeight = qualities.reduce((s, q, i) => s + effWeight(i, q.dropWeight), 0);
-  let r = rng() * totalWeight;
-  let quality = qualities[0]?.id || "common";
-  for (let i = 0; i < qualities.length; i++) {
-    const w = effWeight(i, qualities[i].dropWeight);
-    if (r < w) {
-      quality = qualities[i].id;
-      break;
-    }
-    r -= w;
-  }
-  const qDef = qualities.find((q) => q.id === quality);
-  const main = {};
-  for (const [k, v] of Object.entries(base.stats || {})) {
-    main[k] = Math.max(1, Math.round(v * (0.9 + rng() * 0.2)));
-  }
-  const affixes = {};
-  const maxAffixes = qDef?.extraStatsMax ?? 0;
-  const qMult = QUALITY_MULT2[quality] ?? 1;
-  if (maxAffixes > 0) {
-    const count = 1 + Math.floor(rng() * maxAffixes);
-    const pool = AFFIX_POOL.filter((a) => !(a.stat in main));
-    for (let i = 0; i < count && pool.length > 0; i++) {
-      const tw = pool.reduce((s, a2) => s + a2.weight, 0);
-      let wr = rng() * tw;
-      let idx = 0;
-      for (let j = 0; j < pool.length; j++) {
-        if (wr < pool[j].weight) {
-          idx = j;
-          break;
-        }
-        wr -= pool[j].weight;
-      }
-      const a = pool.splice(idx, 1)[0];
-      const raw2 = a.min + rng() * (a.max - a.min);
-      affixes[a.stat] = roundAffixValue(a.stat, raw2 * (a.scaleTier ? tier : 1) * qMult);
-    }
-  }
-  const stats = { ...main };
-  for (const [k, v] of Object.entries(affixes)) {
-    stats[k] = (stats[k] || 0) + v;
-  }
-  return { quality, stats, affixes, displayName: base.name };
-}
-
-// api/services/mapgen-service.ts
 var SeededRNG = class {
   seed;
   constructor(seed) {
@@ -65720,6 +65821,7 @@ function genRiftStage(date2, classId, level, stage) {
 
 // api/services/combat-service.ts
 init_config_service();
+init_equipgen_service();
 var STATUS_DEFS = {
   bleed: { name: "\u6D41\u8840", kind: "physical" },
   poison: { name: "\u4E2D\u6BD2", kind: "physical" },
@@ -66473,6 +66575,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
 
 // api/services/offline-service.ts
 init_config_service();
+init_equipgen_service();
 import { existsSync, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "fs";
 import { join as join2 } from "path";
 var OFFLINE_BASE_HOURS = 12;
@@ -67706,6 +67809,7 @@ init_auth_service();
 init_char_state_service();
 init_oplog_service();
 init_char_ops_service();
+init_config_service();
 async function auth3(token) {
   try {
     return await requireAccount(token);
@@ -67740,6 +67844,9 @@ var charRouter = createRouter({
   reforge: publicQuery.input(external_exports.object({ token: external_exports.string(), uid: external_exports.string().max(64), useDiamond: external_exports.boolean().optional() })).mutation(({ input }) => run2(input.token, "reforge", (s) => opReforge(s, input.uid, !!input.useDiamond))),
   socketGem: publicQuery.input(external_exports.object({ token: external_exports.string(), uid: external_exports.string().max(64), gemUid: external_exports.string().max(64) })).mutation(({ input }) => run2(input.token, "socketGem", (s) => opSocketGem(s, input.uid, input.gemUid))),
   unsocketGem: publicQuery.input(external_exports.object({ token: external_exports.string(), uid: external_exports.string().max(64), gemIndex: external_exports.number().int().min(0).max(5) })).mutation(({ input }) => run2(input.token, "unsocketGem", (s) => opUnsocketGem(s, input.uid, input.gemIndex))),
+  forgeAdvance: publicQuery.input(external_exports.object({ token: external_exports.string(), uid: external_exports.string().max(64) })).mutation(({ input }) => run2(input.token, "forgeAdvance", (s) => opForgeAdvance(s, input.uid))),
+  godExchange: publicQuery.input(external_exports.object({ token: external_exports.string(), itemId: external_exports.string().max(64) })).mutation(({ input }) => run2(input.token, "godExchange", (s) => opGodExchange(s, input.itemId))),
+  forgeInfo: publicQuery.input(external_exports.object({ token: external_exports.string().optional() })).query(() => getForgeConfig()),
   // ─── 成长 ───
   advanceTier: publicQuery.input(external_exports.object({ token: external_exports.string() })).mutation(({ input }) => run2(input.token, "advanceTier", (s) => opAdvanceTier(s))),
   awaken: publicQuery.input(external_exports.object({ token: external_exports.string() })).mutation(({ input }) => run2(input.token, "awaken", (s) => opAwaken(s))),
@@ -67839,6 +67946,7 @@ var weeklyRouter = createRouter({
 
 // api/services/mail-service.ts
 init_config_service();
+init_equipgen_service();
 import { existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3, writeFileSync as writeFileSync2 } from "fs";
 import { join as join3 } from "path";
 var DATA_DIR2 = join3(process.cwd(), "data");

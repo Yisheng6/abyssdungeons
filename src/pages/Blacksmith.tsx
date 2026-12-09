@@ -6,7 +6,9 @@ import {
   getEffectiveStats, getItemDisplayName, getEnhanceCost, getDisassembleGold,
   ENHANCE_MAX_LEVEL, ENHANCE_SUCCESS_RATES, STAT_NAMES, PCT_AFFIX_KEYS, getSocketCount,
 } from '@/stores/gameStore'
-import { loadCatalogs, getItemInfo } from '@/lib/catalog'
+import { loadCatalogs, getItemInfo, getAllItems, type CatalogItem } from '@/lib/catalog'
+import { apiClient } from '@/lib/api'
+import { getToken } from '@/lib/auth'
 import { getReforgeGoldCost, REFORGE_DIAMOND_COST, QUALITY_MAX_AFFIXES, getAffixRollRange } from '@/lib/affixes'
 import { charApi } from '@/lib/char-api'
 
@@ -18,7 +20,12 @@ const statNames: Record<string, string> = {
   hp: '生命', mp: '法力', atk: '攻击', def: '防御', mag: '魔法', mdef: '魔防', agi: '敏捷', luk: '幸运',
 }
 
-type Tab = 'enhance' | 'reforge' | 'socket' | 'disassemble' | 'craft'
+type Tab = 'enhance' | 'reforge' | 'socket' | 'disassemble' | 'craft' | 'god'
+
+interface ForgeCfg {
+  advance: { name: string; description: string; inputTier: number; outputTier: number; matIds: string[]; matName: string; matCount: number; gold: number }
+  exchange: { name: string; description: string; outputTier: number; legendary: { ids: string[]; count: number }; epic: { ids: string[]; count: number }; gold: number }
+}
 
 export default function Blacksmith() {
   const navigate = useNavigate()
@@ -29,6 +36,11 @@ export default function Blacksmith() {
   const [useLucky, setUseLucky] = useState(false)
   const [msg, setMsg] = useState('')
   const [msgOk, setMsgOk] = useState(true)
+  const [forgeCfg, setForgeCfg] = useState<ForgeCfg | null>(null)
+
+  useEffect(() => {
+    apiClient.char.forgeInfo.query({ token: getToken() }).then((r) => setForgeCfg(r as ForgeCfg)).catch(() => {})
+  }, [])
 
   useEffect(() => { loadCatalogs() }, [])
 
@@ -110,6 +122,27 @@ export default function Blacksmith() {
     setMsgOk(r.success)
   }
 
+  const doForgeAdvance = async (uid: string) => {
+    const r = await charApi.forgeAdvance(uid)
+    setMsg(r.message)
+    setMsgOk(r.success)
+  }
+
+  const doGodExchange = async (itemId: string) => {
+    const r = await charApi.godExchange(itemId)
+    setMsg(r.message)
+    setMsgOk(r.success)
+  }
+
+  // 外神锻造：数据准备
+  const godMatCount = (ids: string[]) => ids.reduce((n, id) => n + store.countItemById(id), 0)
+  const t8Bag = bagEquipment.filter(({ item }) => (item.setTier || 0) === forgeCfg?.advance.inputTier)
+  const playerClass = player?.classId || ''
+  const t9Catalog: CatalogItem[] = forgeCfg
+    ? getAllItems().filter((i) => i.type === 'equipment' && i.setTier === forgeCfg.exchange.outputTier)
+        .sort((a, b) => ((a.classId === playerClass ? 0 : a.classId ? 1 : 2) - (b.classId === playerClass ? 0 : b.classId ? 1 : 2)) || a.slot!.localeCompare(b.slot!))
+    : []
+
   const nextStats = selected && selectedLevel < ENHANCE_MAX_LEVEL
     ? getEffectiveStats({ ...selected.item, enhanceLevel: selectedLevel + 1 })
     : null
@@ -145,7 +178,7 @@ export default function Blacksmith() {
 
       {/* Tabs */}
       <div className="flex border-b" style={{ borderColor: 'var(--border-color)' }}>
-        {([['enhance', '装备强化', Sparkles], ['reforge', '词条重铸', RefreshCw], ['socket', '宝石镶嵌', Gem], ['disassemble', '装备分解', Recycle], ['craft', '材料合成', FlaskConical]] as const).map(([id, label, Icon]) => (
+        {([['enhance', '装备强化', Sparkles], ['reforge', '词条重铸', RefreshCw], ['socket', '宝石镶嵌', Gem], ['disassemble', '装备分解', Recycle], ['craft', '材料合成', FlaskConical], ['god', '外神锻造', Star]] as const).map(([id, label, Icon]) => (
           <button key={id} onClick={() => setTab(id)}
             className="flex items-center gap-1 px-4 pb-2 pt-2 text-sm font-medium"
             style={{ color: tab === id ? 'var(--accent)' : 'var(--text-muted)', borderBottom: tab === id ? '2px solid var(--accent)' : '2px solid transparent' }}>
@@ -503,6 +536,84 @@ export default function Blacksmith() {
                   </div>
                 )
               })}
+            </div>
+          </div>
+        )}
+        {/* ═══ 外神锻造 ═══ */}
+        {tab === 'god' && forgeCfg && (
+          <div className="flex-1 space-y-6 p-4">
+            {/* 素材栏 */}
+            <div className="flex flex-wrap gap-3 rounded-lg border px-3 py-2 text-xs" style={{ borderColor: 'var(--border-color)' }}>
+              {[
+                ...forgeCfg.advance.matIds.map((id) => ({ id, color: qualityColors.legendary })),
+                ...forgeCfg.exchange.epic.ids.map((id) => ({ id, color: qualityColors.epic })),
+              ].map(({ id, color }) => (
+                <span key={id} style={{ color }}>
+                  {getItemInfo(id)?.name || id} <b>{store.countItemById(id)}</b>
+                </span>
+              ))}
+              <span className="ml-auto" style={{ color: 'var(--text-muted)' }}>金币 <b style={{ color: '#C9A84C' }}>{(player?.gold || 0).toLocaleString()}</b></span>
+            </div>
+
+            {/* 进阶锻造 */}
+            <div>
+              <div className="mb-1 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{forgeCfg.advance.name}</div>
+              <div className="mb-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+                {forgeCfg.advance.description}。消耗：{forgeCfg.advance.matName} ×{forgeCfg.advance.matCount}（现有 {godMatCount(forgeCfg.advance.matIds)}）+ 金币 ×{forgeCfg.advance.gold.toLocaleString()}
+              </div>
+              {t8Bag.length === 0 ? (
+                <div className="rounded-lg p-6 text-center text-sm" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                  背包中没有 {forgeCfg.advance.inputTier} 阶装备可作为胚子
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                  {t8Bag.map(({ item }) => {
+                    const can = godMatCount(forgeCfg.advance.matIds) >= forgeCfg.advance.matCount && (player?.gold || 0) >= forgeCfg.advance.gold
+                    return (
+                      <div key={item.uid} className="game-card p-2">
+                        <div className="text-xs font-bold" style={{ color: qualityColors[item.quality] }}>{getItemDisplayName(item)}</div>
+                        <div className="mt-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                          {forgeCfg.advance.inputTier} 阶 → {forgeCfg.advance.outputTier} 阶（同部位，词条重铸）
+                        </div>
+                        <button onClick={() => doForgeAdvance(item.uid)} disabled={!can}
+                          className="mt-2 w-full rounded px-2 py-1 text-[10px] font-bold disabled:opacity-50"
+                          style={{ backgroundColor: 'rgba(126,231,245,0.15)', color: '#7EE7F5', border: '1px solid rgba(126,231,245,0.4)' }}>
+                          <Hammer size={10} className="mr-1 inline" /> 进阶锻造
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* 套装兑换 */}
+            <div>
+              <div className="mb-1 text-sm font-bold" style={{ color: 'var(--text-primary)' }}>{forgeCfg.exchange.name}</div>
+              <div className="mb-3 text-xs" style={{ color: 'var(--text-muted)' }}>
+                {forgeCfg.exchange.description}。消耗：传说素材 ×{forgeCfg.exchange.legendary.count}（现有 {godMatCount(forgeCfg.exchange.legendary.ids)}）+ 史诗素材 ×{forgeCfg.exchange.epic.count}（现有 {godMatCount(forgeCfg.exchange.epic.ids)}）+ 金币 ×{forgeCfg.exchange.gold.toLocaleString()}
+              </div>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+                {t9Catalog.map((it) => {
+                  const can = godMatCount(forgeCfg.exchange.legendary.ids) >= forgeCfg.exchange.legendary.count
+                    && godMatCount(forgeCfg.exchange.epic.ids) >= forgeCfg.exchange.epic.count
+                    && (player?.gold || 0) >= forgeCfg.exchange.gold
+                  const mine = it.classId === playerClass
+                  return (
+                    <div key={it.id} className="game-card p-2" style={{ opacity: it.classId && !mine ? 0.55 : 1 }}>
+                      <div className="text-xs font-bold" style={{ color: qualityColors[it.quality] }}>{it.name}</div>
+                      <div className="mt-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                        {it.classId ? (mine ? '本职业套装' : `${it.classId} 职业套装`) : '通用散件'} · {it.slot}
+                      </div>
+                      <button onClick={() => doGodExchange(it.id)} disabled={!can}
+                        className="mt-2 w-full rounded px-2 py-1 text-[10px] font-bold disabled:opacity-50"
+                        style={{ backgroundColor: 'rgba(201,168,76,0.15)', color: '#C9A84C', border: '1px solid rgba(201,168,76,0.4)' }}>
+                        <Star size={10} className="mr-1 inline" /> 献祭兑换
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
             </div>
           </div>
         )}

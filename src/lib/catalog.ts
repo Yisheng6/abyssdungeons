@@ -109,6 +109,7 @@ export function onCatalogLoaded(fn: () => void): () => void {
 
 export const catalogsLoaded = () => loaded
 export const getItemInfo = (id: string) => itemById.get(id)
+export const getAllItems = () => [...itemById.values()]
 export const getSetInfo = (id: string) => setById.get(id)
 /** 全部套装目录（按阶级、id 排序），供筛选器等使用 */
 export const getAllSets = () => [...sets].sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id))

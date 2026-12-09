@@ -22,6 +22,7 @@ const CONFIG_FILES = {
   monsters: "monsters.json",
   dungeons: "dungeons.json",
   raid: "raid.json",
+  forge: "forge.json",
 } as const;
 
 // ─── In-memory cache (process lifetime) ───
@@ -232,8 +233,27 @@ export interface EquipmentSet {
   bonus: Array<{ pieces: number; stats: Record<string, number> }>;
 }
 
-export function getItems(): MasterItem[] {
-  const data = getConfigSync("items") as { items?: MasterItem[] };
+/** 外神锻造配置（进阶锻造 + 套装兑换） */
+export interface ForgeConfig {
+  advance: {
+    name: string; description: string;
+    inputTier: number; outputTier: number;
+    matIds: string[]; matName: string; matCount: number; gold: number;
+  };
+  exchange: {
+    name: string; description: string;
+    outputTier: number;
+    legendary: { ids: string[]; count: number };
+    epic: { ids: string[]; count: number };
+    gold: number;
+  };
+}
+
+export function getForgeConfig(): ForgeConfig {
+  return getConfigSync("forge") as ForgeConfig;
+}
+
+export function getItems(): MasterItem[] {  const data = getConfigSync("items") as { items?: MasterItem[] };
   return data.items || [];
 }
 

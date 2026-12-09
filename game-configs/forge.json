@@ -1,0 +1,26 @@
+{
+  "advance": {
+    "name": "外神进阶锻造",
+    "description": "以一件 8 阶装备为胚，融合外神传说素材，锻造成同部位 9 阶装备（属性词条全新随机）",
+    "inputTier": 8,
+    "outputTier": 9,
+    "matIds": ["mat_chaos_core", "mat_gate_key", "mat_thousand_seed", "mat_thousand_mask"],
+    "matName": "外神传说素材（原初混沌核/万物归一之匙/孕育万千之种/千面之神的面具 任意组合）",
+    "matCount": 3,
+    "gold": 100000
+  },
+  "exchange": {
+    "name": "外神套装兑换",
+    "description": "直接向外神的低语献祭素材，指定兑换任意一件 9 阶套装部件",
+    "outputTier": 9,
+    "legendary": {
+      "ids": ["mat_chaos_core", "mat_gate_key", "mat_thousand_seed", "mat_thousand_mask"],
+      "count": 8
+    },
+    "epic": {
+      "ids": ["mat_flute_echo", "mat_timespace_shard", "mat_brood_flesh", "mat_faceless_shadow"],
+      "count": 4
+    },
+    "gold": 200000
+  }
+}
