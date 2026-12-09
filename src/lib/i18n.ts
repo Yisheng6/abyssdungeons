@@ -61,7 +61,8 @@ const EN: Record<string, string> = {
   '与服务器连接失败（请刷新重试）': 'Server connection failed (please refresh)',
   '角色数据实时保存在服务器': 'Character data is saved to the server in real time',
   // 状态
-  '战斗中 · 混乱深渊第 {n} 层深处': 'In battle · Chaos Abyss floor {n}',
+  '战斗中 · 混乱深渊深处': 'In battle · Chaos Abyss depths',
+  '镇守 Boss 已倒下，继续深入': 'Guardian boss down — pressing deeper',
   '正在深渊中探索……': 'Exploring the abyss…',
   '休整中。去深渊战斗，或在镇上打理装备。': 'Resting. Fight in the abyss, or manage gear in town.',
   // 门禁 / 错误

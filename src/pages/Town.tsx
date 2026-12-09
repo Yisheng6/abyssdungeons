@@ -83,7 +83,6 @@ export default function Town() {
             </div>
             <div className="mb-3 grid grid-cols-2 gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
               <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>探索房间：<span style={{ color: 'var(--text-primary)' }}>{offlineResult.rooms}</span></div>
-              <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>到达层数：<span style={{ color: 'var(--text-primary)' }}>第 {offlineResult.startLayer} → {offlineResult.finalLayer} 层</span></div>
               <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>击杀怪物：<span style={{ color: 'var(--text-primary)' }}>{offlineResult.kills}{offlineResult.bossKills > 0 ? `（含 Boss×${offlineResult.bossKills}）` : ''}</span></div>
               <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>战败次数：<span style={{ color: 'var(--text-primary)' }}>{offlineResult.defeats}</span></div>
               <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>经验：<span style={{ color: '#C9A84C' }}>+{offlineResult.exp}</span></div>
@@ -173,11 +172,7 @@ export default function Town() {
                 </div>
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>随机遇敌 · 无限深入 · 离线也能持续战斗 · 100 波必遇 Boss</p>
               </div>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>最深抵达 </span>
-                  <span className="text-base font-bold" style={{ color: 'var(--accent)' }}>第 {player?.maxLayer ?? 1} 层</span>
-                </div>
+              <div className="flex flex-wrap items-end justify-end gap-3">
                 <span className="rounded-lg px-5 py-2 text-sm font-bold transition-transform group-hover:scale-105"
                   style={{ backgroundColor: 'var(--accent)', color: 'var(--bg-primary)' }}>
                   朝深处探索 →

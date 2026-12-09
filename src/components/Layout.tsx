@@ -68,7 +68,6 @@ export default function Layout() {
   const location = useLocation()
   const player = useGameStore((s) => s.player)
   const inCombat = useGameStore((s) => s.inCombat)
-  const exploreLayer = useGameStore((s) => s.exploreLayer)
   const [showSettings, setShowSettings] = useState(false)
   const [showMore, setShowMore] = useState(false)
   // 管理员身份：决定「管理」入口是否显示
@@ -141,7 +140,7 @@ export default function Layout() {
 
   // 顶部状态一句话（仿 DD: "Idle. Pick a skill to train or a monster to fight."）
   const statusText = inCombat
-    ? t('战斗中 · 混乱深渊第 {n} 层深处', { n: exploreLayer || 1 })
+    ? t('战斗中 · 混乱深渊深处')
     : onExplore || onLawful
       ? t('正在深渊中探索……')
       : t('休整中。去深渊战斗，或在镇上打理装备。')

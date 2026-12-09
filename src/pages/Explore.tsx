@@ -159,11 +159,9 @@ export default function Explore() {
             addLog(`通关恢复：已损失 HP/MP 恢复 50%`)
             void charApi.track('layers', 1)
             const nextLayer = currentLayerRef.current + 1
-            const prevMax = useGameStore.getState().player?.maxLayer || 1
             void charApi.updateMaxLayer(nextLayer)
             useGameStore.getState().updateMaxLayer(nextLayer)
-            addLog(`═══ 已深入至第 ${nextLayer} 层 ═══`)
-            if (nextLayer > prevMax) addLog(`新纪录！最深到达第 ${nextLayer} 层`)
+            addLog(`═══ 镇守 Boss 已倒下，继续深入 ═══`)
             setCurrentLayer(nextLayer)
             setStats((s) => ({ ...s, floor: nextLayer }))
             setWave(0)
@@ -312,7 +310,7 @@ export default function Explore() {
     setWave(resumeWave)
     addLog('═══ 自动探索开始 ═══')
     if (resumeLayer > 1 || resumeWave > 0) {
-      addLog(`已恢复探索进度：第 ${resumeLayer} 层 · 第 ${resumeWave} 波（Boss 保底进度保留）`)
+      addLog(`已恢复探索进度：第 ${resumeWave} 波（Boss 保底进度保留）`)
     }
     addLog(`角色：${gs.player.name} (Lv.${gs.player.level})`)
     addLog(`HP: ${gs.player.hp}/${gs.player.maxHp} MP: ${gs.player.mp}/${gs.player.maxMp}`)

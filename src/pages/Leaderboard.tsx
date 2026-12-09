@@ -5,7 +5,6 @@ import { trpc } from '@/providers/trpc'
 import { getToken } from '@/lib/auth'
 
 const CATEGORIES = [
-  { id: 'deepest_layer' as const, name: '混乱深渊', suffix: '层' },
   { id: 'lawful_layer' as const, name: '守序深渊', suffix: '层' },
   { id: 'kills' as const, name: '累计击杀', suffix: '' },
   { id: 'wealth' as const, name: '财富', suffix: '金币' },
@@ -14,7 +13,7 @@ const CATEGORIES = [
 interface RankEntry { player: string; score: number; rank: number; meta?: { name?: string } }
 
 export default function Leaderboard() {
-  const [cat, setCat] = useState<(typeof CATEGORIES)[number]['id']>('deepest_layer')
+  const [cat, setCat] = useState<(typeof CATEGORIES)[number]['id']>('lawful_layer')
   const [list, setList] = useState<RankEntry[]>([])
   const [myRank, setMyRank] = useState<number | null>(null)
   const player = useGameStore((s) => s.player)
@@ -28,8 +27,7 @@ export default function Leaderboard() {
   // 上榜：提交当前玩家成绩
   useEffect(() => {
     if (!playerName || !player) return
-    const score = cat === 'deepest_layer' ? (player.maxLayer || 1)
-      : cat === 'lawful_layer' ? lawfulBest
+    const score = cat === 'lawful_layer' ? lawfulBest
       : cat === 'wealth' ? player.gold
       : cat === 'kills' ? totalKills
       : 0
