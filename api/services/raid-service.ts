@@ -14,7 +14,7 @@
 
 import { randomBytes } from "crypto";
 import { getRedis } from "./redis-service";
-import { resolveCombat, processStatuses, execMonsterSkill, SimpleRNG, type Combatant, type CombatAction } from "./combat-service";
+import { resolveCombat, processStatuses, execMonsterSkill, SimpleRNG, rollEquipmentDrop, type Combatant, type CombatAction, type DropResult } from "./combat-service";
 import { getBuildSnapshot } from "./build-lock-service";
 import { getEnemyById, getMonsterSkillById, getConfigSync, getSkillById, rollDrops } from "./config-service";
 import { scaleMonsterStats } from "./mapgen-service";
@@ -607,10 +607,32 @@ async function settle(room: RaidRoom, victory: boolean): Promise<void> {
     try {
       // 掉落逐人独立 roll（个人掉落表 + 全局池，配置内置减半率），避免抢装备
       const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
+      if (victory) {
+        // 保底：配置中 chance>=100 的条目不受减半影响（外神专属素材必掉）
+        const enemyDef = getEnemyById(boss.id);
+        for (const dt of enemyDef?.dropTable || []) {
+          if (dt.chance >= 100 && !drops.some((x) => x.itemId === dt.itemId)) {
+            drops.push({
+              itemId: dt.itemId, name: dt.name, type: dt.type,
+              quantity: dt.quantityMin + Math.floor(Math.random() * (dt.quantityMax - dt.quantityMin + 1)),
+              quality: dt.quality,
+            });
+          }
+        }
+      }
+      // 装备条目实例化 + 外神保底装备：阶层随副本层数提升（70→6阶，135→7阶，220→8阶，270→9阶）
+      const rolled = drops.map((d) => rollEquipmentDrop(d, Math.random));
+      if (victory) {
+        const tier = dungeon.layer >= 270 ? 9 : dungeon.layer >= 220 ? 8 : dungeon.layer >= 135 ? 7 : 6;
+        rolled.push(rollEquipmentDrop(
+          { itemId: `equipment:${tier}`, name: "装备", type: "equipment", quantity: 1, quality: "rare" },
+          Math.random,
+        ));
+      }
       const result = await settleBattle(
         m.username,
         { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
-        drops,
+        rolled,
         { victory, baseExp },
       );
       m.result = result || undefined;

@@ -68800,10 +68800,32 @@ async function settle(room, victory) {
     const baseExp = victory ? Math.floor(dungeon.baseExp * (1 + shareBonus)) : Math.floor(dungeon.baseExp * 0.2);
     try {
       const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
+      if (victory) {
+        const enemyDef = getEnemyById(boss.id);
+        for (const dt of enemyDef?.dropTable || []) {
+          if (dt.chance >= 100 && !drops.some((x) => x.itemId === dt.itemId)) {
+            drops.push({
+              itemId: dt.itemId,
+              name: dt.name,
+              type: dt.type,
+              quantity: dt.quantityMin + Math.floor(Math.random() * (dt.quantityMax - dt.quantityMin + 1)),
+              quality: dt.quality
+            });
+          }
+        }
+      }
+      const rolled = drops.map((d) => rollEquipmentDrop(d, Math.random));
+      if (victory) {
+        const tier = dungeon.layer >= 270 ? 9 : dungeon.layer >= 220 ? 8 : dungeon.layer >= 135 ? 7 : 6;
+        rolled.push(rollEquipmentDrop(
+          { itemId: `equipment:${tier}`, name: "\u88C5\u5907", type: "equipment", quantity: 1, quality: "rare" },
+          Math.random
+        ));
+      }
       const result = await settleBattle(
         m.username,
         { mode: "raid", layer: dungeon.layer, enemies: [{ id: boss.id, name: boss.name, maxHp: boss.maxHp, hp: boss.hp }] },
-        drops,
+        rolled,
         { victory, baseExp }
       );
       m.result = result || void 0;

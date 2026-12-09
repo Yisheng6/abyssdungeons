@@ -1986,7 +1986,35 @@
           "turns": 1
         }
       },
-      "dropTable": []
+      "dropTable": [
+        {
+          "itemId": "mat_chaos_core",
+          "name": "原初混沌核",
+          "type": "material",
+          "chance": 100,
+          "quantityMin": 2,
+          "quantityMax": 3,
+          "quality": "legendary"
+        },
+        {
+          "itemId": "mat_flute_echo",
+          "name": "无名之笛的残响",
+          "type": "material",
+          "chance": 50,
+          "quantityMin": 1,
+          "quantityMax": 2,
+          "quality": "epic"
+        },
+        {
+          "itemId": "mat_idiocy_sand",
+          "name": "痴愚之砂",
+          "type": "material",
+          "chance": 70,
+          "quantityMin": 2,
+          "quantityMax": 4,
+          "quality": "rare"
+        }
+      ]
     },
     {
       "id": "boss_yog_sothoth",
@@ -2012,7 +2040,35 @@
         "gate_ferry",
         "stars_align"
       ],
-      "dropTable": []
+      "dropTable": [
+        {
+          "itemId": "mat_gate_key",
+          "name": "万物归一之匙",
+          "type": "material",
+          "chance": 100,
+          "quantityMin": 2,
+          "quantityMax": 3,
+          "quality": "legendary"
+        },
+        {
+          "itemId": "mat_timespace_shard",
+          "name": "时空裂片",
+          "type": "material",
+          "chance": 50,
+          "quantityMin": 1,
+          "quantityMax": 2,
+          "quality": "epic"
+        },
+        {
+          "itemId": "mat_gate_dust",
+          "name": "门扉之尘",
+          "type": "material",
+          "chance": 70,
+          "quantityMin": 2,
+          "quantityMax": 4,
+          "quality": "rare"
+        }
+      ]
     },
     {
       "id": "boss_shub_niggurath",
@@ -2038,7 +2094,35 @@
         "flesh_warp",
         "mother_embrace"
       ],
-      "dropTable": []
+      "dropTable": [
+        {
+          "itemId": "mat_thousand_seed",
+          "name": "孕育万千之种",
+          "type": "material",
+          "chance": 100,
+          "quantityMin": 2,
+          "quantityMax": 3,
+          "quality": "legendary"
+        },
+        {
+          "itemId": "mat_brood_flesh",
+          "name": "孳生血肉",
+          "type": "material",
+          "chance": 50,
+          "quantityMin": 1,
+          "quantityMax": 2,
+          "quality": "epic"
+        },
+        {
+          "itemId": "mat_goat_milk",
+          "name": "黑山羊之乳",
+          "type": "material",
+          "chance": 70,
+          "quantityMin": 2,
+          "quantityMax": 4,
+          "quality": "rare"
+        }
+      ]
     },
     {
       "id": "boss_nyarlathotep",
@@ -2065,7 +2149,35 @@
         "chaos_trick",
         "faceless_horror"
       ],
-      "dropTable": []
+      "dropTable": [
+        {
+          "itemId": "mat_thousand_mask",
+          "name": "千面之神的面具",
+          "type": "material",
+          "chance": 100,
+          "quantityMin": 2,
+          "quantityMax": 3,
+          "quality": "legendary"
+        },
+        {
+          "itemId": "mat_faceless_shadow",
+          "name": "无貌之影",
+          "type": "material",
+          "chance": 50,
+          "quantityMin": 1,
+          "quantityMax": 2,
+          "quality": "epic"
+        },
+        {
+          "itemId": "mat_mask_shard",
+          "name": "假面碎片",
+          "type": "material",
+          "chance": 70,
+          "quantityMin": 2,
+          "quantityMax": 4,
+          "quality": "rare"
+        }
+      ]
     }
   ],
   "globalDropPool": [

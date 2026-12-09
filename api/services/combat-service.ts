@@ -433,7 +433,7 @@ export interface DropResult {
 }
 
 /** 装备类掉落生成随机实例（品质重roll、主属性浮动、随机词条）；支持 "equipment:{tier}" 令牌 */
-function rollEquipmentDrop(drop: DropResult, rng: () => number): DropResult {
+export function rollEquipmentDrop(drop: DropResult, rng: () => number): DropResult {
   if (drop.type !== "equipment") return drop;
   let base = drop.itemId.startsWith("equipment:")
     ? (() => {

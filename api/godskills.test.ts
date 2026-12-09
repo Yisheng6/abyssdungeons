@@ -1,7 +1,7 @@
 // 外神技能机制测试：多状态判定/冷却/真实伤害/递进判定/魅惑攻击队友/引渡
 import { describe, it, expect } from "vitest";
 import { execMonsterSkill, SimpleRNG, type Combatant } from "./services/combat-service";
-import { getMonsterSkillById } from "./services/config-service";
+import { getMonsterSkillById, getEnemyById } from "./services/config-service";
 
 const mkTarget = (name: string): Combatant => ({
   id: name, name, hp: 100000, maxHp: 100000, mp: 999, maxMp: 999,
@@ -108,5 +108,22 @@ describe("外神技能机制", () => {
       "gate_ferry", "stars_align", "goat_spawn", "flesh_tentacle", "flesh_warp", "mother_embrace",
       "void_whisper_m", "mask_charm", "shadow_slam", "chaos_trick", "faceless_horror"];
     for (const id of ids) expect(getMonsterSkillById(id), id).toBeTruthy();
+  });
+
+  it("外神掉落表：每个外神都有 100% 必掉的传说专属素材", () => {
+    const gods: Array<[string, string]> = [
+      ["boss_azathoth", "原初混沌核"],
+      ["boss_yog_sothoth", "万物归一之匙"],
+      ["boss_shub_niggurath", "孕育万千之种"],
+      ["boss_nyarlathotep", "千面之神的面具"],
+    ];
+    for (const [id, matName] of gods) {
+      const e = getEnemyById(id);
+      expect(e?.dropTable?.length, id).toBeGreaterThanOrEqual(3);
+      const guaranteed = e?.dropTable?.find((d) => d.chance >= 100);
+      expect(guaranteed?.name, id).toBe(matName);
+      expect(guaranteed?.quality, id).toBe("legendary");
+      expect(guaranteed?.type, id).toBe("material");
+    }
   });
 });
