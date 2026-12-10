@@ -501,9 +501,15 @@ export function getElementMultiplier(attackerEl: string, defenderEl: string): nu
 }
 
 // ─── Experience Formula ───
+// 升级曲线：need = coef×level^power（level ≤ midLevel）；
+// 超过 midLevel 后切换幂次长尾 need = N_mid×(level/midLevel)^tailPower（135级≈12天，270级≈180天）
 export function getExpForLevel(level: number): number {
-  const g = getGlobalConfig();
-  return Math.floor(g.experience.baseExpForLevel * Math.pow(g.experience.expGrowthRate, level - 1));
+  const g = getGlobalConfig() as { experience?: { curve?: { coef?: number; power?: number; midLevel?: number; tailPower?: number } } };
+  const c = g.experience?.curve || {};
+  const coef = c.coef ?? 200, power = c.power ?? 1.7;
+  const mid = c.midLevel ?? 135, tail = c.tailPower ?? 5.8;
+  if (level <= mid) return Math.floor(coef * Math.pow(level, power));
+  return Math.floor(coef * Math.pow(mid, power) * Math.pow(level / mid, tail));
 }
 
 // ─── Text Templates ───

@@ -34,7 +34,14 @@
     "baseExpForLevel": 100,
     "expGrowthRate": 1.15,
     "expShareRadius": 5,
-    "partyBonusPercent": 0.2
+    "partyBonusPercent": 0.2,
+    "curve": {
+      "desc": "升级经验曲线：need = coef×level^power（≤midLevel）；超过 midLevel 后 need = N_mid×(level/mid)^tailPower。目标节奏：135级≈12天，270级≈180天（每日1.5h在线+12h离线）",
+      "coef": 200,
+      "power": 1.7,
+      "midLevel": 135,
+      "tailPower": 5.8
+    }
   },
   "dungeon": {
     "maxLayer": 100,

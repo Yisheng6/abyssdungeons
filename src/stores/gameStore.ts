@@ -7,7 +7,12 @@ import { QUALITY_MAX_AFFIXES, REFORGE_DIAMOND_COST, getReforgeGoldCost, rollAffi
 // ─── Types ───
 
 // 升级所需经验：60*level + 1200*level^1.9（计入离线挂机 12h/天，正常游玩约 2-3 个月到 Lv.100）
-export const getExpNeed = (level: number) => Math.floor(60 * level + 1200 * Math.pow(level, 1.9))
+// 升级经验曲线（镜像服务端 global.json experience.curve：coef=200, power=1.7, midLevel=135, tailPower=5.8）
+// 修改服务端配表时必须同步此处
+export const getExpNeed = (level: number) =>
+  level <= 135
+    ? Math.floor(200 * Math.pow(level, 1.7))
+    : Math.floor(200 * Math.pow(135, 1.7) * Math.pow(level / 135, 5.8))
 
 export interface Player {
   id: string; name: string; classId: string; level: number

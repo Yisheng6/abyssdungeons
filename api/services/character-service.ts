@@ -2,7 +2,7 @@
 // - 基础属性：职业基础 + 逐级成长回放（含觉醒成长率）+ 等阶奖励
 // - 装备属性：按存档中的装备数据重算（强化/宝石/套装/词条），存档中的人物总属性字段不被信任
 // - 未达标惩罚：装备需求等级高于角色等级时，装备属性按百分比扣减（配表：global.json equipment）
-import { getClassById, getTierRules, getItemById, getEquipmentSetById, getGlobalConfig } from "./config-service";
+import { getClassById, getTierRules, getItemById, getEquipmentSetById, getGlobalConfig, getExpForLevel } from "./config-service";
 import { loadState } from "./char-state-service";
 import { getTalentMods } from "../../src/lib/talents";
 import { applyEnhance } from "../../src/lib/affixes";
@@ -30,8 +30,8 @@ const CLASS_CON_WIL_GROWTH: Record<string, { con: number; wil: number }> = {
 export const COMBAT_MOD_KEYS = ['atkPct', 'defPct', 'magPct', 'mdefPct', 'critRate', 'critDmg', 'comboRate', 'lifesteal', 'reflect', 'elemDmg', 'physRes', 'magRes'];
 export const UTILITY_MOD_KEYS = ['expGain', 'goldGain', 'killHeal', 'killMp'];
 
-/** 与客户端一致：升级所需经验 */
-export const getExpNeed = (level: number) => Math.floor(60 * level + 1200 * Math.pow(level, 1.9));
+/** 升级所需经验（配表 global.json experience.curve，客户端 gameStore 镜像同一公式） */
+export const getExpNeed = (level: number) => getExpForLevel(level);
 
 /** 装备需求等级：T1=1，T2=levelReq[0]，T3=levelReq[1]… */
 export function equipReqLevel(setTier: number | undefined): number {

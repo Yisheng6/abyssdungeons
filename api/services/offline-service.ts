@@ -149,8 +149,8 @@ function simulateBattle(
   rng: () => number,
   st: SimState
 ): void {
-  // 玩家进攻能力：取物理/魔法中较强的一侧（自动战斗会用技能）
-  const off = Math.max(player.atk, player.mag * 1.6);
+  // 玩家进攻能力：取物理/魔法中较强的一侧 ×1.3 技能系数（近似在线自动战斗的技能循环收益）
+  const off = Math.max(player.atk, player.mag * 1.6) * 1.3;
   // 玩家承伤减免：防御 + 体质加成
   const mitigation = player.def + player.con * 0.2;
   // 闪避：敏捷差带来的期望减伤系数
@@ -218,12 +218,12 @@ function simulateBattle(
   }
 }
 
-function scaleEnemy(base: Record<string, number>, layer: number, eliteMult: number, bossHpMult: number, bossAtkMult: number) {
+function scaleEnemy(base: Record<string, number>, layer: number, eliteMult: number, bossHpMult: number, bossAtkMult: number, bossDefMult = 3) {
   const layerMult = 1 + (layer - 1) * 0.08;
   return {
     hp: Math.round((base.hp ?? 30) * eliteMult * layerMult * bossHpMult),
     atk: Math.round((base.atk ?? 5) * eliteMult * layerMult * bossAtkMult),
-    def: Math.round((base.def ?? 3) * eliteMult * layerMult * (bossAtkMult > 1 ? 3 : 1)),
+    def: Math.round((base.def ?? 3) * eliteMult * layerMult * bossDefMult),
   };
 }
 
@@ -281,7 +281,9 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
       const boss = getBossByFamily(family);
       if (boss) {
         const bossKillsBefore = st.bossKills;
-        const sc = scaleEnemy(boss.baseStats, layer, 1, 8, 3);
+        // 离线 Boss 用较软倍率（×4 血 / ×2 攻 / ×1.5 防）：离线模拟不含技能连招与吃药，
+        // 直接套用在线 ×8/×3/×3 会导致同级玩家永远打不死 Boss、层数卡死
+        const sc = scaleEnemy(boss.baseStats, layer, 1, 4, 2, 1.5);
         simulateBattle(s.player, [{ id: boss.id, ...sc, isBoss: true }], layer, rng, st);
         if (st.bossKills > bossKillsBefore) bossKilledLayer = true;
       }

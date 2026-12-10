@@ -11368,6 +11368,14 @@ function getElementMultiplier(attackerEl, defenderEl) {
   if (ELEMENT_WEAKNESS[attackerEl] === defenderEl) return g.combat.elementDisadvantageMultiplier;
   return 1;
 }
+function getExpForLevel(level) {
+  const g = getGlobalConfig();
+  const c = g.experience?.curve || {};
+  const coef = c.coef ?? 200, power = c.power ?? 1.7;
+  const mid = c.midLevel ?? 135, tail = c.tailPower ?? 5.8;
+  if (level <= mid) return Math.floor(coef * Math.pow(level, power));
+  return Math.floor(coef * Math.pow(mid, power) * Math.pow(level / mid, tail));
+}
 var CONFIG_DIR, CONFIG_FILES, memoryCache, DEFAULT_MASTERY, ELEMENT_WEAKNESS;
 var init_config_service = __esm({
   "api/services/config-service.ts"() {
@@ -12131,7 +12139,7 @@ var init_character_service = __esm({
     };
     COMBAT_MOD_KEYS = ["atkPct", "defPct", "magPct", "mdefPct", "critRate", "critDmg", "comboRate", "lifesteal", "reflect", "elemDmg", "physRes", "magRes"];
     UTILITY_MOD_KEYS = ["expGain", "goldGain", "killHeal", "killMp"];
-    getExpNeed = (level) => Math.floor(60 * level + 1200 * Math.pow(level, 1.9));
+    getExpNeed = (level) => getExpForLevel(level);
   }
 });
 
@@ -66701,7 +66709,7 @@ function offlineStatus(playerName) {
   return { active: true, elapsedMs: Date.now() - s.startTs, layer: s.layer };
 }
 function simulateBattle(player, enemies, layer, rng, st) {
-  const off = Math.max(player.atk, player.mag * 1.6);
+  const off = Math.max(player.atk, player.mag * 1.6) * 1.3;
   const mitigation = player.def + player.con * 0.2;
   for (const e of enemies) {
     const pdmg = Math.max(1, Math.round(off * (0.9 + rng() * 0.2) - e.def * 0.8));
@@ -66760,12 +66768,12 @@ function simulateBattle(player, enemies, layer, rng, st) {
     }
   }
 }
-function scaleEnemy(base, layer, eliteMult, bossHpMult, bossAtkMult) {
+function scaleEnemy(base, layer, eliteMult, bossHpMult, bossAtkMult, bossDefMult = 3) {
   const layerMult = 1 + (layer - 1) * 0.08;
   return {
     hp: Math.round((base.hp ?? 30) * eliteMult * layerMult * bossHpMult),
     atk: Math.round((base.atk ?? 5) * eliteMult * layerMult * bossAtkMult),
-    def: Math.round((base.def ?? 3) * eliteMult * layerMult * (bossAtkMult > 1 ? 3 : 1))
+    def: Math.round((base.def ?? 3) * eliteMult * layerMult * bossDefMult)
   };
 }
 function offlineSettle(playerName) {
@@ -66825,7 +66833,7 @@ function offlineSettle(playerName) {
       const boss = getBossByFamily(family);
       if (boss) {
         const bossKillsBefore = st.bossKills;
-        const sc = scaleEnemy(boss.baseStats, layer, 1, 8, 3);
+        const sc = scaleEnemy(boss.baseStats, layer, 1, 4, 2, 1.5);
         simulateBattle(s.player, [{ id: boss.id, ...sc, isBoss: true }], layer, rng, st);
         if (st.bossKills > bossKillsBefore) bossKilledLayer = true;
       }
