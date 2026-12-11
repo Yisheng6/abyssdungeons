@@ -16,6 +16,7 @@ import Leaderboard from './pages/Leaderboard'
 import Chat from './pages/Chat'
 import Talents from './pages/Talents'
 import Mail from './pages/Mail'
+import Arena from './pages/Arena'
 import NotFound from './pages/NotFound'
 
 // 登录守卫：无 token 一律跳转登录页
@@ -50,6 +51,7 @@ export default function App() {
         <Route path="/leaderboard" element={<Leaderboard />} />
         <Route path="/chat" element={<Chat />} />
         <Route path="/mail" element={<Mail />} />
+        <Route path="/arena" element={<Arena />} />
       </Route>
       <Route path="*" element={<NotFound />} />
     </Routes>

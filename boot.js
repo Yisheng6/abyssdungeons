@@ -5142,15 +5142,15 @@ var require_utils2 = __commonJS({
     exports.packObject = packObject;
     function timeout(callback, timeout2) {
       let timer = null;
-      const run4 = function() {
+      const run5 = function() {
         if (timer) {
           clearTimeout(timer);
           timer = null;
           callback.apply(this, arguments);
         }
       };
-      timer = setTimeout(run4, timeout2, new Error("timeout"));
-      return run4;
+      timer = setTimeout(run5, timeout2, new Error("timeout"));
+      return run5;
     }
     exports.timeout = timeout;
     function convertObjectToArray(obj) {
@@ -11390,7 +11390,8 @@ var init_config_service = __esm({
       monsters: "monsters.json",
       dungeons: "dungeons.json",
       raid: "raid.json",
-      forge: "forge.json"
+      forge: "forge.json",
+      arena: "arena.json"
     };
     memoryCache = /* @__PURE__ */ new Map();
     DEFAULT_MASTERY = {
@@ -51075,14 +51076,14 @@ var require_client2 = __commonJS({
        * @param {Object} auth - the auth parameters
        * @private
        */
-      connect(name, auth5 = {}) {
+      connect(name, auth6 = {}) {
         if (this.server._nsps.has(name)) {
           debug("connecting to namespace %s", name);
-          return this.doConnect(name, auth5);
+          return this.doConnect(name, auth6);
         }
-        this.server._checkNamespace(name, auth5, (dynamicNspName) => {
+        this.server._checkNamespace(name, auth6, (dynamicNspName) => {
           if (dynamicNspName) {
-            this.doConnect(name, auth5);
+            this.doConnect(name, auth6);
           } else {
             debug("creation of namespace %s was denied", name);
             this._packet({
@@ -51103,9 +51104,9 @@ var require_client2 = __commonJS({
        *
        * @private
        */
-      doConnect(name, auth5) {
+      doConnect(name, auth6) {
         const nsp = this.server.of(name);
-        nsp._add(this, auth5, (socket) => {
+        nsp._add(this, auth6, (socket) => {
           this.sockets.set(socket.id, socket);
           this.nsps.set(nsp.name, socket);
           if (this.connectTimeout) {
@@ -51824,7 +51825,7 @@ var require_socket2 = __commonJS({
        * @param {Object} auth
        * @package
        */
-      constructor(nsp, client, auth5, previousSession) {
+      constructor(nsp, client, auth6, previousSession) {
         super();
         this.nsp = nsp;
         this.client = client;
@@ -51858,7 +51859,7 @@ var require_socket2 = __commonJS({
             this.pid = base64id_1.default.generateId();
           }
         }
-        this.handshake = this.buildHandshake(auth5);
+        this.handshake = this.buildHandshake(auth6);
         this.on("error", noop2);
       }
       /**
@@ -51866,7 +51867,7 @@ var require_socket2 = __commonJS({
        *
        * @private
        */
-      buildHandshake(auth5) {
+      buildHandshake(auth6) {
         var _a, _b, _c, _d;
         return {
           headers: ((_a = this.request) === null || _a === void 0 ? void 0 : _a.headers) || {},
@@ -51879,7 +51880,7 @@ var require_socket2 = __commonJS({
           url: (_c = this.request) === null || _c === void 0 ? void 0 : _c.url,
           // @ts-ignore
           query: ((_d = this.request) === null || _d === void 0 ? void 0 : _d._query) || {},
-          auth: auth5
+          auth: auth6
         };
       }
       /**
@@ -52463,16 +52464,16 @@ var require_socket2 = __commonJS({
         if (!this.fns.length)
           return fn();
         const fns = this.fns.slice(0);
-        function run4(i) {
+        function run5(i) {
           fns[i](event, (err) => {
             if (err)
               return fn(err);
             if (!fns[i + 1])
               return fn();
-            run4(i + 1);
+            run5(i + 1);
           });
         }
-        run4(0);
+        run5(0);
       }
       /**
        * Whether the socket is currently disconnected
@@ -52769,16 +52770,16 @@ var require_namespace = __commonJS({
         if (!this._fns.length)
           return fn();
         const fns = this._fns.slice(0);
-        function run4(i) {
+        function run5(i) {
           fns[i](socket, (err) => {
             if (err)
               return fn(err);
             if (!fns[i + 1])
               return fn();
-            run4(i + 1);
+            run5(i + 1);
           });
         }
-        run4(0);
+        run5(0);
       }
       /**
        * Targets a room when emitting.
@@ -52843,10 +52844,10 @@ var require_namespace = __commonJS({
        * @return {Socket}
        * @private
        */
-      async _add(client, auth5, fn) {
+      async _add(client, auth6, fn) {
         var _a;
         debug("adding socket to nsp %s", this.name);
-        const socket = await this._createSocket(client, auth5);
+        const socket = await this._createSocket(client, auth6);
         this._preConnectSockets.set(socket.id, socket);
         if (
           // @ts-ignore
@@ -52877,9 +52878,9 @@ var require_namespace = __commonJS({
           });
         });
       }
-      async _createSocket(client, auth5) {
-        const sessionId = auth5.pid;
-        const offset = auth5.offset;
+      async _createSocket(client, auth6) {
+        const sessionId = auth6.pid;
+        const offset = auth6.offset;
         if (
           // @ts-ignore
           this.server.opts.connectionStateRecovery && typeof sessionId === "string" && typeof offset === "string"
@@ -52892,10 +52893,10 @@ var require_namespace = __commonJS({
           }
           if (session) {
             debug("connection state recovered for sid %s", session.sid);
-            return new socket_1.Socket(this, client, auth5, session);
+            return new socket_1.Socket(this, client, auth6, session);
           }
         }
-        return new socket_1.Socket(this, client, auth5);
+        return new socket_1.Socket(this, client, auth6);
       }
       _doConnect(socket, fn) {
         this._preConnectSockets.delete(socket.id);
@@ -54725,18 +54726,18 @@ var require_dist3 = __commonJS({
        *
        * @private
        */
-      _checkNamespace(name, auth5, fn) {
+      _checkNamespace(name, auth6, fn) {
         if (this.parentNsps.size === 0)
           return fn(false);
         const keysIterator = this.parentNsps.keys();
-        const run4 = () => {
+        const run5 = () => {
           const nextFn = keysIterator.next();
           if (nextFn.done) {
             return fn(false);
           }
-          nextFn.value(name, auth5, (err, allow) => {
+          nextFn.value(name, auth6, (err, allow) => {
             if (err || !allow) {
-              return run4();
+              return run5();
             }
             if (this._nsps.has(name)) {
               debug("dynamic namespace %s already exists", name);
@@ -54747,7 +54748,7 @@ var require_dist3 = __commonJS({
             fn(namespace);
           });
         };
-        run4();
+        run5();
       }
       path(v) {
         if (!arguments.length)
@@ -60415,8 +60416,8 @@ function find(record, predicate) {
   }
   return void 0;
 }
-function forEach(record, run4) {
-  Object.entries(record).forEach(([key3, value]) => run4(value, key3));
+function forEach(record, run5) {
+  Object.entries(record).forEach(([key3, value]) => run5(value, key3));
 }
 function includes(arr, value) {
   return arr.indexOf(value) !== -1;
@@ -69270,6 +69271,353 @@ var raidRouter = createRouter({
   })
 });
 
+// api/routers/arena-router.ts
+init_auth_service();
+init_char_state_service();
+
+// api/services/arena-service.ts
+init_redis_service();
+init_char_state_service();
+init_character_service();
+init_config_service();
+init_oplog_service();
+init_config_service();
+function getArenaConfig() {
+  return getConfigSync("arena");
+}
+var RATING_KEY = "arena:rating";
+var NAME_KEY = "arena:names";
+var dailyKey2 = (username) => {
+  const d = new Date(Date.now() + 8 * 3600 * 1e3);
+  return `arena:daily:${username.toLowerCase()}:${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
+};
+var secsToCnMidnight2 = () => {
+  const now = Date.now() + 8 * 3600 * 1e3;
+  const d = new Date(now);
+  const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - 8 * 3600 * 1e3;
+  return Math.max(60, Math.floor((next - Date.now()) / 1e3));
+};
+async function getRating(username) {
+  const s = await getRedis().zscore(RATING_KEY, username.toLowerCase());
+  return s === null ? getArenaConfig().rating.base : Number(s);
+}
+async function setRating(username, rating, displayName) {
+  const r = getRedis();
+  await r.zadd(RATING_KEY, rating, username.toLowerCase());
+  await r.hset(NAME_KEY, username.toLowerCase(), displayName);
+}
+async function getRank(username, rating) {
+  const r = await getRedis().zrevrank(RATING_KEY, username.toLowerCase());
+  return r === null ? 0 : r + 1;
+}
+function rankName(rating) {
+  const ranks = [...getArenaConfig().ranks].sort((a, b) => b.min - a.min);
+  return (ranks.find((x) => rating >= x.min) || getArenaConfig().ranks[0]).name;
+}
+function availableClasses(state) {
+  const out = [];
+  for (const [cid, cs] of Object.entries(state.classSaves || {})) {
+    if (cs?.player?.level) out.push({ classId: cid, level: cs.player.level, name: getClassById(cid)?.name || cid });
+  }
+  return out.sort((a, b) => b.level - a.level);
+}
+function getFormation(state, kind) {
+  const cfg = getArenaConfig();
+  const key3 = kind === "attack" ? "arenaAttack" : "arenaDefense";
+  const custom2 = state[key3]?.filter((cid) => state.classSaves?.[cid]?.player);
+  if (custom2 && custom2.length === cfg.teamSize) return custom2;
+  return availableClasses(state).slice(0, cfg.teamSize).map((c) => c.classId);
+}
+async function setFormation(username, kind, classIds) {
+  const cfg = getArenaConfig();
+  if (classIds.length !== cfg.teamSize) return { ok: false, message: `\u9700\u8981\u9009\u62E9 ${cfg.teamSize} \u4E2A\u804C\u4E1A` };
+  if (new Set(classIds).size !== classIds.length) return { ok: false, message: "\u540C\u4E00\u804C\u4E1A\u4E0D\u80FD\u91CD\u590D\u4E0A\u9635" };
+  const rec = await loadState(username);
+  if (!rec?.state?.player) return { ok: false, message: "\u89D2\u8272\u4E0D\u5B58\u5728" };
+  const s = rec.state;
+  for (const cid of classIds) {
+    if (!s.classSaves?.[cid]?.player) return { ok: false, message: `\u5C1A\u672A\u521B\u5EFA\u804C\u4E1A\uFF1A${getClassById(cid)?.name || cid}` };
+  }
+  s[kind === "attack" ? "arenaAttack" : "arenaDefense"] = classIds;
+  const version2 = await writeState(username, s);
+  logOp(username, "arena_formation", true, `${kind === "attack" ? "\u8FDB\u653B" : "\u9632\u5B88"}\u9635\u5BB9\uFF1A${classIds.join("/")}`, version2);
+  return { ok: true, message: "\u9635\u5BB9\u5DF2\u4FDD\u5B58" };
+}
+function buildAvatar(state, classId, tag2) {
+  const cs = (state.classSaves || {})[classId];
+  const p = cs?.player;
+  if (!p?.level) return null;
+  const r = recomputePlayer(p, cs?.equipment || {}, state.talents || {});
+  const clsName = getClassById(classId)?.name || classId;
+  return {
+    id: `${tag2}_${classId}`,
+    uid: `${tag2}_${classId}`,
+    name: `${p.name || "??"}\xB7${clsName}`,
+    hp: r.stats.maxHp,
+    maxHp: r.stats.maxHp,
+    mp: r.stats.maxMp,
+    maxMp: r.stats.maxMp,
+    atk: r.stats.atk,
+    def: r.stats.def,
+    mag: r.stats.mag,
+    mdef: r.stats.mdef,
+    agi: r.stats.agi,
+    luk: r.stats.luk,
+    con: r.stats.con,
+    wil: r.stats.wil,
+    skills: Array.isArray(p.skills) ? p.skills : [],
+    element: p.element || "none",
+    isPlayer: true,
+    statuses: [],
+    cooldowns: {},
+    mods: r.combatMods,
+    mastery: Object.fromEntries(
+      Object.entries(p.skillMastery || {}).map(([k, v]) => [k, Math.max(1, v?.level || 1)])
+    )
+  };
+}
+function pickTarget(enemies) {
+  const alive = enemies.filter((e) => e.hp > 0);
+  if (alive.length === 0) return void 0;
+  return alive.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+}
+function autoAction(me, target) {
+  const hpPct = me.maxHp > 0 ? me.hp / me.maxHp : 1;
+  for (const sid of me.skills || []) {
+    const sd = getSkillById(sid);
+    if (!sd) continue;
+    if ((me.cooldowns?.[sid] || 0) > 0) continue;
+    if (me.mp < (sd.mpCost ?? 10)) continue;
+    const eff = sd.effect || {};
+    const isHeal = !!(eff.heal || eff.healPercent);
+    const hasDot = !!eff.dotDamage;
+    const hasDmg = !!(eff.damage || eff.trapDamage);
+    const hasBuff = !!(eff.atkBuff || eff.defBuff || eff.magMultiplier || eff.defMultiplier || eff.critChanceBuff || eff.dodgeBuff || eff.shield);
+    const isDispel = !!eff.dispel;
+    if (isHeal && hpPct > 0.7) continue;
+    if (hasBuff && !hasDmg && (me.statuses || []).some((s) => s.id === `buff_${sid}`)) continue;
+    if (hasDot && (target.statuses || []).some((s) => s.id === `dot_${sid}`)) continue;
+    if (isDispel && !(me.statuses || []).some((s) => !s.id.startsWith("buff_"))) continue;
+    if (!isHeal && !hasDmg && !hasBuff && !hasDot && !isDispel) continue;
+    return { type: "skill", skillId: sid, targetId: target.uid };
+  }
+  return { type: "attack", targetId: target.uid };
+}
+function simulateArenaBattle(teamA, teamB) {
+  const cfg = getArenaConfig();
+  const logs = [];
+  let winner = null;
+  let round = 0;
+  const seedBase = Date.now() ^ Math.floor(Math.random() * 2147483647);
+  for (round = 1; round <= cfg.maxRounds && !winner; round++) {
+    for (const [side, foes] of [["A", teamB], ["B", teamA]]) {
+      const team = side === "A" ? teamA : teamB;
+      for (const m of team) {
+        if (m.hp <= 0) continue;
+        const target = pickTarget(foes);
+        if (!target) break;
+        const action = autoAction(m, target);
+        const r = resolveCombat(
+          m,
+          foes,
+          action,
+          seedBase + round * 31 + team.indexOf(m) + (side === "B" ? 7 : 0),
+          { skipEnemies: true, skipDrops: true }
+        );
+        for (const line of r.logs) {
+          if (line.includes("\u6218\u6597\u80DC\u5229") || line.includes("\u4F60\u88AB\u51FB\u8D25")) continue;
+          logs.push(`\u3010${m.name}\u3011${line.replace(/^你/, "")}`);
+        }
+        if (foes.every((e) => e.hp <= 0)) {
+          winner = side;
+          break;
+        }
+      }
+      if (winner) break;
+    }
+  }
+  if (!winner) {
+    const pct = (t2) => t2.reduce((s, m) => s + Math.max(0, m.hp) / m.maxHp, 0) / t2.length;
+    winner = pct(teamA) > pct(teamB) ? "A" : "B";
+    logs.push(`\u2550\u2550\u2550 ${cfg.maxRounds} \u56DE\u5408\u6218\u7F62\uFF0C\u6309\u5269\u4F59\u6218\u529B\u5224\u5B9A \u2550\u2550\u2550`);
+  }
+  const view = (t2) => t2.map((m) => ({ name: m.name, hpPct: Math.round(Math.max(0, m.hp) / m.maxHp * 100) }));
+  return { winner, rounds: Math.min(round, cfg.maxRounds), logs, teamA: view(teamA), teamB: view(teamB) };
+}
+async function findOpponents(username) {
+  const cfg = getArenaConfig();
+  const me = username.toLowerCase();
+  const my = await getRating(me);
+  const r = getRedis();
+  let rows = await r.zrangebyscore(RATING_KEY, my - cfg.rating.matchRange, my + cfg.rating.matchRange);
+  if (rows.length < 6) {
+    rows = await r.zrange(RATING_KEY, 0, 49);
+  }
+  const names = await r.hgetall(NAME_KEY);
+  const out = [];
+  for (const u of rows) {
+    if (u === me) continue;
+    const rating = await getRating(u);
+    const rec = await loadState(u);
+    if (!rec?.state?.player) continue;
+    const def = getFormation(rec.state, "defense").map((cid) => ({ classId: cid, level: rec.state.classSaves?.[cid]?.player?.level || 1, name: getClassById(cid)?.name || cid }));
+    if (def.length < cfg.teamSize) continue;
+    out.push({ username: u, name: names[u] || rec.state.player.name || u, rating, defense: def });
+    if (out.length >= 8) break;
+  }
+  return out.sort((a, b) => Math.abs(a.rating - my) - Math.abs(b.rating - my));
+}
+async function getArenaDaily(username) {
+  const used = Number(await getRedis().get(dailyKey2(username)) || 0);
+  return { used, limit: getArenaConfig().dailyChallenges };
+}
+async function challenge(username, targetUsername) {
+  const cfg = getArenaConfig();
+  const me = username.toLowerCase();
+  const opp = targetUsername.toLowerCase();
+  if (me === opp) throw new Error("\u4E0D\u80FD\u6311\u6218\u81EA\u5DF1");
+  const daily = await getArenaDaily(me);
+  if (daily.used >= daily.limit) throw new Error(`\u4ECA\u65E5\u6311\u6218\u6B21\u6570\u5DF2\u7528\u5B8C\uFF08${daily.used}/${daily.limit}\uFF09`);
+  const [recA, recB] = await Promise.all([loadState(me), loadState(opp)]);
+  if (!recA?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
+  if (!recB?.state?.player) throw new Error("\u5BF9\u624B\u4E0D\u5B58\u5728");
+  const sA = recA.state;
+  const sB = recB.state;
+  const atkIds = getFormation(sA, "attack");
+  const defIds = getFormation(sB, "defense");
+  if (atkIds.length < cfg.teamSize) throw new Error(`\u9700\u8981\u81F3\u5C11\u521B\u5EFA ${cfg.teamSize} \u4E2A\u804C\u4E1A\u89D2\u8272\u624D\u80FD\u53C2\u6218`);
+  if (defIds.length < cfg.teamSize) throw new Error("\u5BF9\u624B\u9635\u5BB9\u4E0D\u5B8C\u6574\uFF0C\u65E0\u6CD5\u6311\u6218");
+  const teamA = atkIds.map((cid, i) => buildAvatar(sA, cid, `A${i}`)).filter(Boolean);
+  const teamB = defIds.map((cid, i) => buildAvatar(sB, cid, `B${i}`)).filter(Boolean);
+  if (teamA.length !== cfg.teamSize || teamB.length !== cfg.teamSize) throw new Error("\u9635\u5BB9\u6784\u5EFA\u5931\u8D25");
+  const ra = await getRating(me);
+  const rb = await getRating(opp);
+  const battle = simulateArenaBattle(teamA, teamB);
+  const victory = battle.winner === "A";
+  const ea = 1 / (1 + Math.pow(10, (rb - ra) / 400));
+  const k = cfg.rating.k;
+  const ra2 = Math.max(0, Math.round(ra + k * ((victory ? 1 : 0) - ea)));
+  const rb2 = Math.max(0, Math.round(rb + k * ((victory ? 0 : 1) - (1 - ea))));
+  await setRating(me, ra2, sA.player.name || me);
+  await setRating(opp, rb2, sB.player.name || opp);
+  const rw = cfg.rewards;
+  const avgLv = Math.round(atkIds.reduce((s, cid) => s + (sA.classSaves[cid].player.level || 1), 0) / atkIds.length);
+  const rewards = victory ? { exp: rw.winExpPerLevel * avgLv, gold: Math.round(rw.winGold + rb * rw.winGoldPerRating), diamonds: rw.winDiamonds } : { exp: 0, gold: rw.loseGold, diamonds: 0 };
+  const p = sA.player;
+  const ups = rewards.exp > 0 ? gainExp(p, rewards.exp) : 0;
+  p.gold = (p.gold || 0) + rewards.gold;
+  p.diamonds = (p.diamonds || 0) + rewards.diamonds;
+  if (ups > 0) applyRecompute(p, sA.equipment || {}, sA.talents || {});
+  const casts = {};
+  for (const m of teamA) {
+    for (const [sid, n] of Object.entries(m.masteryCasts || {})) casts[sid] = (casts[sid] || 0) + n;
+  }
+  const masteryUps = applyMastery(p, casts, p.level || 1);
+  const version2 = await writeState(me, sA);
+  const r = getRedis();
+  const key3 = dailyKey2(me);
+  await r.incr(key3);
+  await r.expire(key3, secsToCnMidnight2());
+  logOp(
+    username,
+    "arena_challenge",
+    victory,
+    `${victory ? "\u80DC" : "\u8D1F"} vs ${sB.player.name || opp}\uFF08${ra}\u2192${ra2}\uFF09\u56DE\u5408${battle.rounds} \u91D1\u5E01+${rewards.gold}${rewards.diamonds ? ` \u94BB\u77F3+${rewards.diamonds}` : ""}`,
+    version2
+  );
+  return {
+    victory,
+    rounds: battle.rounds,
+    logs: battle.logs,
+    ratingBefore: ra,
+    ratingAfter: ra2,
+    oppRatingBefore: rb,
+    rankName: rankName(ra2),
+    rewards,
+    teamA: battle.teamA,
+    teamB: battle.teamB,
+    masteryUps,
+    daily: { used: daily.used + 1, limit: daily.limit },
+    state: sA,
+    version: version2
+  };
+}
+async function getArenaTop(count = 20) {
+  const r = getRedis();
+  const rows = await r.zrevrange(RATING_KEY, 0, count - 1, "WITHSCORES");
+  const names = await r.hgetall(NAME_KEY);
+  const out = [];
+  for (let i = 0; i < rows.length; i += 2) {
+    const u = rows[i];
+    const rating = Number(rows[i + 1]);
+    out.push({ rank: i / 2 + 1, username: u, name: names[u] || u, rating, rankName: rankName(rating) });
+  }
+  return out;
+}
+
+// api/routers/arena-router.ts
+async function auth5(token) {
+  try {
+    return await requireAccount(token);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "";
+    throw new TRPCError({ code: msg === "FORBIDDEN" ? "FORBIDDEN" : "UNAUTHORIZED", message: "\u767B\u5F55\u72B6\u6001\u65E0\u6548" });
+  }
+}
+async function run4(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : "\u64CD\u4F5C\u5931\u8D25";
+    throw new TRPCError({ code: "BAD_REQUEST", message: msg });
+  }
+}
+var arenaRouter = createRouter({
+  // 基础信息：天梯分/名次/段位/今日次数/阵容/可用职业
+  info: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).query(async ({ input }) => {
+    const username = await auth5(input.token);
+    const rec = await loadState(username);
+    if (!rec?.state?.player) throw new TRPCError({ code: "NOT_FOUND", message: "\u89D2\u8272\u4E0D\u5B58\u5728" });
+    const s = rec.state;
+    const rating = await getRating(username);
+    const cfg = getArenaConfig();
+    return {
+      rating,
+      rank: await getRank(username, rating),
+      rankName: rankName(rating),
+      daily: await getArenaDaily(username),
+      teamSize: cfg.teamSize,
+      attack: getFormation(s, "attack"),
+      defense: getFormation(s, "defense"),
+      classes: availableClasses(s),
+      ranks: cfg.ranks,
+      desc: cfg.desc,
+      baseRating: cfg.rating.base
+    };
+  }),
+  // 设置阵容（attack / defense）
+  setFormation: publicQuery.input(external_exports.object({
+    token: external_exports.string().min(1).max(128),
+    kind: external_exports.enum(["attack", "defense"]),
+    classIds: external_exports.array(external_exports.string().min(1).max(32)).min(1).max(8)
+  })).mutation(async ({ input }) => {
+    const username = await auth5(input.token);
+    return run4(() => setFormation(username, input.kind, input.classIds));
+  }),
+  // 匹配对手（±matchRange 天梯分）
+  opponents: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).query(async ({ input }) => {
+    const username = await auth5(input.token);
+    return findOpponents(username);
+  }),
+  // 发起挑战（服务端一次性模拟完整 3v3）
+  challenge: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), target: external_exports.string().min(1).max(64) })).mutation(async ({ input }) => {
+    const username = await auth5(input.token);
+    return run4(() => challenge(username, input.target));
+  }),
+  // 天梯榜
+  leaderboard: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) }).optional()).query(async () => getArenaTop(30))
+});
+
 // api/router.ts
 var appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -69284,7 +69632,8 @@ var appRouter = createRouter({
   weekly: weeklyRouter,
   mail: mailRouter,
   admin: adminRouter,
-  raid: raidRouter
+  raid: raidRouter,
+  arena: arenaRouter
 });
 
 // node_modules/hono/dist/utils/cookie.js

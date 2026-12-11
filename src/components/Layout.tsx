@@ -34,6 +34,7 @@ const SIDE_NAV: Array<{
   },
   { path: '/rift', label: '每日秘境', icon: 'rift' },
   { path: '/weekly', label: '每周挑战', icon: 'crown' },
+  { path: '/arena', label: '幻妄天梯', icon: 'sword' },
   { path: '/talents', label: '天赋', icon: 'talent' },
   { path: '/character', label: '角色', icon: 'user' },
   { path: '/inventory', label: '背包', icon: 'bag' },

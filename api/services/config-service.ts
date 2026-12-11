@@ -23,6 +23,7 @@ const CONFIG_FILES = {
   dungeons: "dungeons.json",
   raid: "raid.json",
   forge: "forge.json",
+  arena: "arena.json",
 } as const;
 
 // ─── In-memory cache (process lifetime) ───
