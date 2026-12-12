@@ -50,6 +50,7 @@ export default function Arena() {
     },
   })
   const formationMut = trpc.arena.setFormation.useMutation({ onError: err, onSuccess: refresh })
+  const registerMut = trpc.arena.register.useMutation({ onError: err, onSuccess: refresh })
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
@@ -108,6 +109,20 @@ export default function Arena() {
       {/* ─── 挑战 ─── */}
       {tab === 'battle' && (
         <div>
+          {/* 未上榜：点击直接占位（初始基础分） */}
+          {info && info.rank === 0 && (
+            <div className="mb-3 rounded-lg border border-amber-800/40 bg-amber-950/20 p-3 flex items-center justify-between gap-2">
+              <div className="text-xs text-amber-200/80 leading-5">
+                天梯虚位以待——登记后你的镜像将立于榜上，等待其他攀登者挑战。<br />
+                <span className="text-neutral-500">初始天梯分 {info.baseRating}，上榜不消耗挑战次数。</span>
+              </div>
+              <button disabled={registerMut.isPending || needClasses}
+                onClick={() => registerMut.mutate({ token })}
+                className="shrink-0 px-4 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm text-white">
+                登记上榜
+              </button>
+            </div>
+          )}
           {!result ? (
             <>
               <div className="flex items-center justify-between mb-2">
@@ -220,7 +235,16 @@ export default function Arena() {
             </div>
           ))}
           {lbQ.data && lbQ.data.length === 0 && (
-            <div className="text-sm text-neutral-500 py-8 text-center">天梯虚位以待</div>
+            <div className="py-8 text-center">
+              <div className="text-sm text-neutral-500 mb-3">天梯虚位以待</div>
+              {info && info.rank === 0 && (
+                <button disabled={registerMut.isPending || needClasses}
+                  onClick={() => registerMut.mutate({ token })}
+                  className="px-4 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-sm text-white">
+                  登记上榜（初始 {info.baseRating} 分）
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -68,7 +68,7 @@ vi.mock("../api/services/redis-service", () => ({ getRedis: () => redisMock }));
 
 import {
   getRating, getRank, rankName, getFormation, setFormation,
-  simulateArenaBattle, challenge, getArenaDaily, getArenaTop, getArenaConfig,
+  simulateArenaBattle, challenge, getArenaDaily, getArenaTop, getArenaConfig, registerOnLadder,
 } from "../api/services/arena-service";
 import { getConfigSync } from "../api/services/config-service";
 import type { Combatant } from "../api/services/combat-service";
@@ -168,6 +168,35 @@ describe("3v3 战斗模拟", () => {
     const r = simulateArenaBattle(teamA, teamB);
     expect(r.rounds).toBe(cfg.maxRounds);
     expect(r.winner).toBe("B"); // 血量持平 → 守方胜
+  });
+});
+
+describe("登记上榜", () => {
+  it("空榜时可直接登记，以基础分进榜且显示名次", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    const r = await registerOnLadder("alpha");
+    expect(r.ok).toBe(true);
+    expect(r.rating).toBe(getArenaConfig().rating.base);
+    expect(await getRating("alpha")).toBe(getArenaConfig().rating.base);
+    expect(await getRank("alpha", getArenaConfig().rating.base)).toBe(1);
+    const top = await getArenaTop(10);
+    expect(top).toHaveLength(1);
+    expect(top[0].name).toBe("阿强");
+  });
+
+  it("已在榜上的玩家不能重复登记", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    await registerOnLadder("alpha");
+    const r = await registerOnLadder("alpha");
+    expect(r.ok).toBe(false);
+  });
+
+  it("职业数量不足时拒绝上榜", async () => {
+    const save = makeSave("独行者", 30) as Record<string, any>;
+    delete save.classSaves.priest;
+    delete save.classSaves.mage;
+    seedSave("solo", save);
+    await expect(registerOnLadder("solo")).rejects.toThrow("职业");
   });
 });
 

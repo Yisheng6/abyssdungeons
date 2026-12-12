@@ -6,7 +6,7 @@ import { requireAccount } from "../services/auth-service";
 import { loadState } from "../services/char-state-service";
 import {
   getArenaConfig, getRating, getRank, rankName, availableClasses, getFormation,
-  setFormation, findOpponents, getArenaDaily, challenge, getArenaTop,
+  setFormation, findOpponents, getArenaDaily, challenge, getArenaTop, registerOnLadder,
 } from "../services/arena-service";
 
 async function auth(token: string): Promise<string> {
@@ -77,6 +77,14 @@ export const arenaRouter = createRouter({
     .mutation(async ({ input }) => {
       const username = await auth(input.token);
       return run(() => challenge(username, input.target));
+    }),
+
+  // 登记上榜（空榜可直接占位，已有分数拒绝）
+  register: publicQuery
+    .input(z.object({ token: z.string().min(1).max(128) }))
+    .mutation(async ({ input }) => {
+      const username = await auth(input.token);
+      return run(() => registerOnLadder(username));
     }),
 
   // 天梯榜

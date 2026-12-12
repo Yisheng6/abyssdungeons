@@ -319,6 +319,22 @@ export async function challenge(username: string, targetUsername: string): Promi
   };
 }
 
+/** 登记上榜：天梯无人占领时可直接以基础分进榜（已有分数则拒绝） */
+export async function registerOnLadder(username: string): Promise<{ ok: boolean; message: string; rating?: number }> {
+  const existing = await getRedis().zscore(RATING_KEY, username.toLowerCase());
+  if (existing !== null) return { ok: false, message: "你已在天梯榜上" };
+  const rec = await loadState(username);
+  if (!rec?.state?.player) throw new Error("角色不存在");
+  const s = rec.state as Record<string, any>;
+  const cfg = getArenaConfig();
+  const defense = getFormation(s, "defense");
+  if (defense.length < cfg.teamSize) throw new Error(`需要创建至少 ${cfg.teamSize} 个职业角色才能上榜（镜像需要完整阵容）`);
+  const base = cfg.rating.base;
+  await setRating(username, base, s.player.name || username);
+  logOp(username, "arena_register", true, `登记上榜（${base} 分）`, rec.version);
+  return { ok: true, message: "已上榜", rating: base };
+}
+
 /** 天梯榜（前 N 名） */
 export async function getArenaTop(count = 20): Promise<Array<{ rank: number; username: string; name: string; rating: number; rankName: string }>> {
   const r = getRedis();

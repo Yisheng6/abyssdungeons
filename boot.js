@@ -69542,6 +69542,20 @@ async function challenge(username, targetUsername) {
     version: version2
   };
 }
+async function registerOnLadder(username) {
+  const existing = await getRedis().zscore(RATING_KEY, username.toLowerCase());
+  if (existing !== null) return { ok: false, message: "\u4F60\u5DF2\u5728\u5929\u68AF\u699C\u4E0A" };
+  const rec = await loadState(username);
+  if (!rec?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
+  const s = rec.state;
+  const cfg = getArenaConfig();
+  const defense = getFormation(s, "defense");
+  if (defense.length < cfg.teamSize) throw new Error(`\u9700\u8981\u521B\u5EFA\u81F3\u5C11 ${cfg.teamSize} \u4E2A\u804C\u4E1A\u89D2\u8272\u624D\u80FD\u4E0A\u699C\uFF08\u955C\u50CF\u9700\u8981\u5B8C\u6574\u9635\u5BB9\uFF09`);
+  const base = cfg.rating.base;
+  await setRating(username, base, s.player.name || username);
+  logOp(username, "arena_register", true, `\u767B\u8BB0\u4E0A\u699C\uFF08${base} \u5206\uFF09`, rec.version);
+  return { ok: true, message: "\u5DF2\u4E0A\u699C", rating: base };
+}
 async function getArenaTop(count = 20) {
   const r = getRedis();
   const rows = await r.zrevrange(RATING_KEY, 0, count - 1, "WITHSCORES");
@@ -69613,6 +69627,11 @@ var arenaRouter = createRouter({
   challenge: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), target: external_exports.string().min(1).max(64) })).mutation(async ({ input }) => {
     const username = await auth5(input.token);
     return run4(() => challenge(username, input.target));
+  }),
+  // 登记上榜（空榜可直接占位，已有分数拒绝）
+  register: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).mutation(async ({ input }) => {
+    const username = await auth5(input.token);
+    return run4(() => registerOnLadder(username));
   }),
   // 天梯榜
   leaderboard: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) }).optional()).query(async () => getArenaTop(30))
