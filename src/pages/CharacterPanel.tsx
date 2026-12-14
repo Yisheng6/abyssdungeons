@@ -590,10 +590,7 @@ export default function CharacterPanel() {
               { id: 'ancient_rune', name: '远古符文', count: 6 },
               { id: 'dragon_scale', name: '龙鳞', count: 3 },
               { id: 'dragon_scale', name: '龙鳞', count: 6 }]
-            const rewards = rules?.rewards ?? [null, ...Array.from({ length: 8 }, (_, t) => {
-              const n = t + 2
-              return { hp: 20 * n, mp: 12 * n, atk: 3 * n, def: 2 * n, mag: 3 * n, mdef: 2 * n, agi: n, luk: n }
-            })]
+            const rewards = rules?.rewards ?? [null, ...Array.from({ length: 8 }, () => ({ pct: 0.08 }))]
             const next = cur + 1
             const isMax = cur >= maxTier
             const idx = cur // 下一阶规则下标
@@ -658,7 +655,7 @@ export default function CharacterPanel() {
                           {Object.entries(nextReward).map(([s, v]) => (
                             <span key={s} className="rounded px-2 py-0.5 text-[10px]"
                               style={{ backgroundColor: 'var(--bg-hover)', color: '#3FB950' }}>
-                              +{v} {t(statNames[s] || s)}
+                              {s === 'pct' ? t('+{v}% 裸装全属性', { v: Math.round(v * 100) }) : `+${v} ${t(statNames[s] || s)}`}
                             </span>
                           ))}
                         </div>

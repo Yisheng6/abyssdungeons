@@ -42,10 +42,7 @@ export const TIER_RULES = {
     { id: 'dragon_scale', name: '龙鳞', count: 3 },
     { id: 'dragon_scale', name: '龙鳞', count: 6 },
   ] as Array<{ id: string; name: string; count: number } | null>,
-  rewards: [null, ...Array.from({ length: 8 }, (_, i) => {
-    const t = i + 2
-    return { hp: 20 * t, mp: 12 * t, atk: 3 * t, def: 2 * t, mag: 3 * t, mdef: 2 * t, agi: 1 * t, luk: 1 * t }
-  })] as Array<Record<string, number> | null>,
+  rewards: [null, ...Array.from({ length: 8 }, () => ({ pct: 0.08 }))] as Array<Record<string, number> | null>,
 }
 
 /** 职业专属晋升材料（6-7阶用 A，8-9阶用 B），下标 = 目标阶 - 1 */
@@ -921,7 +918,26 @@ export const useGameStore = create<GameState>()(
           }).filter((it) => it.quantity > 0)
         }
         const reward = TIER_RULES.rewards[idx] || {}
-        let np: Player = applyStatDelta({ ...p, tier: cur + 1, gold: p.gold - goldCost }, reward)
+        let np: Player = { ...p, tier: cur + 1, gold: p.gold - goldCost }
+        // 进阶奖励：裸装全属性百分比累乘（与服务端一致）。镜像估算：总属性 - 装备有效属性 = 旧乘区下的裸装
+        const pctNew = TIER_RULES.rewards.slice(1, cur + 1).reduce((a, r) => a + ((r as { pct?: number } | null)?.pct || 0), 0)
+        const pctOld = pctNew - ((reward as { pct?: number }).pct || 0)
+        if (pctNew > pctOld) {
+          const equipSum: Record<string, number> = {}
+          for (const eq of Object.values(s.equipment)) {
+            if (!eq) continue
+            const eff = getEffectiveStats(eq, getEquipTierScale(eq, cur) * getEquipLevelScale(eq, np.level))
+            for (const [k, v] of Object.entries(eff)) equipSum[k] = (equipSum[k] || 0) + (v || 0)
+          }
+          const delta: Record<string, number> = {}
+          for (const k of ['maxHp', 'maxMp', 'atk', 'def', 'mag', 'mdef', 'agi', 'luk', 'con', 'wil']) {
+            const nakedOld = ((np as unknown as Record<string, number>)[k] || 0) - (equipSum[k] || 0)
+            const base0 = nakedOld / (1 + pctOld)
+            const dv = Math.round(base0 * (1 + pctNew)) - Math.round(nakedOld)
+            if (dv !== 0) delta[k] = dv
+          }
+          np = applyStatDelta(np, delta)
+        }
         // 等阶提升后，身上高阶装备的基础属性按新比例解锁（补差值）
         for (const eq of Object.values(s.equipment)) {
           if (!eq) continue

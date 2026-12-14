@@ -234,6 +234,7 @@ const EN: Record<string, string> = {
   // 等阶
   '当前等阶': 'Current Tier',
   '{n}阶': 'Tier {n}',
+  '+{v}% 裸装全属性': '+{v}% to all base attributes',
   '最深到达：第 {n} 层': 'Deepest: floor {n}',
   '进阶至 {n}阶': 'Advance to Tier {n}',
   '等级达到 Lv.{n}': 'Reach Lv.{n}',

@@ -12015,13 +12015,13 @@ function recomputePlayer(p, equipment, talents) {
   }
   const tier = Math.max(1, Math.min(9, p.tier || 1));
   const rules = getTierRules();
+  let tierPct = 0;
   for (let t2 = 2; t2 <= tier; t2++) {
-    const r = rules?.rewards?.[t2 - 1];
-    if (!r) continue;
-    for (const [k, v] of Object.entries(r)) {
-      const key3 = k === "hp" ? "maxHp" : k === "mp" ? "maxMp" : k;
-      if (key3 in stats && typeof v === "number") stats[key3] += v;
-    }
+    tierPct += rules?.rewards?.[t2 - 1]?.pct || 0;
+  }
+  if (tierPct > 0) {
+    const mult = 1 + tierPct;
+    for (const k of Object.keys(stats)) stats[k] = Math.round(stats[k] * mult);
   }
   const equipped = Object.values(equipment || {}).filter(Boolean);
   const combatMods = {};

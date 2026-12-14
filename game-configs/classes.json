@@ -357,84 +357,28 @@
     "rewards": [
       null,
       {
-        "hp": 40,
-        "mp": 24,
-        "atk": 6,
-        "def": 4,
-        "mag": 6,
-        "mdef": 4,
-        "agi": 2,
-        "luk": 2
+        "pct": 0.08
       },
       {
-        "hp": 60,
-        "mp": 36,
-        "atk": 9,
-        "def": 6,
-        "mag": 9,
-        "mdef": 6,
-        "agi": 3,
-        "luk": 3
+        "pct": 0.08
       },
       {
-        "hp": 80,
-        "mp": 48,
-        "atk": 12,
-        "def": 8,
-        "mag": 12,
-        "mdef": 8,
-        "agi": 4,
-        "luk": 4
+        "pct": 0.08
       },
       {
-        "hp": 100,
-        "mp": 60,
-        "atk": 15,
-        "def": 10,
-        "mag": 15,
-        "mdef": 10,
-        "agi": 5,
-        "luk": 5
+        "pct": 0.08
       },
       {
-        "hp": 120,
-        "mp": 72,
-        "atk": 18,
-        "def": 12,
-        "mag": 18,
-        "mdef": 12,
-        "agi": 6,
-        "luk": 6
+        "pct": 0.08
       },
       {
-        "hp": 140,
-        "mp": 84,
-        "atk": 21,
-        "def": 14,
-        "mag": 21,
-        "mdef": 14,
-        "agi": 7,
-        "luk": 7
+        "pct": 0.08
       },
       {
-        "hp": 160,
-        "mp": 96,
-        "atk": 24,
-        "def": 16,
-        "mag": 24,
-        "mdef": 16,
-        "agi": 8,
-        "luk": 8
+        "pct": 0.08
       },
       {
-        "hp": 180,
-        "mp": 108,
-        "atk": 27,
-        "def": 18,
-        "mag": 27,
-        "mdef": 18,
-        "agi": 9,
-        "luk": 9
+        "pct": 0.08
       }
     ],
     "classMaterialReq": {

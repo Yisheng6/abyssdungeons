@@ -136,16 +136,17 @@ export function recomputePlayer(p: any, equipment: Record<string, any>, talents?
     stats.agi += Math.round(1 * awakenMult);
   }
 
-  // ── 2. 等阶奖励（tier 2..N 逐阶累加） ──
+  // ── 2. 等阶奖励：裸装全属性百分比累乘（tier 2..N 逐阶累加 pct） ──
+  // 此时 stats 仍是纯裸装（基础+成长），乘区只作用于裸装，不影响装备词条
   const tier = Math.max(1, Math.min(9, p.tier || 1));
-  const rules = getTierRules() as { rewards?: Array<Record<string, number> | null> } | null;
+  const rules = getTierRules() as { rewards?: Array<{ pct?: number } | null> } | null;
+  let tierPct = 0;
   for (let t = 2; t <= tier; t++) {
-    const r = rules?.rewards?.[t - 1];
-    if (!r) continue;
-    for (const [k, v] of Object.entries(r)) {
-      const key = k === 'hp' ? 'maxHp' : k === 'mp' ? 'maxMp' : k;
-      if (key in stats && typeof v === 'number') stats[key] += v;
-    }
+    tierPct += rules?.rewards?.[t - 1]?.pct || 0;
+  }
+  if (tierPct > 0) {
+    const mult = 1 + tierPct;
+    for (const k of Object.keys(stats)) stats[k] = Math.round(stats[k] * mult);
   }
 
   // ── 3. 装备（强化/宝石/等阶解锁/未达标惩罚）+ 套装 + 词条 ──
