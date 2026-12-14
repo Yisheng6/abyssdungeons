@@ -1,21 +1,21 @@
-// 幻妄天梯：异步 3v3 镜像对战
-// 三个页签：挑战（对手列表 + 结算播报）/ 阵容（攻防编队）/ 天梯榜
+// 幻妄天梯：30 席位榜（空位上榜 / 占位挑战）+ 阵容编辑 + 结算播报
 import { useState, useRef, useEffect } from 'react'
-import { Swords, Shield, RefreshCw, Crown } from 'lucide-react'
+import { Swords, Shield, Crown } from 'lucide-react'
 import { trpc } from '@/providers/trpc'
 import { getToken } from '@/lib/auth'
 import { applyServerState } from '@/lib/char-api'
 
-type TabKey = 'battle' | 'formation' | 'rank'
+type TabKey = 'ladder' | 'formation'
 
 interface ChallengeResult {
   victory: boolean
   rounds: number
   logs: string[]
-  ratingBefore: number
-  ratingAfter: number
-  oppRatingBefore: number
-  rankName: string
+  targetSlot: number
+  mySlotBefore: number | null
+  mySlotAfter: number | null
+  slotChanged: boolean
+  defenderName: string
   rewards: { exp: number; gold: number; diamonds: number }
   teamA: Array<{ name: string; hpPct: number }>
   teamB: Array<{ name: string; hpPct: number }>
@@ -27,30 +27,32 @@ interface ChallengeResult {
 
 export default function Arena() {
   const token = getToken()
-  const [tab, setTab] = useState<TabKey>('battle')
+  const [tab, setTab] = useState<TabKey>('ladder')
   const [error, setError] = useState('')
   const [result, setResult] = useState<ChallengeResult | null>(null)
-  const [fighting, setFighting] = useState(false)
+  const [busySlot, setBusySlot] = useState<number | null>(null)
   const logRef = useRef<HTMLDivElement>(null)
 
   const infoQ = trpc.arena.info.useQuery({ token })
-  const oppQ = trpc.arena.opponents.useQuery({ token }, { enabled: tab === 'battle' })
-  const lbQ = trpc.arena.leaderboard.useQuery(undefined, { enabled: tab === 'rank' })
+  const slotsQ = trpc.arena.slots.useQuery({ token }, { enabled: tab === 'ladder' })
 
-  const refresh = () => { infoQ.refetch(); oppQ.refetch() }
+  const refresh = () => { infoQ.refetch(); slotsQ.refetch() }
   const err = (e: unknown) => setError(e instanceof Error ? e.message : String(e))
 
   const challengeMut = trpc.arena.challenge.useMutation({
-    onError: (e) => { setFighting(false); err(e) },
+    onError: (e) => { setBusySlot(null); err(e) },
     onSuccess: (r) => {
-      setFighting(false)
+      setBusySlot(null)
       setResult(r as ChallengeResult)
       if (r.state) applyServerState({ state: r.state, version: r.version })
       refresh()
     },
   })
+  const takeMut = trpc.arena.takeSlot.useMutation({
+    onError: (e) => { setBusySlot(null); err(e) },
+    onSuccess: () => { setBusySlot(null); refresh() },
+  })
   const formationMut = trpc.arena.setFormation.useMutation({ onError: err, onSuccess: refresh })
-  const registerMut = trpc.arena.register.useMutation({ onError: err, onSuccess: refresh })
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
@@ -58,15 +60,21 @@ export default function Arena() {
 
   const info = infoQ.data
   const needClasses = info ? info.classes.length < info.teamSize : false
+  const onBoard = info ? info.slot !== null : false
+  const dailyFull = info ? info.daily.used >= info.daily.limit : false
 
-  const doChallenge = (target: string) => {
-    setError(''); setResult(null); setFighting(true)
-    challengeMut.mutate({ token, target })
+  const doChallenge = (slot: number) => {
+    setError(''); setResult(null); setBusySlot(slot)
+    challengeMut.mutate({ token, slot })
+  }
+  const doTake = (slot: number) => {
+    setError(''); setBusySlot(slot)
+    takeMut.mutate({ token, slot })
   }
 
   return (
     <div className="min-h-full bg-[#0d0b14] text-neutral-200 p-4 md:p-6 max-w-3xl mx-auto">
-      {/* 头部：天梯分 / 段位 / 今日次数 */}
+      {/* 头部：我的席位 / 段位 / 今日次数 */}
       <div className="rounded-lg border border-purple-900/40 bg-[#14101f] p-4 mb-4">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div>
@@ -77,21 +85,20 @@ export default function Arena() {
             </div>
             {info && (
               <div className="mt-1 text-xs text-neutral-400">
-                天梯分 <span className="text-amber-300 font-mono">{info.rating}</span>
-                {info.rank > 0 && <> · 第 <span className="text-amber-300">{info.rank}</span> 名</>}
-                {' · '}今日挑战 <span className={info.daily.used >= info.daily.limit ? 'text-red-400' : 'text-emerald-300'}>{info.daily.used}/{info.daily.limit}</span>
+                {info.slot !== null
+                  ? <>当前席位 <span className="text-amber-300 font-mono">第 {info.slot} 席</span></>
+                  : <span className="text-neutral-500">尚未上榜</span>}
+                {' · '}今日挑战 <span className={dailyFull ? 'text-red-400' : 'text-emerald-300'}>{info.daily.used}/{info.daily.limit}</span>
               </div>
             )}
           </div>
-          {info && (
-            <div className="text-[11px] text-neutral-500 max-w-[220px] text-right">{info.desc}</div>
-          )}
+          {info && <div className="text-[11px] text-neutral-500 max-w-[220px] text-right">{info.desc}</div>}
         </div>
       </div>
 
       {/* 页签 */}
       <div className="flex gap-1 mb-4">
-        {([['battle', '挑战'], ['formation', '阵容'], ['rank', '天梯榜']] as Array<[TabKey, string]>).map(([k, label]) => (
+        {([['ladder', '天梯席位'], ['formation', '阵容']] as Array<[TabKey, string]>).map(([k, label]) => (
           <button key={k} onClick={() => setTab(k)}
             className={`px-4 py-1.5 rounded text-sm transition ${tab === k ? 'bg-purple-700 text-white' : 'bg-[#1a1626] text-neutral-400 hover:text-neutral-200'}`}>
             {label}
@@ -106,58 +113,65 @@ export default function Arena() {
         </div>
       )}
 
-      {/* ─── 挑战 ─── */}
-      {tab === 'battle' && (
+      {/* ─── 天梯席位 ─── */}
+      {tab === 'ladder' && (
         <div>
-          {/* 未上榜：点击直接占位（初始基础分） */}
-          {info && info.rank === 0 && (
-            <div className="mb-3 rounded-lg border border-amber-800/40 bg-amber-950/20 p-3 flex items-center justify-between gap-2">
-              <div className="text-xs text-amber-200/80 leading-5">
-                天梯虚位以待——登记后按入榜顺序站至榜尾（每名顺延 10 分）。<br />
-                <span className="text-neutral-500">上榜不消耗挑战次数，想攀升需挑战排在你前面的攀登者。</span>
-              </div>
-              <button disabled={registerMut.isPending || needClasses}
-                onClick={() => registerMut.mutate({ token })}
-                className="shrink-0 px-4 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm text-white">
-                登记上榜
-              </button>
-            </div>
-          )}
           {!result ? (
             <>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm text-neutral-400">镜像对手（天梯分相近）</span>
-                <button onClick={() => oppQ.refetch()} className="text-xs text-neutral-500 hover:text-neutral-300 flex items-center gap-1">
-                  <RefreshCw size={12} /> 刷新
-                </button>
-              </div>
-              {oppQ.isLoading && <div className="text-sm text-neutral-500 py-8 text-center">寻迹中……</div>}
-              <div className="space-y-2">
-                {(oppQ.data || []).map((o) => (
-                  <div key={o.username} className="rounded-lg border border-neutral-800 bg-[#14101f] p-3 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-medium text-neutral-100 truncate">{o.name}</span>
-                        <span className="text-xs font-mono text-amber-300">{o.rating}</span>
+              {slotsQ.isLoading && <div className="text-sm text-neutral-500 py-8 text-center">窥视天梯中……</div>}
+              <div className="rounded-lg border border-neutral-800 bg-[#14101f] overflow-hidden">
+                {(slotsQ.data || []).map((s) => {
+                  const mine = s.username !== null && s.slot === info?.slot
+                  return (
+                    <div key={s.slot}
+                      className={`flex items-center gap-3 px-3 py-2.5 border-b border-neutral-800/60 last:border-0 ${mine ? 'bg-purple-950/30' : ''}`}>
+                      <span className={`w-8 text-center font-mono text-sm shrink-0 ${s.slot <= 3 ? 'text-amber-300' : 'text-neutral-500'}`}>
+                        {s.slot}
+                      </span>
+                      <div className="flex-1 min-w-0">
+                        {s.username ? (
+                          <>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-neutral-100 truncate">{s.name}</span>
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300 shrink-0">{s.rankName}</span>
+                              {mine && <span className="text-[10px] text-purple-400 shrink-0">（我）</span>}
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap gap-1">
+                              {s.defense.map((d) => (
+                                <span key={d.classId} className="text-[10px] px-1.5 py-0.5 rounded bg-[#1e1930] text-neutral-500">
+                                  {d.name} Lv.{d.level}
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-sm text-neutral-600">虚位以待</span>
+                        )}
                       </div>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {o.defense.map((d) => (
-                          <span key={d.classId} className="text-[11px] px-1.5 py-0.5 rounded bg-[#1e1930] text-neutral-400">
-                            {d.name} Lv.{d.level}
-                          </span>
-                        ))}
-                      </div>
+                      {/* 按钮：空位→上榜；有人→挑战；自己→无 */}
+                      {s.username === null && (
+                        <button
+                          disabled={onBoard || needClasses || busySlot !== null}
+                          onClick={() => doTake(s.slot)}
+                          className="shrink-0 px-3 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-xs text-white">
+                          {busySlot === s.slot ? '…' : '上榜'}
+                        </button>
+                      )}
+                      {s.username !== null && !mine && (
+                        <button
+                          disabled={needClasses || dailyFull || busySlot !== null}
+                          onClick={() => doChallenge(s.slot)}
+                          className="shrink-0 px-3 py-1.5 rounded bg-purple-700 hover:bg-purple-600 disabled:opacity-40 disabled:cursor-not-allowed text-xs text-white">
+                          {busySlot === s.slot ? '交锋中…' : '挑战'}
+                        </button>
+                      )}
                     </div>
-                    <button disabled={fighting || needClasses || (info ? info.daily.used >= info.daily.limit : true)}
-                      onClick={() => doChallenge(o.username)}
-                      className="shrink-0 px-3 py-1.5 rounded bg-purple-700 hover:bg-purple-600 disabled:opacity-40 disabled:cursor-not-allowed text-sm text-white">
-                      {fighting ? '交锋中…' : '挑战'}
-                    </button>
-                  </div>
-                ))}
-                {oppQ.data && oppQ.data.length === 0 && (
-                  <div className="text-sm text-neutral-500 py-8 text-center">深渊中尚无其他攀登者的回响</div>
-                )}
+                  )
+                })}
+              </div>
+              <div className="mt-2 text-[11px] text-neutral-600 leading-5">
+                · 空位可直接上榜；挑战胜利则取而代之，败者的镜像坠下天梯。<br />
+                · 席位号越小排名越高；高位挑战低位胜利仅计战绩，席位不变。
               </div>
             </>
           ) : (
@@ -169,10 +183,21 @@ export default function Arena() {
                   <span className={`text-lg font-bold ${result.victory ? 'text-amber-300' : 'text-neutral-300'}`}>
                     {result.victory ? '胜 利' : '战 败'}
                   </span>
-                  <span className="text-xs text-neutral-500">{result.rounds} 回合</span>
+                  <span className="text-xs text-neutral-500">{result.rounds} 回合 · vs {result.defenderName}</span>
                 </div>
                 <div className="mt-2 text-sm text-neutral-300 space-y-0.5">
-                  <div>天梯分 <span className="font-mono">{result.ratingBefore}</span> → <span className={`font-mono ${result.ratingAfter >= result.ratingBefore ? 'text-emerald-300' : 'text-red-400'}`}>{result.ratingAfter}</span>（对手 {result.oppRatingBefore}） · {result.rankName}</div>
+                  {result.slotChanged && (
+                    <div className="text-amber-200">
+                      {result.mySlotBefore === null ? '登上天梯' : `第 ${result.mySlotBefore} 席`} → <span className="font-mono font-bold">第 {result.mySlotAfter} 席</span>
+                      ，{result.defenderName} 的镜像坠入低语
+                    </div>
+                  )}
+                  {result.victory && !result.slotChanged && (
+                    <div className="text-neutral-400">守擂成功（你当前排名更高，席位不变）</div>
+                  )}
+                  {!result.victory && (
+                    <div className="text-neutral-400">挑战失败，第 {result.targetSlot} 席仍由 {result.defenderName} 占据</div>
+                  )}
                   <div className="text-xs text-neutral-400">
                     战利品：金币 +{result.rewards.gold}
                     {result.rewards.exp > 0 && <> · 经验 +{result.rewards.exp}</>}
@@ -182,7 +207,6 @@ export default function Arena() {
                     <div key={i} className="text-xs text-purple-300">「{m.name}」熟练度提升至 Lv.{m.level}</div>
                   ))}
                 </div>
-                {/* 双方存活状态 */}
                 <div className="mt-3 grid grid-cols-2 gap-3 text-[11px]">
                   <div>
                     <div className="text-neutral-500 mb-1">我方化身</div>
@@ -199,7 +223,7 @@ export default function Arena() {
               </div>
               <button onClick={() => setResult(null)}
                 className="mt-3 px-4 py-1.5 rounded bg-[#1a1626] hover:bg-[#221c33] text-sm text-neutral-300">
-                返回对手列表
+                返回天梯
               </button>
             </div>
           )}
@@ -209,43 +233,16 @@ export default function Arena() {
       {/* ─── 阵容 ─── */}
       {tab === 'formation' && info && (
         <div className="space-y-4">
-          <FormationEditor kind="attack" title="进攻阵容" icon={<Swords size={14} className="text-red-400" />}
-            info={info} saving={formationMut.isPending}
+          <FormationEditor title="进攻阵容" icon={<Swords size={14} className="text-red-400" />}
+            info={info} current={info.attack} saving={formationMut.isPending}
             onSave={(ids) => formationMut.mutate({ token, kind: 'attack', classIds: ids })} />
-          <FormationEditor kind="defense" title="防守阵容（镜像）" icon={<Shield size={14} className="text-sky-400" />}
-            info={info} saving={formationMut.isPending}
+          <FormationEditor title="防守阵容（镜像）" icon={<Shield size={14} className="text-sky-400" />}
+            info={info} current={info.defense} saving={formationMut.isPending}
             onSave={(ids) => formationMut.mutate({ token, kind: 'defense', classIds: ids })} />
           <div className="text-[11px] text-neutral-500 leading-5">
-            · 防守阵容会在被其他玩家挑战时以镜像出战，由 AI 自动操控，战败不损失任何资源。<br />
+            · 防守阵容会在被其他玩家挑战时以镜像出战，由 AI 自动操控，战败下榜但不损失任何资源。<br />
             · 进攻与挑战时三套化身自动施放技能，熟练度照常累积。
           </div>
-        </div>
-      )}
-
-      {/* ─── 天梯榜 ─── */}
-      {tab === 'rank' && (
-        <div className="rounded-lg border border-neutral-800 bg-[#14101f] overflow-hidden">
-          {lbQ.isLoading && <div className="text-sm text-neutral-500 py-8 text-center">读取中……</div>}
-          {(lbQ.data || []).map((r) => (
-            <div key={r.username} className="flex items-center gap-3 px-4 py-2.5 border-b border-neutral-800/60 last:border-0">
-              <span className={`w-7 text-center font-mono text-sm ${r.rank <= 3 ? 'text-amber-300' : 'text-neutral-500'}`}>{r.rank}</span>
-              <span className="flex-1 truncate text-sm text-neutral-200">{r.name}</span>
-              <span className="text-[11px] px-1.5 py-0.5 rounded bg-purple-900/40 text-purple-300">{r.rankName}</span>
-              <span className="font-mono text-sm text-amber-300 w-14 text-right">{r.rating}</span>
-            </div>
-          ))}
-          {lbQ.data && lbQ.data.length === 0 && (
-            <div className="py-8 text-center">
-              <div className="text-sm text-neutral-500 mb-3">天梯虚位以待</div>
-              {info && info.rank === 0 && (
-                <button disabled={registerMut.isPending || needClasses}
-                  onClick={() => registerMut.mutate({ token })}
-                  className="px-4 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-sm text-white">
-                  登记上榜（站至榜尾）
-                </button>
-              )}
-            </div>
-          )}
         </div>
       )}
     </div>
@@ -267,22 +264,18 @@ function HpRow({ name, hpPct }: { name: string; hpPct: number }) {
 interface InfoLike {
   teamSize: number
   classes: Array<{ classId: string; level: number; name: string }>
-  attack: string[]
-  defense: string[]
 }
 
 function FormationEditor({ title, icon, info, current, saving, onSave }: {
-  kind: 'attack' | 'defense'
   title: string
   icon: React.ReactNode
   info: InfoLike
-  current?: string[]
+  current: string[]
   saving: boolean
   onSave: (ids: string[]) => void
 }) {
-  const initial = (title.startsWith('进攻') ? info.attack : info.defense) || []
-  const [sel, setSel] = useState<string[]>(initial)
-  useEffect(() => { setSel(initial) }, [initial.join(',')])
+  const [sel, setSel] = useState<string[]>(current)
+  useEffect(() => { setSel(current) }, [current.join(',')])
 
   const toggle = (cid: string) => {
     setSel((prev) => {
@@ -291,7 +284,7 @@ function FormationEditor({ title, icon, info, current, saving, onSave }: {
       return [...prev, cid]
     })
   }
-  const changed = sel.join(',') !== initial.join(',')
+  const changed = sel.join(',') !== current.join(',')
 
   return (
     <div className="rounded-lg border border-neutral-800 bg-[#14101f] p-4">

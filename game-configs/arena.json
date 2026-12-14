@@ -1,24 +1,24 @@
 {
   "id": "arena",
   "name": "幻妄天梯",
-  "desc": "在梦境与疯狂的夹缝中攀升。你的三支化身将迎战其他攀登者的镜像——胜者拾级而上，败者坠入低语。",
+  "desc": "在梦境与疯狂的夹缝中攀升。三十个席位虚位以待——空位可直接占据，有人便拔剑挑战。胜者登席，败者的镜像坠入低语。",
   "teamSize": 3,
+  "totalSlots": 30,
   "dailyChallenges": 10,
   "maxRounds": 30,
-  "rating": { "base": 1000, "k": 32, "matchRange": 400 },
   "rewards": {
     "winGold": 1500,
-    "winGoldPerRating": 0.5,
+    "winGoldPerRank": 100,
     "winDiamonds": 1,
     "winExpPerLevel": 30,
     "loseGold": 200
   },
   "ranks": [
-    { "min": 0, "name": "迷惘者" },
-    { "min": 1100, "name": "低语者" },
-    { "min": 1300, "name": "窥秘人" },
-    { "min": 1500, "name": "织梦者" },
-    { "min": 1700, "name": "吞星者" },
-    { "min": 1900, "name": "幻妄之主" }
+    { "maxSlot": 1, "name": "幻妄之主" },
+    { "maxSlot": 3, "name": "吞星者" },
+    { "maxSlot": 10, "name": "织梦者" },
+    { "maxSlot": 20, "name": "窥秘人" },
+    { "maxSlot": 30, "name": "低语者" },
+    { "maxSlot": 9999, "name": "迷惘者" }
   ]
 }

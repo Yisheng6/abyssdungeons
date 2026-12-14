@@ -1,12 +1,12 @@
-// 幻妄天梯路由：信息查询 → 阵容编辑 → 对手匹配 → 挑战结算 → 天梯榜
+// 幻妄天梯路由：信息查询 → 阵容编辑 → 席位列表 → 上榜/挑战
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
 import { createRouter, publicQuery } from "../middleware";
 import { requireAccount } from "../services/auth-service";
 import { loadState } from "../services/char-state-service";
 import {
-  getArenaConfig, getRating, getRank, rankName, availableClasses, getFormation,
-  setFormation, findOpponents, getArenaDaily, challenge, getArenaTop, registerOnLadder,
+  getArenaConfig, getSlotOf, rankName, availableClasses, getFormation,
+  setFormation, getSlots, getArenaDaily, takeSlot, challenge,
 } from "../services/arena-service";
 
 async function auth(token: string): Promise<string> {
@@ -28,7 +28,7 @@ async function run<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export const arenaRouter = createRouter({
-  // 基础信息：天梯分/名次/段位/今日次数/阵容/可用职业
+  // 基础信息：我的席位/段位/今日次数/阵容/可用职业
   info: publicQuery
     .input(z.object({ token: z.string().min(1).max(128) }))
     .query(async ({ input }) => {
@@ -36,19 +36,27 @@ export const arenaRouter = createRouter({
       const rec = await loadState(username);
       if (!rec?.state?.player) throw new TRPCError({ code: "NOT_FOUND", message: "角色不存在" });
       const s = rec.state as Record<string, any>;
-      const rating = await getRating(username);
       const cfg = getArenaConfig();
+      const slot = await getSlotOf(username);
       return {
-        rating, rank: await getRank(username, rating), rankName: rankName(rating),
+        slot, rankName: rankName(slot),
         daily: await getArenaDaily(username),
         teamSize: cfg.teamSize,
+        totalSlots: cfg.totalSlots,
         attack: getFormation(s, "attack"),
         defense: getFormation(s, "defense"),
         classes: availableClasses(s),
         ranks: cfg.ranks,
         desc: cfg.desc,
-        baseRating: cfg.rating.base,
       };
+    }),
+
+  // 全部席位（含空位，含各席位防守阵容）
+  slots: publicQuery
+    .input(z.object({ token: z.string().min(1).max(128) }))
+    .query(async ({ input }) => {
+      await auth(input.token);
+      return getSlots();
     }),
 
   // 设置阵容（attack / defense）
@@ -63,32 +71,19 @@ export const arenaRouter = createRouter({
       return run(() => setFormation(username, input.kind, input.classIds));
     }),
 
-  // 匹配对手（±matchRange 天梯分）
-  opponents: publicQuery
-    .input(z.object({ token: z.string().min(1).max(128) }))
-    .query(async ({ input }) => {
+  // 上榜（占空位，未上榜才能点）
+  takeSlot: publicQuery
+    .input(z.object({ token: z.string().min(1).max(128), slot: z.number().int().min(1).max(30) }))
+    .mutation(async ({ input }) => {
       const username = await auth(input.token);
-      return findOpponents(username);
+      return run(() => takeSlot(username, input.slot));
     }),
 
-  // 发起挑战（服务端一次性模拟完整 3v3）
+  // 挑战席位（服务端一次性模拟完整 3v3）
   challenge: publicQuery
-    .input(z.object({ token: z.string().min(1).max(128), target: z.string().min(1).max(64) }))
+    .input(z.object({ token: z.string().min(1).max(128), slot: z.number().int().min(1).max(30) }))
     .mutation(async ({ input }) => {
       const username = await auth(input.token);
-      return run(() => challenge(username, input.target));
+      return run(() => challenge(username, input.slot));
     }),
-
-  // 登记上榜（空榜可直接占位，已有分数拒绝）
-  register: publicQuery
-    .input(z.object({ token: z.string().min(1).max(128) }))
-    .mutation(async ({ input }) => {
-      const username = await auth(input.token);
-      return run(() => registerOnLadder(username));
-    }),
-
-  // 天梯榜
-  leaderboard: publicQuery
-    .input(z.object({ token: z.string().min(1).max(128) }).optional())
-    .query(async () => getArenaTop(30)),
 });

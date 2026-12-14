@@ -1,9 +1,8 @@
-// 幻妄天梯测试：天梯分/Elo、阵容校验、3v3 模拟、挑战结算、每日次数
+// 幻妄天梯测试（席位制）：占空位、挑战换席、下榜规则、每日次数、3v3 模拟
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-// ─── 内存 Redis（含 zset/hash/multi）───
+// ─── 内存 Redis（hash 为主）───
 const store = new Map<string, string>();
-const zsets = new Map<string, Map<string, number>>();
 const hashes = new Map<string, Map<string, string>>();
 const lists = new Map<string, string[]>();
 const redisMock = {
@@ -12,7 +11,7 @@ const redisMock = {
   setex: async (k: string, _t: number, v: string) => { store.set(k, v); return "OK"; },
   del: async (...ks: string[]) => {
     let n = 0;
-    for (const k of ks) { if (store.delete(k)) n++; if (zsets.delete(k)) n++; if (hashes.delete(k)) n++; if (lists.delete(k)) n++; }
+    for (const k of ks) { if (store.delete(k)) n++; if (hashes.delete(k)) n++; if (lists.delete(k)) n++; }
     return n;
   },
   incr: async (k: string) => { const v = parseInt(store.get(k) || "0") + 1; store.set(k, String(v)); return v; },
@@ -26,50 +25,29 @@ const redisMock = {
     };
     return m;
   },
-  // zset
-  zadd: async (k: string, score: number, member: string) => {
-    const z = zsets.get(k) || new Map<string, number>();
-    z.set(member, score); zsets.set(k, z); return 1;
-  },
-  zscore: async (k: string, member: string) => {
-    const s = zsets.get(k)?.get(member);
-    return s === undefined ? null : String(s);
-  },
-  zrevrank: async (k: string, member: string) => {
-    const z = zsets.get(k);
-    if (!z || !z.has(member)) return null;
-    const sorted = [...z.entries()].sort((a, b) => b[1] - a[1]);
-    return sorted.findIndex(([m]) => m === member);
-  },
-  zrange: async (k: string, s: number, e: number) => {
-    const z = zsets.get(k) || new Map<string, number>();
-    const sorted = [...z.entries()].sort((a, b) => a[1] - b[1]).map(([m]) => m);
-    return sorted.slice(s, e < 0 ? undefined : e + 1);
-  },
-  zrevrange: async (k: string, s: number, e: number, withScores?: string) => {
-    const z = zsets.get(k) || new Map<string, number>();
-    const sorted = [...z.entries()].sort((a, b) => b[1] - a[1]);
-    const slice = sorted.slice(s, e < 0 ? undefined : e + 1);
-    if (withScores === "WITHSCORES") return slice.flatMap(([m, sc]) => [m, String(sc)]);
-    return slice.map(([m]) => m);
-  },
-  zrangebyscore: async (k: string, min: number, max: number) => {
-    const z = zsets.get(k) || new Map<string, number>();
-    return [...z.entries()].filter(([, s]) => s >= min && s <= max).sort((a, b) => a[1] - b[1]).map(([m]) => m);
-  },
-  zcard: async (k: string) => zsets.get(k)?.size ?? 0,
-  // hash
+  hget: async (k: string, f: string) => hashes.get(k)?.get(f) ?? null,
   hset: async (k: string, f: string, v: string) => {
     const h = hashes.get(k) || new Map<string, string>();
     h.set(f, v); hashes.set(k, h); return 1;
+  },
+  hsetnx: async (k: string, f: string, v: string) => {
+    const h = hashes.get(k) || new Map<string, string>();
+    if (h.has(f)) return 0;
+    h.set(f, v); hashes.set(k, h); return 1;
+  },
+  hdel: async (k: string, ...fs: string[]) => {
+    const h = hashes.get(k);
+    let n = 0;
+    if (h) for (const f of fs) if (h.delete(f)) n++;
+    return n;
   },
   hgetall: async (k: string) => Object.fromEntries(hashes.get(k) || new Map<string, string>()),
 };
 vi.mock("../api/services/redis-service", () => ({ getRedis: () => redisMock }));
 
 import {
-  getRating, getRank, rankName, getFormation, setFormation,
-  simulateArenaBattle, challenge, getArenaDaily, getArenaTop, getArenaConfig, registerOnLadder,
+  getSlotOf, rankName, getFormation, setFormation, getSlots,
+  simulateArenaBattle, challenge, getArenaDaily, getArenaConfig, takeSlot,
 } from "../api/services/arena-service";
 import { getConfigSync } from "../api/services/config-service";
 import type { Combatant } from "../api/services/combat-service";
@@ -112,27 +90,63 @@ const mkAvatar = (id: string, name: string, power: number): Combatant => ({
 });
 
 beforeEach(() => {
-  store.clear(); zsets.clear(); hashes.clear(); lists.clear();
+  store.clear(); hashes.clear(); lists.clear();
 });
 
-describe("天梯分与段位", () => {
-  it("未上榜玩家天梯分为基础分，名次为 0", async () => {
-    const cfg = getArenaConfig();
-    expect(await getRating("nobody")).toBe(cfg.rating.base);
-    expect(await getRank("nobody", cfg.rating.base)).toBe(0);
+describe("席位上榜", () => {
+  it("空位可直接上榜，返回席次", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    const r = await takeSlot("alpha", 5);
+    expect(r.ok).toBe(true);
+    expect(await getSlotOf("alpha")).toBe(5);
+    const slots = await getSlots();
+    expect(slots).toHaveLength(getArenaConfig().totalSlots);
+    expect(slots[4].username).toBe("alpha");
+    expect(slots[4].name).toBe("阿强");
   });
 
-  it("段位名称按分数档位匹配", () => {
-    const cfg = getArenaConfig();
-    expect(rankName(0)).toBe(cfg.ranks[0].name);
-    expect(rankName(99999)).toBe([...cfg.ranks].sort((a, b) => b.min - a.min)[0].name);
+  it("已被占据的席位不能再上榜", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    seedSave("beta", makeSave("阿弱", 30));
+    await takeSlot("alpha", 5);
+    const r = await takeSlot("beta", 5);
+    expect(r.ok).toBe(false);
+    expect(await getSlotOf("beta")).toBe(null);
+  });
+
+  it("已在榜上不能再占空位", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    await takeSlot("alpha", 5);
+    expect((await takeSlot("alpha", 8)).ok).toBe(false);
+  });
+
+  it("席位越界 / 职业不足均拒绝", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    expect((await takeSlot("alpha", 0)).ok).toBe(false);
+    expect((await takeSlot("alpha", 31)).ok).toBe(false);
+    const save = makeSave("独行者", 30) as Record<string, any>;
+    delete save.classSaves.priest;
+    delete save.classSaves.mage;
+    seedSave("solo", save);
+    await expect(takeSlot("solo", 10)).rejects.toThrow("职业");
+  });
+});
+
+describe("段位名称", () => {
+  it("按席位号分档", () => {
+    expect(rankName(1)).toBe("幻妄之主");
+    expect(rankName(3)).toBe("吞星者");
+    expect(rankName(10)).toBe("织梦者");
+    expect(rankName(20)).toBe("窥秘人");
+    expect(rankName(30)).toBe("低语者");
+    expect(rankName(null)).toBe("迷惘者");
   });
 });
 
 describe("阵容", () => {
-  it("未自定义时默认取等级最高的 3 个职业", async () => {
+  it("未自定义时默认取等级最高的 3 个职业", () => {
     const save = makeSave("测试者", 10);
-    save.classSaves.mage.player.level = 30; // 等级乱序也能选对
+    save.classSaves.mage.player.level = 30;
     const form = getFormation(save as never, "attack");
     expect(form).toHaveLength(3);
     expect(form).toContain("mage");
@@ -144,8 +158,6 @@ describe("阵容", () => {
     expect((await setFormation("u1", "attack", ["warrior", "warrior", "mage"])).ok).toBe(false);
     expect((await setFormation("u1", "attack", ["warrior", "mage", "assassin"])).ok).toBe(false);
     expect((await setFormation("u1", "attack", ["warrior", "mage", "priest"])).ok).toBe(true);
-    const raw = JSON.parse(store.get("save:u1")!);
-    expect((JSON.parse(raw.data).state as Record<string, unknown>).arenaAttack).toEqual(["warrior", "mage", "priest"]);
   });
 });
 
@@ -165,93 +177,91 @@ describe("3v3 战斗模拟", () => {
       ...mkAvatar(id, name, 1), hp, maxHp: hp, atk: 0, mag: 0, def: 999999, mdef: 999999,
     });
     const teamA = [tanky("a1", "龟1", 1000), tanky("a2", "龟2", 1000), tanky("a3", "龟3", 1000)];
-    // 守方血池更深：打满上限后剩余血量百分比更高 → 守方胜
     const teamB = [tanky("b1", "鳖1", 4000), tanky("b2", "鳖2", 4000), tanky("b3", "鳖3", 4000)];
     const r = simulateArenaBattle(teamA, teamB);
     expect(r.rounds).toBe(cfg.maxRounds);
-    expect(r.winner).toBe("B");
+    expect(r.winner).toBe("B"); // 守方血池更深 → 剩余百分比更高
   });
 });
 
-describe("登记上榜", () => {
-  it("空榜时第一名以基础分进榜，名次 1", async () => {
-    seedSave("alpha", makeSave("阿强", 30));
-    const r = await registerOnLadder("alpha");
-    expect(r.ok).toBe(true);
-    expect(r.rating).toBe(getArenaConfig().rating.base);
-    expect(r.rank).toBe(1);
-    expect(await getRank("alpha", getArenaConfig().rating.base)).toBe(1);
-  });
-
-  it("第二、第三名顺延站位（990/980），名次 2/3", async () => {
-    seedSave("alpha", makeSave("第一", 30));
-    seedSave("beta", makeSave("第二", 30));
-    seedSave("gamma", makeSave("第三", 30));
-    const base = getArenaConfig().rating.base;
-    const r1 = await registerOnLadder("alpha");
-    const r2 = await registerOnLadder("beta");
-    const r3 = await registerOnLadder("gamma");
-    expect(r1.rating).toBe(base);
-    expect(r2.rating).toBe(base - 10);
-    expect(r2.rank).toBe(2);
-    expect(r3.rating).toBe(base - 20);
-    expect(r3.rank).toBe(3);
-    // 榜序与入榜顺序一致
-    const top = await getArenaTop(10);
-    expect(top.map((x) => x.username)).toEqual(["alpha", "beta", "gamma"]);
-  });
-
-  it("已在榜上的玩家不能重复登记", async () => {
-    seedSave("alpha", makeSave("阿强", 30));
-    await registerOnLadder("alpha");
-    const r = await registerOnLadder("alpha");
-    expect(r.ok).toBe(false);
-  });
-
-  it("职业数量不足时拒绝上榜", async () => {
-    const save = makeSave("独行者", 30) as Record<string, any>;
-    delete save.classSaves.priest;
-    delete save.classSaves.mage;
-    seedSave("solo", save);
-    await expect(registerOnLadder("solo")).rejects.toThrow("职业");
-  });
-});
-
-describe("挑战结算", () => {
-  it("胜者天梯分上升、败者下降，奖励写入存档，每日次数 +1", async () => {
+describe("挑战席位", () => {
+  it("未上榜者挑战胜利：坐上该席位，守方直接下榜", async () => {
     seedSave("alpha", makeSave("阿强", 30));
     seedSave("beta", makeSave("阿弱", 5));
-    const r = await challenge("alpha", "beta");
-    expect(r.ratingAfter).not.toBe(r.ratingBefore);
-    expect(r.oppRatingBefore).toBe(getArenaConfig().rating.base);
-    expect(r.daily.used).toBe(1);
-    expect(await getRating("alpha")).toBe(r.ratingAfter);
-    expect(await getRating("beta")).toBeLessThan(getArenaConfig().rating.base + 1e9);
-    // 存档金币/经验有变化（胜）或保底金币（负）
-    const after = JSON.parse((JSON.parse(store.get("save:alpha")!).data) as string).state;
-    expect(after.player.gold + after.player.exp).toBeGreaterThan(0);
-    // 技能施放计入熟练度
-    expect(Object.keys(after.player.skillMastery || {}).length).toBeGreaterThan(0);
+    await takeSlot("beta", 10);
+    const r = await challenge("alpha", 10);
+    expect(r.victory).toBe(true);
+    expect(r.slotChanged).toBe(true);
+    expect(r.mySlotAfter).toBe(10);
+    expect(await getSlotOf("alpha")).toBe(10);
+    expect(await getSlotOf("beta")).toBe(null); // 守方下榜
+    const slots = await getSlots();
+    expect(slots[9].username).toBe("alpha");
   });
 
-  it("每日次数用完后拒绝挑战", async () => {
+  it("榜上低位者挑战高位胜利：让出原席位坐上新席位", async () => {
     seedSave("alpha", makeSave("阿强", 30));
     seedSave("beta", makeSave("阿弱", 5));
+    await takeSlot("alpha", 20);
+    await takeSlot("beta", 3);
+    const r = await challenge("alpha", 3);
+    expect(r.victory).toBe(true);
+    expect(r.mySlotBefore).toBe(20);
+    expect(r.mySlotAfter).toBe(3);
+    expect(await getSlotOf("alpha")).toBe(3);
+    expect(await getSlotOf("beta")).toBe(null);
+    const slots = await getSlots();
+    expect(slots[19].username).toBe(null); // 第 20 席空出
+    expect(slots[2].username).toBe("alpha");
+  });
+
+  it("高位者挑战低位胜利：只计胜利，席位不变", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    seedSave("beta", makeSave("阿弱", 5));
+    await takeSlot("alpha", 2);
+    await takeSlot("beta", 25);
+    const r = await challenge("alpha", 25);
+    expect(r.victory).toBe(true);
+    expect(r.slotChanged).toBe(false);
+    expect(r.mySlotAfter).toBe(2);
+    expect(await getSlotOf("alpha")).toBe(2);
+    expect(await getSlotOf("beta")).toBe(25); // 守方仍在
+  });
+
+  it("挑战失败：双方席位均不变", async () => {
+    seedSave("alpha", makeSave("阿弱", 5));
+    seedSave("beta", makeSave("阿强", 30));
+    await takeSlot("beta", 7);
+    const r = await challenge("alpha", 7);
+    expect(r.victory).toBe(false);
+    expect(r.slotChanged).toBe(false);
+    expect(await getSlotOf("alpha")).toBe(null);
+    expect(await getSlotOf("beta")).toBe(7);
+  });
+
+  it("每日次数用完后拒绝挑战；挑战空席/自己报错", async () => {
+    seedSave("alpha", makeSave("阿强", 30));
+    seedSave("beta", makeSave("阿弱", 5));
+    await takeSlot("beta", 7);
+    await takeSlot("alpha", 9);
+    await expect(challenge("alpha", 9)).rejects.toThrow("自己");
+    await expect(challenge("alpha", 15)).rejects.toThrow("无人占据");
     const cfg = getArenaConfig();
     const d = new Date(Date.now() + 8 * 3600 * 1000);
     const key = `arena:daily:alpha:${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-${String(d.getUTCDate()).padStart(2, "0")}`;
     store.set(key, String(cfg.dailyChallenges));
-    await expect(challenge("alpha", "beta")).rejects.toThrow("次数已用完");
+    await expect(challenge("alpha", 7)).rejects.toThrow("次数已用完");
     expect((await getArenaDaily("alpha")).used).toBe(cfg.dailyChallenges);
   });
 
-  it("挑战后双方进入天梯榜", async () => {
+  it("胜利奖励写入存档，技能施放计入熟练度", async () => {
     seedSave("alpha", makeSave("阿强", 30));
     seedSave("beta", makeSave("阿弱", 5));
-    await challenge("alpha", "beta");
-    const top = await getArenaTop(10);
-    expect(top).toHaveLength(2);
-    expect(top[0].rating).toBeGreaterThanOrEqual(top[1].rating);
-    expect(top[0].name).toBeTruthy();
+    await takeSlot("beta", 10);
+    const r = await challenge("alpha", 10);
+    expect(r.rewards.gold).toBeGreaterThan(0);
+    const after = JSON.parse((JSON.parse(store.get("save:alpha")!).data) as string).state;
+    expect(after.player.gold + after.player.exp).toBeGreaterThan(0);
+    expect(Object.keys(after.player.skillMastery || {}).length).toBeGreaterThan(0);
   });
 });

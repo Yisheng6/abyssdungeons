@@ -69281,11 +69281,11 @@ init_char_state_service();
 init_character_service();
 init_config_service();
 init_oplog_service();
-init_config_service();
 function getArenaConfig() {
   return getConfigSync("arena");
 }
-var RATING_KEY = "arena:rating";
+var SLOTS_KEY = "arena:slots";
+var USER_SLOT_KEY = "arena:user_slot";
 var NAME_KEY = "arena:names";
 var dailyKey2 = (username) => {
   const d = new Date(Date.now() + 8 * 3600 * 1e3);
@@ -69297,22 +69297,31 @@ var secsToCnMidnight2 = () => {
   const next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1) - 8 * 3600 * 1e3;
   return Math.max(60, Math.floor((next - Date.now()) / 1e3));
 };
-async function getRating(username) {
-  const s = await getRedis().zscore(RATING_KEY, username.toLowerCase());
-  return s === null ? getArenaConfig().rating.base : Number(s);
+async function getSlotOf(username) {
+  const s = await getRedis().hget(USER_SLOT_KEY, username.toLowerCase());
+  return s === null || s === void 0 ? null : Number(s);
 }
-async function setRating(username, rating, displayName) {
+function rankName(slot) {
+  const ranks = [...getArenaConfig().ranks].sort((a, b) => a.maxSlot - b.maxSlot);
+  if (slot === null) return ranks[ranks.length - 1].name;
+  return (ranks.find((x) => slot <= x.maxSlot) || ranks[ranks.length - 1]).name;
+}
+async function getSlots() {
+  const cfg = getArenaConfig();
   const r = getRedis();
-  await r.zadd(RATING_KEY, rating, username.toLowerCase());
-  await r.hset(NAME_KEY, username.toLowerCase(), displayName);
-}
-async function getRank(username, rating) {
-  const r = await getRedis().zrevrank(RATING_KEY, username.toLowerCase());
-  return r === null ? 0 : r + 1;
-}
-function rankName(rating) {
-  const ranks = [...getArenaConfig().ranks].sort((a, b) => b.min - a.min);
-  return (ranks.find((x) => rating >= x.min) || getArenaConfig().ranks[0]).name;
+  const [slots, names] = await Promise.all([r.hgetall(SLOTS_KEY), r.hgetall(NAME_KEY)]);
+  const out = [];
+  for (let slot = 1; slot <= cfg.totalSlots; slot++) {
+    const u = slots[String(slot)];
+    if (!u) {
+      out.push({ slot, username: null, name: null, rankName: rankName(slot), defense: [] });
+      continue;
+    }
+    const rec = await loadState(u);
+    const def = rec?.state ? getFormation(rec.state, "defense").map((cid) => ({ classId: cid, level: rec.state.classSaves?.[cid]?.player?.level || 1, name: getClassById(cid)?.name || cid })) : [];
+    out.push({ slot, username: u, name: names[u] || rec?.state?.player?.name || u, rankName: rankName(slot), defense: def });
+  }
+  return out;
 }
 function availableClasses(state) {
   const out = [];
@@ -69342,6 +69351,24 @@ async function setFormation(username, kind, classIds) {
   const version2 = await writeState(username, s);
   logOp(username, "arena_formation", true, `${kind === "attack" ? "\u8FDB\u653B" : "\u9632\u5B88"}\u9635\u5BB9\uFF1A${classIds.join("/")}`, version2);
   return { ok: true, message: "\u9635\u5BB9\u5DF2\u4FDD\u5B58" };
+}
+async function takeSlot(username, slot) {
+  const cfg = getArenaConfig();
+  if (slot < 1 || slot > cfg.totalSlots) return { ok: false, message: "\u5E2D\u4F4D\u4E0D\u5B58\u5728" };
+  const me = username.toLowerCase();
+  if (await getSlotOf(me) !== null) return { ok: false, message: "\u4F60\u5DF2\u5728\u5929\u68AF\u699C\u4E0A" };
+  const rec = await loadState(me);
+  if (!rec?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
+  const s = rec.state;
+  const defense = getFormation(s, "defense");
+  if (defense.length < cfg.teamSize) throw new Error(`\u9700\u8981\u521B\u5EFA\u81F3\u5C11 ${cfg.teamSize} \u4E2A\u804C\u4E1A\u89D2\u8272\u624D\u80FD\u4E0A\u699C\uFF08\u955C\u50CF\u9700\u8981\u5B8C\u6574\u9635\u5BB9\uFF09`);
+  const r = getRedis();
+  const taken = await r.hsetnx(SLOTS_KEY, String(slot), me);
+  if (!taken) return { ok: false, message: "\u8BE5\u5E2D\u4F4D\u521A\u521A\u88AB\u4EBA\u5360\u8D70\u4E86" };
+  await r.hset(USER_SLOT_KEY, me, String(slot));
+  await r.hset(NAME_KEY, me, s.player.name || me);
+  logOp(username, "arena_take_slot", true, `\u4E0A\u699C\u5360\u636E\u7B2C ${slot} \u5E2D`, rec.version);
+  return { ok: true, message: "\u5DF2\u4E0A\u699C", slot };
 }
 function buildAvatar(state, classId, tag2) {
   const cs = (state.classSaves || {})[classId];
@@ -69444,38 +69471,19 @@ function simulateArenaBattle(teamA, teamB) {
   const view = (t2) => t2.map((m) => ({ name: m.name, hpPct: Math.round(Math.max(0, m.hp) / m.maxHp * 100) }));
   return { winner, rounds: Math.min(round, cfg.maxRounds), logs, teamA: view(teamA), teamB: view(teamB) };
 }
-async function findOpponents(username) {
-  const cfg = getArenaConfig();
-  const me = username.toLowerCase();
-  const my = await getRating(me);
-  const r = getRedis();
-  let rows = await r.zrangebyscore(RATING_KEY, my - cfg.rating.matchRange, my + cfg.rating.matchRange);
-  if (rows.length < 6) {
-    rows = await r.zrange(RATING_KEY, 0, 49);
-  }
-  const names = await r.hgetall(NAME_KEY);
-  const out = [];
-  for (const u of rows) {
-    if (u === me) continue;
-    const rating = await getRating(u);
-    const rec = await loadState(u);
-    if (!rec?.state?.player) continue;
-    const def = getFormation(rec.state, "defense").map((cid) => ({ classId: cid, level: rec.state.classSaves?.[cid]?.player?.level || 1, name: getClassById(cid)?.name || cid }));
-    if (def.length < cfg.teamSize) continue;
-    out.push({ username: u, name: names[u] || rec.state.player.name || u, rating, defense: def });
-    if (out.length >= 8) break;
-  }
-  return out.sort((a, b) => Math.abs(a.rating - my) - Math.abs(b.rating - my));
-}
 async function getArenaDaily(username) {
   const used = Number(await getRedis().get(dailyKey2(username)) || 0);
   return { used, limit: getArenaConfig().dailyChallenges };
 }
-async function challenge(username, targetUsername) {
+async function challenge(username, targetSlot) {
   const cfg = getArenaConfig();
   const me = username.toLowerCase();
-  const opp = targetUsername.toLowerCase();
-  if (me === opp) throw new Error("\u4E0D\u80FD\u6311\u6218\u81EA\u5DF1");
+  if (targetSlot < 1 || targetSlot > cfg.totalSlots) throw new Error("\u5E2D\u4F4D\u4E0D\u5B58\u5728");
+  const r = getRedis();
+  const opp = await r.hget(SLOTS_KEY, String(targetSlot));
+  if (!opp) throw new Error("\u8BE5\u5E2D\u4F4D\u65E0\u4EBA\u5360\u636E\uFF0C\u53EF\u76F4\u63A5\u4E0A\u699C");
+  if (opp === me) throw new Error("\u4E0D\u80FD\u6311\u6218\u81EA\u5DF1");
+  const mySlot = await getSlotOf(me);
   const daily = await getArenaDaily(me);
   if (daily.used >= daily.limit) throw new Error(`\u4ECA\u65E5\u6311\u6218\u6B21\u6570\u5DF2\u7528\u5B8C\uFF08${daily.used}/${daily.limit}\uFF09`);
   const [recA, recB] = await Promise.all([loadState(me), loadState(opp)]);
@@ -69490,19 +69498,23 @@ async function challenge(username, targetUsername) {
   const teamA = atkIds.map((cid, i) => buildAvatar(sA, cid, `A${i}`)).filter(Boolean);
   const teamB = defIds.map((cid, i) => buildAvatar(sB, cid, `B${i}`)).filter(Boolean);
   if (teamA.length !== cfg.teamSize || teamB.length !== cfg.teamSize) throw new Error("\u9635\u5BB9\u6784\u5EFA\u5931\u8D25");
-  const ra = await getRating(me);
-  const rb = await getRating(opp);
   const battle = simulateArenaBattle(teamA, teamB);
   const victory = battle.winner === "A";
-  const ea = 1 / (1 + Math.pow(10, (rb - ra) / 400));
-  const k = cfg.rating.k;
-  const ra2 = Math.max(0, Math.round(ra + k * ((victory ? 1 : 0) - ea)));
-  const rb2 = Math.max(0, Math.round(rb + k * ((victory ? 0 : 1) - (1 - ea))));
-  await setRating(me, ra2, sA.player.name || me);
-  await setRating(opp, rb2, sB.player.name || opp);
+  let slotChanged = false;
+  let mySlotAfter = mySlot;
+  if (victory && (mySlot === null || mySlot > targetSlot)) {
+    await r.hdel(USER_SLOT_KEY, opp);
+    if (mySlot !== null) await r.hdel(SLOTS_KEY, String(mySlot));
+    await r.hset(SLOTS_KEY, String(targetSlot), me);
+    await r.hset(USER_SLOT_KEY, me, String(targetSlot));
+    slotChanged = true;
+    mySlotAfter = targetSlot;
+  }
+  await r.hset(NAME_KEY, me, sA.player.name || me);
+  await r.hset(NAME_KEY, opp, sB.player.name || opp);
   const rw = cfg.rewards;
   const avgLv = Math.round(atkIds.reduce((s, cid) => s + (sA.classSaves[cid].player.level || 1), 0) / atkIds.length);
-  const rewards = victory ? { exp: rw.winExpPerLevel * avgLv, gold: Math.round(rw.winGold + rb * rw.winGoldPerRating), diamonds: rw.winDiamonds } : { exp: 0, gold: rw.loseGold, diamonds: 0 };
+  const rewards = victory ? { exp: rw.winExpPerLevel * avgLv, gold: Math.round(rw.winGold + (cfg.totalSlots - targetSlot) * rw.winGoldPerRank), diamonds: rw.winDiamonds } : { exp: 0, gold: rw.loseGold, diamonds: 0 };
   const p = sA.player;
   const ups = rewards.exp > 0 ? gainExp(p, rewards.exp) : 0;
   p.gold = (p.gold || 0) + rewards.gold;
@@ -69514,7 +69526,6 @@ async function challenge(username, targetUsername) {
   }
   const masteryUps = applyMastery(p, casts, p.level || 1);
   const version2 = await writeState(me, sA);
-  const r = getRedis();
   const key3 = dailyKey2(me);
   await r.incr(key3);
   await r.expire(key3, secsToCnMidnight2());
@@ -69522,17 +69533,18 @@ async function challenge(username, targetUsername) {
     username,
     "arena_challenge",
     victory,
-    `${victory ? "\u80DC" : "\u8D1F"} vs ${sB.player.name || opp}\uFF08${ra}\u2192${ra2}\uFF09\u56DE\u5408${battle.rounds} \u91D1\u5E01+${rewards.gold}${rewards.diamonds ? ` \u94BB\u77F3+${rewards.diamonds}` : ""}`,
+    `${victory ? "\u80DC" : "\u8D1F"} vs ${sB.player.name || opp}\uFF08\u7B2C${targetSlot}\u5E2D\uFF09\u56DE\u5408${battle.rounds}${slotChanged ? ` \u5750\u4E0A\u7B2C${targetSlot}\u5E2D` : ""} \u91D1\u5E01+${rewards.gold}${rewards.diamonds ? ` \u94BB\u77F3+${rewards.diamonds}` : ""}`,
     version2
   );
   return {
     victory,
     rounds: battle.rounds,
     logs: battle.logs,
-    ratingBefore: ra,
-    ratingAfter: ra2,
-    oppRatingBefore: rb,
-    rankName: rankName(ra2),
+    targetSlot,
+    mySlotBefore: mySlot,
+    mySlotAfter,
+    slotChanged,
+    defenderName: sB.player.name || opp,
     rewards,
     teamA: battle.teamA,
     teamB: battle.teamB,
@@ -69541,34 +69553,6 @@ async function challenge(username, targetUsername) {
     state: sA,
     version: version2
   };
-}
-async function registerOnLadder(username) {
-  const existing = await getRedis().zscore(RATING_KEY, username.toLowerCase());
-  if (existing !== null) return { ok: false, message: "\u4F60\u5DF2\u5728\u5929\u68AF\u699C\u4E0A" };
-  const rec = await loadState(username);
-  if (!rec?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
-  const s = rec.state;
-  const cfg = getArenaConfig();
-  const defense = getFormation(s, "defense");
-  if (defense.length < cfg.teamSize) throw new Error(`\u9700\u8981\u521B\u5EFA\u81F3\u5C11 ${cfg.teamSize} \u4E2A\u804C\u4E1A\u89D2\u8272\u624D\u80FD\u4E0A\u699C\uFF08\u955C\u50CF\u9700\u8981\u5B8C\u6574\u9635\u5BB9\uFF09`);
-  const r = getRedis();
-  const count = await r.zcard(RATING_KEY);
-  const rating = Math.max(500, cfg.rating.base - count * 10);
-  await setRating(username, rating, s.player.name || username);
-  logOp(username, "arena_register", true, `\u767B\u8BB0\u4E0A\u699C\uFF08\u7B2C ${count + 1} \u4F4D\uFF0C${rating} \u5206\uFF09`, rec.version);
-  return { ok: true, message: "\u5DF2\u4E0A\u699C", rating, rank: count + 1 };
-}
-async function getArenaTop(count = 20) {
-  const r = getRedis();
-  const rows = await r.zrevrange(RATING_KEY, 0, count - 1, "WITHSCORES");
-  const names = await r.hgetall(NAME_KEY);
-  const out = [];
-  for (let i = 0; i < rows.length; i += 2) {
-    const u = rows[i];
-    const rating = Number(rows[i + 1]);
-    out.push({ rank: i / 2 + 1, username: u, name: names[u] || u, rating, rankName: rankName(rating) });
-  }
-  return out;
 }
 
 // api/routers/arena-router.ts
@@ -69589,27 +69573,31 @@ async function run4(fn) {
   }
 }
 var arenaRouter = createRouter({
-  // 基础信息：天梯分/名次/段位/今日次数/阵容/可用职业
+  // 基础信息：我的席位/段位/今日次数/阵容/可用职业
   info: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).query(async ({ input }) => {
     const username = await auth5(input.token);
     const rec = await loadState(username);
     if (!rec?.state?.player) throw new TRPCError({ code: "NOT_FOUND", message: "\u89D2\u8272\u4E0D\u5B58\u5728" });
     const s = rec.state;
-    const rating = await getRating(username);
     const cfg = getArenaConfig();
+    const slot = await getSlotOf(username);
     return {
-      rating,
-      rank: await getRank(username, rating),
-      rankName: rankName(rating),
+      slot,
+      rankName: rankName(slot),
       daily: await getArenaDaily(username),
       teamSize: cfg.teamSize,
+      totalSlots: cfg.totalSlots,
       attack: getFormation(s, "attack"),
       defense: getFormation(s, "defense"),
       classes: availableClasses(s),
       ranks: cfg.ranks,
-      desc: cfg.desc,
-      baseRating: cfg.rating.base
+      desc: cfg.desc
     };
+  }),
+  // 全部席位（含空位，含各席位防守阵容）
+  slots: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).query(async ({ input }) => {
+    await auth5(input.token);
+    return getSlots();
   }),
   // 设置阵容（attack / defense）
   setFormation: publicQuery.input(external_exports.object({
@@ -69620,23 +69608,16 @@ var arenaRouter = createRouter({
     const username = await auth5(input.token);
     return run4(() => setFormation(username, input.kind, input.classIds));
   }),
-  // 匹配对手（±matchRange 天梯分）
-  opponents: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).query(async ({ input }) => {
+  // 上榜（占空位，未上榜才能点）
+  takeSlot: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), slot: external_exports.number().int().min(1).max(30) })).mutation(async ({ input }) => {
     const username = await auth5(input.token);
-    return findOpponents(username);
+    return run4(() => takeSlot(username, input.slot));
   }),
-  // 发起挑战（服务端一次性模拟完整 3v3）
-  challenge: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), target: external_exports.string().min(1).max(64) })).mutation(async ({ input }) => {
+  // 挑战席位（服务端一次性模拟完整 3v3）
+  challenge: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), slot: external_exports.number().int().min(1).max(30) })).mutation(async ({ input }) => {
     const username = await auth5(input.token);
-    return run4(() => challenge(username, input.target));
-  }),
-  // 登记上榜（空榜可直接占位，已有分数拒绝）
-  register: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) })).mutation(async ({ input }) => {
-    const username = await auth5(input.token);
-    return run4(() => registerOnLadder(username));
-  }),
-  // 天梯榜
-  leaderboard: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128) }).optional()).query(async () => getArenaTop(30))
+    return run4(() => challenge(username, input.slot));
+  })
 });
 
 // api/router.ts
