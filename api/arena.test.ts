@@ -57,6 +57,7 @@ const redisMock = {
     const z = zsets.get(k) || new Map<string, number>();
     return [...z.entries()].filter(([, s]) => s >= min && s <= max).sort((a, b) => a[1] - b[1]).map(([m]) => m);
   },
+  zcard: async (k: string) => zsets.get(k)?.size ?? 0,
   // hash
   hset: async (k: string, f: string, v: string) => {
     const h = hashes.get(k) || new Map<string, string>();
@@ -158,30 +159,46 @@ describe("3v3 战斗模拟", () => {
     expect(r.logs.length).toBeGreaterThan(0);
   });
 
-  it("双方互相打不动时，超时按剩余血量判定（持平守方胜）", () => {
+  it("双方互相打不动时打满回合上限，按剩余血量百分比判定", () => {
     const cfg = getArenaConfig();
-    const tanky = (id: string, name: string): Combatant => ({
-      ...mkAvatar(id, name, 1), atk: 0, mag: 0, def: 999999, mdef: 999999,
+    const tanky = (id: string, name: string, hp: number): Combatant => ({
+      ...mkAvatar(id, name, 1), hp, maxHp: hp, atk: 0, mag: 0, def: 999999, mdef: 999999,
     });
-    const teamA = [tanky("a1", "龟1"), tanky("a2", "龟2"), tanky("a3", "龟3")];
-    const teamB = [tanky("b1", "鳖1"), tanky("b2", "鳖2"), tanky("b3", "鳖3")];
+    const teamA = [tanky("a1", "龟1", 1000), tanky("a2", "龟2", 1000), tanky("a3", "龟3", 1000)];
+    // 守方血池更深：打满上限后剩余血量百分比更高 → 守方胜
+    const teamB = [tanky("b1", "鳖1", 4000), tanky("b2", "鳖2", 4000), tanky("b3", "鳖3", 4000)];
     const r = simulateArenaBattle(teamA, teamB);
     expect(r.rounds).toBe(cfg.maxRounds);
-    expect(r.winner).toBe("B"); // 血量持平 → 守方胜
+    expect(r.winner).toBe("B");
   });
 });
 
 describe("登记上榜", () => {
-  it("空榜时可直接登记，以基础分进榜且显示名次", async () => {
+  it("空榜时第一名以基础分进榜，名次 1", async () => {
     seedSave("alpha", makeSave("阿强", 30));
     const r = await registerOnLadder("alpha");
     expect(r.ok).toBe(true);
     expect(r.rating).toBe(getArenaConfig().rating.base);
-    expect(await getRating("alpha")).toBe(getArenaConfig().rating.base);
+    expect(r.rank).toBe(1);
     expect(await getRank("alpha", getArenaConfig().rating.base)).toBe(1);
+  });
+
+  it("第二、第三名顺延站位（990/980），名次 2/3", async () => {
+    seedSave("alpha", makeSave("第一", 30));
+    seedSave("beta", makeSave("第二", 30));
+    seedSave("gamma", makeSave("第三", 30));
+    const base = getArenaConfig().rating.base;
+    const r1 = await registerOnLadder("alpha");
+    const r2 = await registerOnLadder("beta");
+    const r3 = await registerOnLadder("gamma");
+    expect(r1.rating).toBe(base);
+    expect(r2.rating).toBe(base - 10);
+    expect(r2.rank).toBe(2);
+    expect(r3.rating).toBe(base - 20);
+    expect(r3.rank).toBe(3);
+    // 榜序与入榜顺序一致
     const top = await getArenaTop(10);
-    expect(top).toHaveLength(1);
-    expect(top[0].name).toBe("阿强");
+    expect(top.map((x) => x.username)).toEqual(["alpha", "beta", "gamma"]);
   });
 
   it("已在榜上的玩家不能重复登记", async () => {

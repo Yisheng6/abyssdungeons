@@ -69551,10 +69551,12 @@ async function registerOnLadder(username) {
   const cfg = getArenaConfig();
   const defense = getFormation(s, "defense");
   if (defense.length < cfg.teamSize) throw new Error(`\u9700\u8981\u521B\u5EFA\u81F3\u5C11 ${cfg.teamSize} \u4E2A\u804C\u4E1A\u89D2\u8272\u624D\u80FD\u4E0A\u699C\uFF08\u955C\u50CF\u9700\u8981\u5B8C\u6574\u9635\u5BB9\uFF09`);
-  const base = cfg.rating.base;
-  await setRating(username, base, s.player.name || username);
-  logOp(username, "arena_register", true, `\u767B\u8BB0\u4E0A\u699C\uFF08${base} \u5206\uFF09`, rec.version);
-  return { ok: true, message: "\u5DF2\u4E0A\u699C", rating: base };
+  const r = getRedis();
+  const count = await r.zcard(RATING_KEY);
+  const rating = Math.max(500, cfg.rating.base - count * 10);
+  await setRating(username, rating, s.player.name || username);
+  logOp(username, "arena_register", true, `\u767B\u8BB0\u4E0A\u699C\uFF08\u7B2C ${count + 1} \u4F4D\uFF0C${rating} \u5206\uFF09`, rec.version);
+  return { ok: true, message: "\u5DF2\u4E0A\u699C", rating, rank: count + 1 };
 }
 async function getArenaTop(count = 20) {
   const r = getRedis();

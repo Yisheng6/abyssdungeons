@@ -319,8 +319,8 @@ export async function challenge(username: string, targetUsername: string): Promi
   };
 }
 
-/** 登记上榜：天梯无人占领时可直接以基础分进榜（已有分数则拒绝） */
-export async function registerOnLadder(username: string): Promise<{ ok: boolean; message: string; rating?: number }> {
+/** 登记上榜：顺延站位——按入榜顺序站榜尾（每名 −10 分），想上升需挑战前面的玩家 */
+export async function registerOnLadder(username: string): Promise<{ ok: boolean; message: string; rating?: number; rank?: number }> {
   const existing = await getRedis().zscore(RATING_KEY, username.toLowerCase());
   if (existing !== null) return { ok: false, message: "你已在天梯榜上" };
   const rec = await loadState(username);
@@ -329,10 +329,13 @@ export async function registerOnLadder(username: string): Promise<{ ok: boolean;
   const cfg = getArenaConfig();
   const defense = getFormation(s, "defense");
   if (defense.length < cfg.teamSize) throw new Error(`需要创建至少 ${cfg.teamSize} 个职业角色才能上榜（镜像需要完整阵容）`);
-  const base = cfg.rating.base;
-  await setRating(username, base, s.player.name || username);
-  logOp(username, "arena_register", true, `登记上榜（${base} 分）`, rec.version);
-  return { ok: true, message: "已上榜", rating: base };
+  const r = getRedis();
+  const count = await r.zcard(RATING_KEY);
+  // 榜尾顺延：第 1 人 1000，第 2 人 990，第 3 人 980……下限保底 500
+  const rating = Math.max(500, cfg.rating.base - count * 10);
+  await setRating(username, rating, s.player.name || username);
+  logOp(username, "arena_register", true, `登记上榜（第 ${count + 1} 位，${rating} 分）`, rec.version);
+  return { ok: true, message: "已上榜", rating, rank: count + 1 };
 }
 
 /** 天梯榜（前 N 名） */

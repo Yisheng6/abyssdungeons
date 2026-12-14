@@ -113,8 +113,8 @@ export default function Arena() {
           {info && info.rank === 0 && (
             <div className="mb-3 rounded-lg border border-amber-800/40 bg-amber-950/20 p-3 flex items-center justify-between gap-2">
               <div className="text-xs text-amber-200/80 leading-5">
-                天梯虚位以待——登记后你的镜像将立于榜上，等待其他攀登者挑战。<br />
-                <span className="text-neutral-500">初始天梯分 {info.baseRating}，上榜不消耗挑战次数。</span>
+                天梯虚位以待——登记后按入榜顺序站至榜尾（每名顺延 10 分）。<br />
+                <span className="text-neutral-500">上榜不消耗挑战次数，想攀升需挑战排在你前面的攀登者。</span>
               </div>
               <button disabled={registerMut.isPending || needClasses}
                 onClick={() => registerMut.mutate({ token })}
@@ -241,7 +241,7 @@ export default function Arena() {
                 <button disabled={registerMut.isPending || needClasses}
                   onClick={() => registerMut.mutate({ token })}
                   className="px-4 py-1.5 rounded bg-amber-700 hover:bg-amber-600 disabled:opacity-40 text-sm text-white">
-                  登记上榜（初始 {info.baseRating} 分）
+                  登记上榜（站至榜尾）
                 </button>
               )}
             </div>
