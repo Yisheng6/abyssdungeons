@@ -655,7 +655,7 @@ export default function CharacterPanel() {
                           {Object.entries(nextReward).map(([s, v]) => (
                             <span key={s} className="rounded px-2 py-0.5 text-[10px]"
                               style={{ backgroundColor: 'var(--bg-hover)', color: '#3FB950' }}>
-                              {s === 'pct' ? t('+{v}% 裸装全属性', { v: Math.round(v * 100) }) : `+${v} ${t(statNames[s] || s)}`}
+                              {s === 'pct' ? t('本源增幅：晋升后，裸装全属性增加 {v}%', { v: Math.round(v * 100) }) : `+${v} ${t(statNames[s] || s)}`}
                             </span>
                           ))}
                         </div>
