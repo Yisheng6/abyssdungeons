@@ -412,7 +412,7 @@ export default function CharacterPanel() {
                   {t('已掌握技能（{n}）· 按顺序自动释放', { n: player.skills.length })}
                 </div>
                 <div className="mb-2 text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                  {t('战斗中施放技能累计熟练度，升级后伤害/治疗 +4%、MP 消耗 -2%（最高 Lv.10；过弱的怪物不提供熟练度）')}
+                  {t('混乱深渊中施放技能累计熟练度，升级后伤害/治疗 +4%、MP 消耗 -2%（最高 Lv.10；过弱的怪物不提供熟练度）')}
                 </div>
                 {player.skills.length === 0 ? (
                   <div className="rounded-lg p-4 text-center text-xs" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>

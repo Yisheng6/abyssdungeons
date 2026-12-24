@@ -254,14 +254,15 @@ describe("挑战席位", () => {
     expect((await getArenaDaily("alpha")).used).toBe(cfg.dailyChallenges);
   });
 
-  it("胜利奖励写入存档，技能施放计入熟练度", async () => {
+  it("胜利奖励写入存档；天梯不再累计技能熟练度", async () => {
     seedSave("alpha", makeSave("阿强", 30));
     seedSave("beta", makeSave("阿弱", 5));
     await takeSlot("beta", 10);
     const r = await challenge("alpha", 10);
     expect(r.rewards.gold).toBeGreaterThan(0);
+    expect(r.masteryUps).toHaveLength(0);
     const after = JSON.parse((JSON.parse(store.get("save:alpha")!).data) as string).state;
     expect(after.player.gold + after.player.exp).toBeGreaterThan(0);
-    expect(Object.keys(after.player.skillMastery || {}).length).toBeGreaterThan(0);
+    expect(Object.keys(after.player.skillMastery || {})).toHaveLength(0); // 熟练度只在混乱深渊累计
   });
 });

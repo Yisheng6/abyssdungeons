@@ -241,7 +241,7 @@ export default function Arena() {
             onSave={(ids) => formationMut.mutate({ token, kind: 'defense', classIds: ids })} />
           <div className="text-[11px] text-neutral-500 leading-5">
             · 防守阵容会在被其他玩家挑战时以镜像出战，由 AI 自动操控，战败下榜但不损失任何资源。<br />
-            · 进攻与挑战时三套化身自动施放技能，熟练度照常累积。
+            · 进攻与挑战时三套化身自动施放技能（熟练度只在混乱深渊累计）。
           </div>
         </div>
       )}

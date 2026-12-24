@@ -67733,14 +67733,6 @@ function applyMastery(p, casts, layer) {
   }
   return ups;
 }
-async function applyMasteryStandalone(username, casts, layer) {
-  if (!casts || Object.keys(casts).length === 0) return [];
-  const rec = await loadState(username);
-  if (!rec?.state?.player) return [];
-  const ups = applyMastery(rec.state.player, casts, layer);
-  await writeState(username, rec.state);
-  return ups;
-}
 async function settleBattle(username, session, drops, opts) {
   let settlePassHeal;
   let weeklyDmg;
@@ -67839,7 +67831,7 @@ async function settleBattle(username, session, drops, opts) {
     var exp = 0;
     var ups = 0;
   }
-  const masteryUps = opts.victory || session.mode === "weekly" ? applyMastery(p, opts.masteryCasts, session.layer) : [];
+  const masteryUps = opts.victory && session.mode === "explore" ? applyMastery(p, opts.masteryCasts, session.layer) : [];
   for (const u of masteryUps) {
     items.push({ name: `\u300C${u.name}\u300D\u719F\u7EC3\u5EA6\u63D0\u5347\u81F3 Lv.${u.level}`, quantity: 1, quality: "epic", note: "\u6280\u80FD\u5347\u7EA7" });
   }
@@ -69306,9 +69298,6 @@ async function settle(room, victory) {
     const baseExp = Math.floor(dungeon.baseExp * (1 + shareBonus));
     try {
       if (m.helper || !victory) {
-        if (m.helper && victory && m.snapshot?.masteryCasts) {
-          await applyMasteryStandalone(m.username, m.snapshot.masteryCasts, dungeon.layer).catch(() => []);
-        }
         m.result = { exp: 0, gold: 0, diamonds: 0, levelUps: 0, items: [], state: {}, version: 0 };
       } else {
         const drops = victory ? rollDrops(boss.id, dungeon.layer) : [];
@@ -69740,11 +69729,7 @@ async function challenge(username, targetSlot) {
   p.gold = (p.gold || 0) + rewards.gold;
   p.diamonds = (p.diamonds || 0) + rewards.diamonds;
   if (ups > 0) applyRecompute(p, sA.equipment || {}, sA.talents || {});
-  const casts = {};
-  for (const m of teamA) {
-    for (const [sid, n] of Object.entries(m.masteryCasts || {})) casts[sid] = (casts[sid] || 0) + n;
-  }
-  const masteryUps = applyMastery(p, casts, p.level || 1);
+  const masteryUps = [];
   const version2 = await writeState(me, sA);
   const key3 = dailyKey2(me);
   await r.incr(key3);

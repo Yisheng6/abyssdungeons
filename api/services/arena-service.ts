@@ -8,7 +8,6 @@ import { loadState, writeState } from "./char-state-service";
 import { recomputePlayer, gainExp, applyRecompute } from "./character-service";
 import { getClassById, getSkillById, getConfigSync } from "./config-service";
 import { resolveCombat, type Combatant, type CombatAction } from "./combat-service";
-import { applyMastery } from "./battle-settle-service";
 import { logOp } from "./oplog-service";
 
 export interface ArenaConfig {
@@ -320,11 +319,8 @@ export async function challenge(username: string, targetSlot: number): Promise<C
   p.gold = (p.gold || 0) + rewards.gold;
   p.diamonds = (p.diamonds || 0) + rewards.diamonds;
   if (ups > 0) applyRecompute(p, sA.equipment || {}, sA.talents || {});
-  const casts: Record<string, number> = {};
-  for (const m of teamA) {
-    for (const [sid, n] of Object.entries(m.masteryCasts || {})) casts[sid] = (casts[sid] || 0) + n;
-  }
-  const masteryUps = applyMastery(p, casts, p.level || 1);
+  // 技能熟练度只在混乱深渊累计，天梯不入账
+  const masteryUps: Array<{ skillId: string; name: string; level: number }> = [];
   const version = await writeState(me, sA);
 
   const key = dailyKey(me);

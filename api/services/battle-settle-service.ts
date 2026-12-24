@@ -196,8 +196,8 @@ export async function settleBattle(
     var ups = 0;
   }
 
-  // ── 技能熟练度：胜利（或每周挑战结算）时按本场施放次数入账 ──
-  const masteryUps = (opts.victory || session.mode === 'weekly')
+  // ── 技能熟练度：只有混乱深渊（explore）的战斗才累计 ──
+  const masteryUps = (opts.victory && session.mode === 'explore')
     ? applyMastery(p, opts.masteryCasts, session.layer)
     : [];
   for (const u of masteryUps) {
