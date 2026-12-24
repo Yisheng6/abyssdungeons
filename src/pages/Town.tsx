@@ -195,18 +195,32 @@ export default function Town() {
 
         {/* 右侧：剧情横幅 + 两个深渊入口大卡 */}
         <div className="flex flex-col gap-4">
-          {/* 像素场景横幅：深渊裂隙 + 篝火营地 */}
+          {/* 像素场景横幅：随所在地区切换（深渊镇 ↔ 黎明要塞） */}
           <div className="game-card relative overflow-hidden rounded-xl p-0" style={{ minHeight: 120 }}>
-            <img src="/images/town-banner.png" alt="深渊镇"
-              className="block w-full"
-              style={{ imageRendering: 'pixelated', objectFit: 'cover', maxHeight: 180 }} />
-            <div className="absolute bottom-0 left-0 right-0 px-4 py-2"
-              style={{ background: 'linear-gradient(transparent, rgba(21,15,30,0.9))' }}>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)', textShadow: '0 1px 2px #000' }}>
-                你站在<strong style={{ color: 'var(--text-primary)' }}>深渊镇</strong>的石板广场上。镇子边缘，一道漆黑的裂隙通向无尽的地下世界——
-                那是所有冒险者梦想与噩梦开始的地方。
-              </p>
-            </div>
+            {(() => {
+              const inFort = player?.location === 'dawn_fort'
+              return (
+                <>
+                  <img src={inFort ? '/images/fort-banner.png' : '/images/town-banner.png'} alt={inFort ? '黎明要塞' : '深渊镇'}
+                    className="block w-full"
+                    style={{ imageRendering: 'pixelated', objectFit: 'cover', maxHeight: 180 }} />
+                  <div className="absolute bottom-0 left-0 right-0 px-4 py-2"
+                    style={{ background: 'linear-gradient(transparent, rgba(21,15,30,0.9))' }}>
+                    {inFort ? (
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)', textShadow: '0 1px 2px #000' }}>
+                        你站在<strong style={{ color: 'var(--text-primary)' }}>黎明要塞</strong>的瞭望墙上。头顶是破晓的金光，脚下是沸腾的紫色裂隙——
+                        前线的战士们在此狩猎更狂暴的深渊造物，换取更丰厚的经验与战利品。
+                      </p>
+                    ) : (
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)', textShadow: '0 1px 2px #000' }}>
+                        你站在<strong style={{ color: 'var(--text-primary)' }}>深渊镇</strong>的石板广场上。镇子边缘，一道漆黑的裂隙通向无尽的地下世界——
+                        那是所有冒险者梦想与噩梦开始的地方。
+                      </p>
+                    )}
+                  </div>
+                </>
+              )
+            })()}
           </div>
           {/* 地区旅行（深渊镇 ↔ 黎明要塞） */}
           <RegionTravel player={player} />
