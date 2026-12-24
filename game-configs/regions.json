@@ -1,4 +1,5 @@
 {
+  "travelCooldownSec": 600,
   "regions": [
     {
       "id": "abyss_town",

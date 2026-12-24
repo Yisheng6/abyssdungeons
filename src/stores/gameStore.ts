@@ -24,6 +24,7 @@ export interface Player {
   /** 钻石：付费货币 */ diamonds: number
   /** 职业等阶 1-9 */ tier: number
   /** 所在地区（abyss_town / dawn_fort），影响混乱深渊强度与收益 */ location?: string
+  /** 上次地区旅行时间戳（旅行冷却用） */ lastTravelAt?: number
   /** 地牢最深到达层数 */ maxLayer: number
   /** 觉醒次数（≥100 级可觉醒，继承属性并重置等级） */ awakenCount?: number
   /** 觉醒后的重算基准（服务端角色快照回放的起点） */ awakenBase?: Record<string, number>

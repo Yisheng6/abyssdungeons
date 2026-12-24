@@ -6,7 +6,7 @@ import {
   getThemeByLayer, getConsumables, getQualities,
   getElementMultiplier, getEnemyById,
   getItems, getEquipmentSets, getSkills, getGlobalConfig, getSkillMasteryConfig,
-  getRegionChaosMods, getRegions,
+  getRegionChaosMods, getRegions, getConfigSync,
 } from "../services/config-service";
 import { generateDungeon, getRoomDirections, generateEncounter, rollChaosLayer } from "../services/mapgen-service";
 import { createLootVoucher } from "../services/loot-voucher-service";
@@ -338,7 +338,10 @@ export const gameRouter = createRouter({
     }),
 
   // ─── 地区旅行（深渊镇 ↔ 黎明要塞，影响混乱深渊） ───
-  regions: publicQuery.query(() => getRegions().map((r) => ({ id: r.id, name: r.name, desc: r.desc, chaosMods: r.chaosMods }))),
+  regions: publicQuery.query(() => ({
+    cooldownSec: (getConfigSync("regions") as { travelCooldownSec?: number }).travelCooldownSec ?? 600,
+    list: getRegions().map((r) => ({ id: r.id, name: r.name, desc: r.desc, chaosMods: r.chaosMods })),
+  })),
 
   travel: publicQuery
     .input(z.object({ token: z.string().min(1).max(128), location: z.string().min(1).max(32) }))
@@ -352,7 +355,17 @@ export const gameRouter = createRouter({
       if (!rec?.state?.player) throw new Error("角色不存在");
       const s = rec.state as Record<string, any>;
       if (s.player.location === region.id) return { ok: true, location: region.id, state: s, version: rec.version };
+      // 旅行冷却（配表 regions.travelCooldownSec）
+      const cdSec = (getConfigSync("regions") as { travelCooldownSec?: number }).travelCooldownSec ?? 600;
+      const last = (s.player.lastTravelAt as number) || 0;
+      const remainMs = last + cdSec * 1000 - Date.now();
+      if (remainMs > 0) {
+        const mm = Math.floor(remainMs / 60000);
+        const ss = Math.ceil((remainMs % 60000) / 1000);
+        throw new Error(`远行疲惫，还需等待 ${mm > 0 ? `${mm} 分 ` : ""}${ss} 秒`);
+      }
       s.player.location = region.id;
+      s.player.lastTravelAt = Date.now();
       const version = await writeState(username, s);
       const { logOp } = await import("../services/oplog-service");
       logOp(username, "travel", true, `前往 ${region.name}`, version);

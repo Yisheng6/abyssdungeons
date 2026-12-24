@@ -67385,7 +67385,10 @@ var gameRouter = createRouter({
     };
   }),
   // ─── 地区旅行（深渊镇 ↔ 黎明要塞，影响混乱深渊） ───
-  regions: publicQuery.query(() => getRegions().map((r) => ({ id: r.id, name: r.name, desc: r.desc, chaosMods: r.chaosMods }))),
+  regions: publicQuery.query(() => ({
+    cooldownSec: getConfigSync("regions").travelCooldownSec ?? 600,
+    list: getRegions().map((r) => ({ id: r.id, name: r.name, desc: r.desc, chaosMods: r.chaosMods }))
+  })),
   travel: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), location: external_exports.string().min(1).max(32) })).mutation(async ({ input }) => {
     const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
     const { loadState: loadState2, writeState: writeState2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
@@ -67396,7 +67399,16 @@ var gameRouter = createRouter({
     if (!rec?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
     const s = rec.state;
     if (s.player.location === region.id) return { ok: true, location: region.id, state: s, version: rec.version };
+    const cdSec = getConfigSync("regions").travelCooldownSec ?? 600;
+    const last = s.player.lastTravelAt || 0;
+    const remainMs = last + cdSec * 1e3 - Date.now();
+    if (remainMs > 0) {
+      const mm = Math.floor(remainMs / 6e4);
+      const ss = Math.ceil(remainMs % 6e4 / 1e3);
+      throw new Error(`\u8FDC\u884C\u75B2\u60EB\uFF0C\u8FD8\u9700\u7B49\u5F85 ${mm > 0 ? `${mm} \u5206 ` : ""}${ss} \u79D2`);
+    }
     s.player.location = region.id;
+    s.player.lastTravelAt = Date.now();
     const version2 = await writeState2(username, s);
     const { logOp: logOp2 } = await Promise.resolve().then(() => (init_oplog_service(), oplog_service_exports));
     logOp2(username, "travel", true, `\u524D\u5F80 ${region.name}`, version2);
