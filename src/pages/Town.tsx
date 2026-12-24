@@ -12,6 +12,55 @@ const CLASS_NAMES: Record<string, string> = {
   ranger: '游侠', priest: '牧师', warlock: '术士',
 }
 
+/** 地区旅行卡：深渊镇 ↔ 黎明要塞（影响混乱深渊强度与收益） */
+function RegionTravel({ player }: { player: { location?: string } | null }) {
+  const token = getToken()
+  const regionsQ = trpc.game.regions.useQuery()
+  const travelMut = trpc.game.travel.useMutation({
+    onSuccess: (r) => { if (r.state) applyServerState({ state: r.state, version: r.version }) },
+  })
+  const cur = player?.location || 'abyss_town'
+  const regions = regionsQ.data || []
+  if (regions.length === 0) return null
+  return (
+    <div className="game-card rounded-xl p-4">
+      <div className="mb-2 flex items-center gap-2">
+        <PixIcon name="temple" size={16} />
+        <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>远行</span>
+        <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>所在地区只影响混乱深渊</span>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {regions.map((r) => {
+          const active = cur === r.id
+          const mods = r.chaosMods
+          return (
+            <button key={r.id}
+              disabled={active || travelMut.isPending}
+              onClick={() => travelMut.mutate({ token, location: r.id })}
+              className="rounded-lg border p-3 text-left transition-all"
+              style={{
+                borderColor: active ? 'var(--accent)' : 'var(--border-color)',
+                backgroundColor: active ? 'rgba(201,168,76,0.10)' : 'var(--bg-hover)',
+                opacity: active ? 1 : 0.85, cursor: active ? 'default' : 'pointer',
+              }}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold" style={{ color: active ? 'var(--accent)' : 'var(--text-primary)' }}>{r.name}</span>
+                {active && <span className="text-[10px] rounded px-1.5 py-0.5" style={{ backgroundColor: 'var(--accent)', color: 'var(--bg-primary)' }}>当前所在</span>}
+              </div>
+              <p className="mt-1 text-[11px] leading-4" style={{ color: 'var(--text-muted)' }}>{r.desc}</p>
+              <div className="mt-1.5 text-[10px]" style={{ color: mods ? '#3FB950' : 'var(--text-muted)' }}>
+                {mods
+                  ? `混乱深渊：怪物强度 ×${mods.strengthMult} · 经验 ×${mods.expMult} · 掉落 ×${mods.dropMult}`
+                  : '混乱深渊：无加成'}
+              </div>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 interface OfflineSummary {
   settled: boolean; seconds: number; capped: boolean; rooms: number; kills: number
   defeats: number; bossKills: number; exp: number; gold: number; diamonds: number
@@ -159,6 +208,8 @@ export default function Town() {
               </p>
             </div>
           </div>
+          {/* 地区旅行（深渊镇 ↔ 黎明要塞） */}
+          <RegionTravel player={player} />
           {/* 混乱深渊 */}
           <button onClick={() => navigate('/explore')}
             className="group relative flex-1 overflow-hidden rounded-xl border p-5 text-left transition-all duration-200 hover:scale-[1.005]"

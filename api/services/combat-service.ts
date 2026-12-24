@@ -483,6 +483,8 @@ export function resolveCombat(
     }>;
     /** 组队副本：跳过敌方回合（BOSS 行动由 raid-service 按站位规则统一结算） */
     skipEnemies?: boolean;
+    /** 地区掉落加成倍率（黎明要塞等），默认 1 */
+    dropMult?: number;
     /** 组队副本：跳过掉落 roll（奖励由 raid-service 按成员独立结算） */
     skipDrops?: boolean;
   }
@@ -810,7 +812,7 @@ export function resolveCombat(
     // Generate drops from defeated enemies（幸运提升掉落率和货币数量）
     const layer = options?.layer || 1;
     if (!options?.skipDrops) {
-    const luckDropBoost = 1 + player.luk * 0.01;
+    const luckDropBoost = (1 + player.luk * 0.01) * (options?.dropMult || 1);
     const luckGoldBoost = 1 + player.luk * 0.02;
     for (const enemy of enemies) {
       if (enemy.hp <= 0) {
@@ -828,7 +830,7 @@ export function resolveCombat(
             }
           }
         }
-        const globalDrops = rollDrops(enemy.id, layer, () => rng.next());
+        const globalDrops = rollDrops(enemy.id, layer, () => rng.next(), options?.dropMult || 1);
         drops.push(...globalDrops.map((d) => rollEquipmentDrop(d, () => rng.next())));
         // Boss 必掉一件装备
         if (enemy.id.startsWith("boss_")) {

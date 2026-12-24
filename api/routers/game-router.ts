@@ -6,8 +6,9 @@ import {
   getThemeByLayer, getConsumables, getQualities,
   getElementMultiplier, getEnemyById,
   getItems, getEquipmentSets, getSkills, getGlobalConfig, getSkillMasteryConfig,
+  getRegionChaosMods, getRegions,
 } from "../services/config-service";
-import { generateDungeon, getRoomDirections, generateEncounter } from "../services/mapgen-service";
+import { generateDungeon, getRoomDirections, generateEncounter, rollChaosLayer } from "../services/mapgen-service";
 import { createLootVoucher } from "../services/loot-voucher-service";
 import { genLawfulRooms, LAWFUL_MAX_LAYER, isBossLayer } from "../services/lawful-service";
 import { genRiftStage, getDailyModifiers, RIFT_STAGES } from "../services/daily-service";
@@ -158,7 +159,29 @@ export const gameRouter = createRouter({
       token: z.string().max(128).optional(),
     }))
     .mutation(async ({ input }) => {
-      const enc = generateEncounter({ layer: input.layer, wavesSinceBoss: input.wavesSinceBoss });
+      // 混乱深渊强度随机：每次遭遇在 1..当前层 间随机抽取强度层级
+      const effLayer = rollChaosLayer(input.layer);
+      // 地区加成（黎明要塞）：怪物强度 ×N、房间掉落 ×N
+      let mods: ReturnType<typeof getRegionChaosMods> = null;
+      if (input.token) {
+        try {
+          const { requireAccount } = await import("../services/auth-service");
+          const username = await requireAccount(input.token);
+          const { loadState } = await import("../services/char-state-service");
+          const rec = await loadState(username);
+          mods = getRegionChaosMods((rec?.state?.player as Record<string, unknown> | undefined)?.location as string | undefined);
+        } catch { /* 未登录无加成 */ }
+      }
+      const enc = generateEncounter({ layer: effLayer, wavesSinceBoss: input.wavesSinceBoss, dropMult: mods?.dropMult });
+      if (mods && mods.strengthMult !== 1) {
+        for (const e of enc.enemies) {
+          const m = mods.strengthMult;
+          e.hp = Math.max(1, Math.round(e.hp * m));
+          e.maxHp = Math.max(e.hp, Math.round((e.maxHp || e.hp) * m));
+          e.atk = Math.max(1, Math.round(e.atk * m));
+          e.def = Math.max(0, Math.round(e.def * m));
+        }
+      }
       // 掉落凭证：战利品由服务端暂存，领取时入库，防止客户端伪造掉落
       let lootVoucher: string | undefined;
       if (enc.loot && enc.loot.length > 0 && input.token) {
@@ -168,7 +191,7 @@ export const gameRouter = createRouter({
           lootVoucher = await createLootVoucher(username, enc.loot as never);
         } catch { /* 未登录则不掉落 */ }
       }
-      return { ...enc, lootVoucher };
+      return { ...enc, layer: effLayer, lootVoucher };
     }),
 
   generateDungeon: publicQuery
@@ -314,6 +337,28 @@ export const gameRouter = createRouter({
       };
     }),
 
+  // ─── 地区旅行（深渊镇 ↔ 黎明要塞，影响混乱深渊） ───
+  regions: publicQuery.query(() => getRegions().map((r) => ({ id: r.id, name: r.name, desc: r.desc, chaosMods: r.chaosMods }))),
+
+  travel: publicQuery
+    .input(z.object({ token: z.string().min(1).max(128), location: z.string().min(1).max(32) }))
+    .mutation(async ({ input }) => {
+      const { requireAccount } = await import("../services/auth-service");
+      const { loadState, writeState } = await import("../services/char-state-service");
+      const username = await requireAccount(input.token);
+      const region = getRegions().find((r) => r.id === input.location);
+      if (!region) throw new Error("目的地不存在");
+      const rec = await loadState(username);
+      if (!rec?.state?.player) throw new Error("角色不存在");
+      const s = rec.state as Record<string, any>;
+      if (s.player.location === region.id) return { ok: true, location: region.id, state: s, version: rec.version };
+      s.player.location = region.id;
+      const version = await writeState(username, s);
+      const { logOp } = await import("../services/oplog-service");
+      logOp(username, "travel", true, `前往 ${region.name}`, version);
+      return { ok: true, location: region.id, state: s, version };
+    }),
+
   // ─── 离线挂机探索 ───
   offlineStart: publicQuery
     .input(z.object({ playerName: z.string(), player: offlinePlayerSchema, layer: z.number(), token: z.string().optional() }))
@@ -322,6 +367,7 @@ export const gameRouter = createRouter({
       // 否则浏览器恢复到探索页自动续战时会话被覆盖，离线时间窗永久丢失
       let settled: unknown = null;
       let offlineLayer: number | null = null;
+      let location: string | undefined;
       if (input.token) {
         try {
           const { requireAccount } = await import("../services/auth-service");
@@ -335,10 +381,11 @@ export const gameRouter = createRouter({
             const rec = await loadState(username);
             const p = rec?.state?.player as Record<string, unknown> | undefined;
             offlineLayer = (p?.offlineLayer as number) || (p?.maxLayer as number) || input.layer;
+            location = (p?.location as string) || undefined;
           }
         } catch { /* 结算失败不阻塞开新会话 */ }
       }
-      offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), offlineLayer ?? input.layer);
+      offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), offlineLayer ?? input.layer, location);
       return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled, layer: offlineLayer ?? input.layer };
     }),
 

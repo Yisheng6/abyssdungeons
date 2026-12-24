@@ -313,12 +313,13 @@ function getRoomDistance(
  * Entry item can be a concrete item id, "equipment:{tier}" (random equipment of that tier),
  * or "skillbook:any" (random skill book).
  */
-function rollRoomLoot(roomType: string, layer: number, rng: SeededRNG): DungeonRoom["loot"] {
+function rollRoomLoot(roomType: string, layer: number, rng: SeededRNG, dropMult = 1): DungeonRoom["loot"] {
   const tables = getRoomLootTables();
   const table = tables[roomType];
   if (!table || table.entries.length === 0) return undefined;
 
-  const rollCount = rng.nextInt(table.rolls[0], table.rolls[1]);
+  // 地区加成（黎明要塞）按倍率增加抽取次数
+  const rollCount = Math.round(rng.nextInt(table.rolls[0], table.rolls[1]) * dropMult);
   if (rollCount <= 0) return undefined;
 
   const available = table.entries.filter((e) => !e.minLayer || layer >= e.minLayer);
@@ -400,7 +401,7 @@ export interface EncounterResult {
   loot: DungeonRoom["loot"];
 }
 
-export function generateEncounter(params: { layer: number; wavesSinceBoss: number }): EncounterResult {
+export function generateEncounter(params: { layer: number; wavesSinceBoss: number; dropMult?: number }): EncounterResult {
   const { layer, wavesSinceBoss } = params;
   const rng = new SeededRNG(`${Date.now()}:${Math.random()}`);
   const wave = wavesSinceBoss + 1;
@@ -454,8 +455,14 @@ export function generateEncounter(params: { layer: number; wavesSinceBoss: numbe
     throw new Error(`generateEncounter: 无法生成敌人 (layer=${layer}, family=${family})`);
   }
 
-  const loot = rollRoomLoot(effectiveType, layer, rng) ?? undefined;
+  const loot = rollRoomLoot(effectiveType, layer, rng, params.dropMult ?? 1) ?? undefined;
   return { type: effectiveType, wave, theme: family, enemies, loot };
+}
+
+/** 混乱深渊随机强度层级：每次遭遇在 1..当前层 间随机抽取——强度浮动，不存在越打越难 */
+export function rollChaosLayer(currentLayer: number, rng: () => number = Math.random): number {
+  const max = Math.max(1, Math.floor(currentLayer));
+  return 1 + Math.floor(rng() * max);
 }
 
 /**

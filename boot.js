@@ -11114,6 +11114,23 @@ function getRedis() {
   }
   return redis;
 }
+async function getCachedConfig(key3) {
+  try {
+    const r = getRedis();
+    const cached = await r.get(`config:${key3}`);
+    if (cached) return JSON.parse(cached);
+    return null;
+  } catch {
+    return null;
+  }
+}
+async function setCachedConfig(key3, value) {
+  try {
+    const r = getRedis();
+    await r.setex(`config:${key3}`, CONFIG_CACHE_TTL, JSON.stringify(value));
+  } catch {
+  }
+}
 async function addLeaderboardScore(category, playerId, score, metadata) {
   try {
     const r = getRedis();
@@ -11217,26 +11234,100 @@ async function setPlayerSession(playerId, data) {
   } catch {
   }
 }
-var import_ioredis, redis;
+var import_ioredis, redis, CONFIG_CACHE_TTL;
 var init_redis_service = __esm({
   "api/services/redis-service.ts"() {
     import_ioredis = __toESM(require_built3(), 1);
     redis = null;
+    CONFIG_CACHE_TTL = 3600;
   }
 });
 
 // api/services/config-service.ts
+var config_service_exports = {};
+__export(config_service_exports, {
+  getAIType: () => getAIType,
+  getBossByFamily: () => getBossByFamily,
+  getClassById: () => getClassById,
+  getClasses: () => getClasses,
+  getConfig: () => getConfig,
+  getConfigSync: () => getConfigSync,
+  getConsumables: () => getConsumables,
+  getElementMultiplier: () => getElementMultiplier,
+  getEnemies: () => getEnemies,
+  getEnemiesByFamily: () => getEnemiesByFamily,
+  getEnemyById: () => getEnemyById,
+  getEquipmentPrefixes: () => getEquipmentPrefixes,
+  getEquipmentSetById: () => getEquipmentSetById,
+  getEquipmentSets: () => getEquipmentSets,
+  getExpForLevel: () => getExpForLevel,
+  getForgeConfig: () => getForgeConfig,
+  getGlobalConfig: () => getGlobalConfig,
+  getGlobalDropPool: () => getGlobalDropPool,
+  getItemById: () => getItemById,
+  getItems: () => getItems,
+  getMapGenConfig: () => getMapGenConfig,
+  getMonsterSkillById: () => getMonsterSkillById,
+  getMonsterSkills: () => getMonsterSkills,
+  getQualities: () => getQualities,
+  getRefs: () => getRefs,
+  getRegionChaosMods: () => getRegionChaosMods,
+  getRegions: () => getRegions,
+  getRoomLootTables: () => getRoomLootTables,
+  getRoomTypes: () => getRoomTypes,
+  getSkillById: () => getSkillById,
+  getSkillMasteryConfig: () => getSkillMasteryConfig,
+  getSkillPerLevel: () => getSkillPerLevel,
+  getSkills: () => getSkills,
+  getSkillsByClass: () => getSkillsByClass,
+  getThemeByLayer: () => getThemeByLayer,
+  getTierRules: () => getTierRules,
+  isFeatureEnabled: () => isFeatureEnabled,
+  reloadConfig: () => reloadConfig,
+  renderTemplate: () => renderTemplate,
+  rollDrops: () => rollDrops,
+  warmAllConfigs: () => warmAllConfigs
+});
 import { readFileSync } from "fs";
 import { join } from "path";
 function loadRaw(filename) {
   const path2 = join(CONFIG_DIR, filename);
   return JSON.parse(readFileSync(path2, "utf-8"));
 }
+async function getConfig(key3) {
+  if (memoryCache.has(key3)) return memoryCache.get(key3);
+  const redisCached = await getCachedConfig(key3);
+  if (redisCached) {
+    memoryCache.set(key3, redisCached);
+    return redisCached;
+  }
+  const data = loadRaw(CONFIG_FILES[key3]);
+  memoryCache.set(key3, data);
+  await setCachedConfig(key3, data);
+  return data;
+}
 function getConfigSync(key3) {
   if (memoryCache.has(key3)) return memoryCache.get(key3);
   const data = loadRaw(CONFIG_FILES[key3]);
   memoryCache.set(key3, data);
   return data;
+}
+async function reloadConfig(key3) {
+  memoryCache.delete(key3);
+  const data = loadRaw(CONFIG_FILES[key3]);
+  memoryCache.set(key3, data);
+  await setCachedConfig(key3, data);
+  return data;
+}
+function warmAllConfigs() {
+  console.log("[Config] Warming all configs...");
+  for (const key3 of Object.keys(CONFIG_FILES)) {
+    getConfigSync(key3);
+  }
+  console.log("[Config] All configs loaded into memory cache");
+}
+function getRefs() {
+  return getConfigSync("refs");
 }
 function getGlobalConfig() {
   return getConfigSync("global");
@@ -11270,9 +11361,17 @@ function getSkillsByClass(classId) {
 function getSkillById(id) {
   return getSkills().find((s) => s.id === id);
 }
+function getQualities() {
+  const data = getConfigSync("items");
+  return data.itemQualities;
+}
 function getConsumables() {
   const data = getConfigSync("items");
   return data.consumables;
+}
+function getEquipmentPrefixes() {
+  const data = getConfigSync("items");
+  return data.equipmentPrefixes;
 }
 function getForgeConfig() {
   return getConfigSync("forge");
@@ -11319,15 +11418,16 @@ function getGlobalDropPool() {
   const data = getConfigSync("monsters");
   return data.globalDropPool || [];
 }
-function rollDrops(enemyId, layer, rng = Math.random) {
+function rollDrops(enemyId, layer, rng = Math.random, dropMult = 1) {
   const enemy = getEnemyById(enemyId);
   if (!enemy) return [];
   const drops = [];
   const roll = (min, max) => Math.floor(min + rng() * (max - min + 1));
+  const chanceMult = 0.5 * dropMult;
   if (enemy.dropTable) {
     for (const drop of enemy.dropTable) {
       if (drop.minLayer && layer < drop.minLayer) continue;
-      if (rng() * 100 < drop.chance * 0.5) {
+      if (rng() * 100 < drop.chance * chanceMult) {
         drops.push({
           itemId: drop.itemId,
           name: drop.name,
@@ -11341,7 +11441,7 @@ function rollDrops(enemyId, layer, rng = Math.random) {
   const globalPool = getGlobalDropPool();
   for (const drop of globalPool) {
     if (drop.minLayer && layer < drop.minLayer) continue;
-    if (rng() * 100 < drop.chance * 0.5) {
+    if (rng() * 100 < drop.chance * chanceMult) {
       drops.push({
         itemId: drop.itemId,
         name: drop.name,
@@ -11353,6 +11453,10 @@ function rollDrops(enemyId, layer, rng = Math.random) {
   }
   return drops;
 }
+function getAIType(id) {
+  const data = getConfigSync("monsters");
+  return data.aiTypes.find((a) => a.id === id);
+}
 function getRoomTypes() {
   const data = getConfigSync("dungeons");
   return data.roomTypes;
@@ -11360,6 +11464,10 @@ function getRoomTypes() {
 function getThemeByLayer(layer) {
   const data = getConfigSync("dungeons");
   return data.dungeonThemes.find((t2) => layer >= t2.layerMin && layer <= t2.layerMax);
+}
+function getMapGenConfig() {
+  const data = getConfigSync("dungeons");
+  return data.mapGen;
 }
 function getElementMultiplier(attackerEl, defenderEl) {
   const g = getGlobalConfig();
@@ -11376,6 +11484,28 @@ function getExpForLevel(level) {
   if (level <= mid) return Math.floor(coef * Math.pow(level, power));
   return Math.floor(coef * Math.pow(mid, power) * Math.pow(level / mid, tail));
 }
+function renderTemplate(key3, vars) {
+  const g = getGlobalConfig();
+  let template = g.textTemplates[key3] || key3;
+  Object.entries(vars).forEach(([k, v]) => {
+    template = template.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+  });
+  return template;
+}
+function isFeatureEnabled(feature) {
+  const g = getGlobalConfig();
+  const val = g.switches[feature];
+  return val === true || typeof val === "number" && val > 0;
+}
+function getRegions() {
+  const d = getConfigSync("regions");
+  return d.regions || [];
+}
+function getRegionChaosMods(location) {
+  if (!location) return null;
+  const r = getRegions().find((x) => x.id === location);
+  return r?.chaosMods ?? null;
+}
 var CONFIG_DIR, CONFIG_FILES, memoryCache, DEFAULT_MASTERY, ELEMENT_WEAKNESS;
 var init_config_service = __esm({
   "api/services/config-service.ts"() {
@@ -11391,7 +11521,8 @@ var init_config_service = __esm({
       dungeons: "dungeons.json",
       raid: "raid.json",
       forge: "forge.json",
-      arena: "arena.json"
+      arena: "arena.json",
+      regions: "regions.json"
     };
     memoryCache = /* @__PURE__ */ new Map();
     DEFAULT_MASTERY = {
@@ -11539,12 +11670,12 @@ var init_affixes = __esm({
 });
 
 // api/services/equipgen-service.ts
-function getQualities() {
+function getQualities2() {
   const data = getConfigSync("items");
   return data.itemQualities || [];
 }
 function rollEquipmentInstance(base, rng = Math.random) {
-  const qualities = getQualities();
+  const qualities = getQualities2();
   const tier = Math.max(1, base.setTier || 1);
   const tierBoost = 1 + (tier - 1) * 0.5;
   const effWeight = (qIdx, w) => w * Math.pow(tierBoost, qIdx);
@@ -65371,11 +65502,11 @@ function getRoomDistance(rooms, from, to) {
   }
   return Infinity;
 }
-function rollRoomLoot(roomType, layer, rng) {
+function rollRoomLoot(roomType, layer, rng, dropMult = 1) {
   const tables = getRoomLootTables();
   const table = tables[roomType];
   if (!table || table.entries.length === 0) return void 0;
-  const rollCount = rng.nextInt(table.rolls[0], table.rolls[1]);
+  const rollCount = Math.round(rng.nextInt(table.rolls[0], table.rolls[1]) * dropMult);
   if (rollCount <= 0) return void 0;
   const available = table.entries.filter((e) => !e.minLayer || layer >= e.minLayer);
   if (available.length === 0) return void 0;
@@ -65494,8 +65625,12 @@ function generateEncounter(params) {
   if (enemies.length === 0) {
     throw new Error(`generateEncounter: \u65E0\u6CD5\u751F\u6210\u654C\u4EBA (layer=${layer}, family=${family})`);
   }
-  const loot = rollRoomLoot(effectiveType, layer, rng) ?? void 0;
+  const loot = rollRoomLoot(effectiveType, layer, rng, params.dropMult ?? 1) ?? void 0;
   return { type: effectiveType, wave, theme: family, enemies, loot };
+}
+function rollChaosLayer(currentLayer, rng = Math.random) {
+  const max = Math.max(1, Math.floor(currentLayer));
+  return 1 + Math.floor(rng() * max);
 }
 function populateRooms(rooms, layer, family, rng) {
   for (const room of rooms) {
@@ -66510,7 +66645,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
     ended = true;
     const layer = options?.layer || 1;
     if (!options?.skipDrops) {
-      const luckDropBoost = 1 + player.luk * 0.01;
+      const luckDropBoost = (1 + player.luk * 0.01) * (options?.dropMult || 1);
       const luckGoldBoost = 1 + player.luk * 0.02;
       for (const enemy of enemies) {
         if (enemy.hp <= 0) {
@@ -66531,7 +66666,7 @@ function resolveCombat(player, enemies, action, turnSeed, options) {
               }
             }
           }
-          const globalDrops = rollDrops(enemy.id, layer, () => rng.next());
+          const globalDrops = rollDrops(enemy.id, layer, () => rng.next(), options?.dropMult || 1);
           drops.push(...globalDrops.map((d) => rollEquipmentDrop(d, () => rng.next())));
           if (enemy.id.startsWith("boss_")) {
             drops.push(bossGuaranteedDrop(layer, () => rng.next()));
@@ -66677,10 +66812,10 @@ function saveSessions() {
   } catch {
   }
 }
-function offlineStart(playerName, player, layer) {
+function offlineStart(playerName, player, layer, location) {
   loadSessions();
   const now = Date.now();
-  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
+  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now, location });
   saveSessions();
 }
 function offlineHeartbeat(playerName, _player, _layer) {
@@ -66706,7 +66841,7 @@ function offlineStatus(playerName) {
     snapshot: { level: s.player.level, atk: s.player.atk, def: s.player.def, mag: s.player.mag, maxHp: s.player.maxHp }
   };
 }
-function simulateBattle(player, enemies, layer, rng, st) {
+function simulateBattle(player, enemies, layer, rng, st, mods) {
   const off = Math.max(player.atk, player.mag * 1.6) * 1.3;
   const mitigation = player.def + player.con * 0.2;
   for (const e of enemies) {
@@ -66725,9 +66860,10 @@ function simulateBattle(player, enemies, layer, rng, st) {
     st.hp -= taken;
     st.kills += 1;
     if (e.isBoss) st.bossKills += 1;
+    const expMult = mods?.expMult || 1;
     const base = 10 + layer * 3 + Math.ceil(e.hp / 20) + e.atk;
-    st.exp += e.isBoss ? base * 2 : base;
-    const drops = rollDrops(e.id, layer, rng);
+    st.exp += Math.round((e.isBoss ? base * 2 : base) * expMult);
+    const drops = rollDrops(e.id, layer, rng, mods?.dropMult || 1);
     for (const d of drops) {
       const cat = getItemById(d.itemId);
       const type = d.type || cat?.type || "material";
@@ -66766,8 +66902,8 @@ function simulateBattle(player, enemies, layer, rng, st) {
     }
   }
 }
-function scaleEnemy(base, layer, eliteMult, bossHpMult, bossAtkMult, bossDefMult = 3) {
-  const layerMult = 1 + (layer - 1) * 0.08;
+function scaleEnemy(base, layer, eliteMult, bossHpMult, bossAtkMult, bossDefMult = 3, strengthMult = 1) {
+  const layerMult = (1 + (layer - 1) * 0.08) * strengthMult;
   return {
     hp: Math.round((base.hp ?? 30) * eliteMult * layerMult * bossHpMult),
     atk: Math.round((base.atk ?? 5) * eliteMult * layerMult * bossAtkMult),
@@ -66820,10 +66956,13 @@ function offlineSettle(playerName) {
   let roomInLayer = 0;
   let bossKilledLayer = false;
   let defeatsLayer = 0;
+  const mods = getRegionChaosMods(s.location);
+  const strengthMult = mods?.strengthMult || 1;
   for (let room = 1; room <= totalRooms; room++) {
     roomInLayer += 1;
     const isBossRoom = roomInLayer === ROOMS_PER_LAYER;
-    const theme = getThemeByLayer(layer);
+    const roomLayer = rollChaosLayer(layer, rng);
+    const theme = getThemeByLayer(roomLayer);
     const roll = rng();
     const defeatsBefore = st.defeats;
     if (isBossRoom && theme) {
@@ -66831,8 +66970,8 @@ function offlineSettle(playerName) {
       const boss = getBossByFamily(family);
       if (boss) {
         const bossKillsBefore = st.bossKills;
-        const sc = scaleEnemy(boss.baseStats, layer, 1, 4, 2, 1.5);
-        simulateBattle(s.player, [{ id: boss.id, ...sc, isBoss: true }], layer, rng, st);
+        const sc = scaleEnemy(boss.baseStats, roomLayer, 1, 4, 2, 1.5, strengthMult);
+        simulateBattle(s.player, [{ id: boss.id, ...sc, isBoss: true }], roomLayer, rng, st, mods);
         if (st.bossKills > bossKillsBefore) bossKilledLayer = true;
       }
     } else if (roll < 0.68 && theme) {
@@ -66843,15 +66982,15 @@ function offlineSettle(playerName) {
         const enemies = Array.from({ length: count }, () => {
           const tpl = pool[Math.floor(rng() * pool.length)];
           const elite = rng() < 0.12;
-          const sc = scaleEnemy(tpl.baseStats, layer, elite ? 1.5 : 1, 1, 1);
+          const sc = scaleEnemy(tpl.baseStats, roomLayer, elite ? 1.5 : 1, 1, 1, 3, strengthMult);
           return { id: tpl.id, ...sc, isBoss: false };
         });
-        simulateBattle(s.player, enemies, layer, rng, st);
+        simulateBattle(s.player, enemies, roomLayer, rng, st, mods);
       }
     } else if (roll < 0.78) {
-      st.gold += Math.round((20 + layer * 5) * (0.8 + rng() * 0.4));
+      st.gold += Math.round((20 + roomLayer * 5) * (0.8 + rng() * 0.4));
     } else if (roll < 0.83) {
-      st.hp -= Math.round(10 + layer * 2);
+      st.hp -= Math.round(10 + roomLayer * 2);
       if (st.hp <= 0) {
         st.defeats += 1;
         st.hp = s.player.maxHp;
@@ -67026,7 +67165,28 @@ var gameRouter = createRouter({
     wavesSinceBoss: external_exports.number().min(0).max(999).default(0),
     token: external_exports.string().max(128).optional()
   })).mutation(async ({ input }) => {
-    const enc = generateEncounter({ layer: input.layer, wavesSinceBoss: input.wavesSinceBoss });
+    const effLayer = rollChaosLayer(input.layer);
+    let mods = null;
+    if (input.token) {
+      try {
+        const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
+        const username = await requireAccount2(input.token);
+        const { loadState: loadState2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
+        const rec = await loadState2(username);
+        mods = getRegionChaosMods(rec?.state?.player?.location);
+      } catch {
+      }
+    }
+    const enc = generateEncounter({ layer: effLayer, wavesSinceBoss: input.wavesSinceBoss, dropMult: mods?.dropMult });
+    if (mods && mods.strengthMult !== 1) {
+      for (const e of enc.enemies) {
+        const m = mods.strengthMult;
+        e.hp = Math.max(1, Math.round(e.hp * m));
+        e.maxHp = Math.max(e.hp, Math.round((e.maxHp || e.hp) * m));
+        e.atk = Math.max(1, Math.round(e.atk * m));
+        e.def = Math.max(0, Math.round(e.def * m));
+      }
+    }
     let lootVoucher;
     if (enc.loot && enc.loot.length > 0 && input.token) {
       try {
@@ -67036,7 +67196,7 @@ var gameRouter = createRouter({
       } catch {
       }
     }
-    return { ...enc, lootVoucher };
+    return { ...enc, layer: effLayer, lootVoucher };
   }),
   generateDungeon: publicQuery.input(external_exports.object({
     globalSeed: external_exports.string().default("default"),
@@ -67224,10 +67384,29 @@ var gameRouter = createRouter({
       drops
     };
   }),
+  // ─── 地区旅行（深渊镇 ↔ 黎明要塞，影响混乱深渊） ───
+  regions: publicQuery.query(() => getRegions().map((r) => ({ id: r.id, name: r.name, desc: r.desc, chaosMods: r.chaosMods }))),
+  travel: publicQuery.input(external_exports.object({ token: external_exports.string().min(1).max(128), location: external_exports.string().min(1).max(32) })).mutation(async ({ input }) => {
+    const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
+    const { loadState: loadState2, writeState: writeState2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
+    const username = await requireAccount2(input.token);
+    const region = getRegions().find((r) => r.id === input.location);
+    if (!region) throw new Error("\u76EE\u7684\u5730\u4E0D\u5B58\u5728");
+    const rec = await loadState2(username);
+    if (!rec?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
+    const s = rec.state;
+    if (s.player.location === region.id) return { ok: true, location: region.id, state: s, version: rec.version };
+    s.player.location = region.id;
+    const version2 = await writeState2(username, s);
+    const { logOp: logOp2 } = await Promise.resolve().then(() => (init_oplog_service(), oplog_service_exports));
+    logOp2(username, "travel", true, `\u524D\u5F80 ${region.name}`, version2);
+    return { ok: true, location: region.id, state: s, version: version2 };
+  }),
   // ─── 离线挂机探索 ───
   offlineStart: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
     let settled = null;
     let offlineLayer = null;
+    let location;
     if (input.token) {
       try {
         const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
@@ -67239,11 +67418,12 @@ var gameRouter = createRouter({
           const rec = await loadState2(username);
           const p = rec?.state?.player;
           offlineLayer = p?.offlineLayer || p?.maxLayer || input.layer;
+          location = p?.location || void 0;
         }
       } catch {
       }
     }
-    offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), offlineLayer ?? input.layer);
+    offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), offlineLayer ?? input.layer, location);
     return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled, layer: offlineLayer ?? input.layer };
   }),
   offlineHeartbeat: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
@@ -67712,7 +67892,9 @@ async function startBattle(username, init) {
     enemies: init.enemies,
     dropTables: init.dropTables,
     lastTickAt: 0,
-    createdAt: Date.now()
+    createdAt: Date.now(),
+    expMult: init.expMult,
+    dropMult: init.dropMult
   };
   await store(username, session);
   return { battleId: session.id };
@@ -67746,7 +67928,7 @@ async function tickBattle(username, battleId, action) {
     s.enemies,
     fixedAction,
     turnSeed,
-    { layer: s.layer, enemyDropTables: s.dropTables }
+    { layer: s.layer, enemyDropTables: s.dropTables, dropMult: s.dropMult }
   );
   if (potionLog) logs.unshift(potionLog);
   s.round += 1;
@@ -67758,7 +67940,7 @@ async function tickBattle(username, battleId, action) {
     expGain = Math.floor(s.enemies.reduce((sum, e) => {
       const base = Math.min(10 + lv * 3 + Math.ceil((e.maxHp || 30) / 20) + (e.atk || 5), cap);
       return sum + ((e.maxHp || 0) >= 500 ? base * 2 : base);
-    }, 0));
+    }, 0) * (s.expMult || 1));
   }
   let settle2 = null;
   if (ended && (victory || s.mode === "weekly")) {
@@ -67905,12 +68087,24 @@ var battleRouter = createRouter({
       isPlayer: false,
       statuses: c.statuses?.map((s) => ({ ...s, kind: s.kind }))
     });
+    let expMult;
+    let dropMult;
+    if (input.mode === "explore") {
+      const { loadState: loadState2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
+      const { getRegionChaosMods: getRegionChaosMods2 } = await Promise.resolve().then(() => (init_config_service(), config_service_exports));
+      const rec = await loadState2(username);
+      const mods = getRegionChaosMods2(rec?.state?.player?.location);
+      expMult = mods?.expMult;
+      dropMult = mods?.dropMult;
+    }
     const r = await startBattle(username, {
       mode: input.mode,
       layer: input.layer,
       player,
       enemies: input.enemies.map(cast),
-      dropTables: input.dropTables || []
+      dropTables: input.dropTables || [],
+      expMult,
+      dropMult
     });
     return r;
   }),

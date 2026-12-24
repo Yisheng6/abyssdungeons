@@ -17,8 +17,11 @@ import {
   getThemeByLayer,
   rollDrops,
   getItemById,
+  getRegionChaosMods,
+  type RegionChaosMods,
 } from "./config-service";
 import { rollEquipmentInstance } from "./equipgen-service";
+import { rollChaosLayer } from "./mapgen-service";
 
 // ─── 常量 ───
 export const OFFLINE_BASE_HOURS = 12;
@@ -44,6 +47,8 @@ interface OfflineSession {
   layer: number;
   startTs: number;
   lastHeartbeat: number;
+  /** 开启时所在地区（黎明要塞等影响混乱深渊强度/经验/掉落），随快照锁定 */
+  location?: string;
 }
 
 export interface OfflineSettleItem {
@@ -97,11 +102,11 @@ function saveSessions(): void {
 
 // ─── 会话操作 ───
 /** 开启离线探索：记录开启瞬间的属性快照（装备/技能后续变更不影响本次挂机） */
-export function offlineStart(playerName: string, player: OfflinePlayerSnapshot, layer: number): void {
+export function offlineStart(playerName: string, player: OfflinePlayerSnapshot, layer: number, location?: string): void {
   loadSessions();
   const now = Date.now();
   // 显式开启 = 全新会话与全新快照（旧离线窗口由路由层先行结算）
-  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
+  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now, location });
   saveSessions();
 }
 
@@ -146,7 +151,8 @@ function simulateBattle(
   enemies: Array<{ id: string; hp: number; atk: number; def: number; isBoss: boolean }>,
   layer: number,
   rng: () => number,
-  st: SimState
+  st: SimState,
+  mods?: RegionChaosMods | null,
 ): void {
   // 玩家进攻能力：取物理/魔法中较强的一侧 ×1.3 技能系数（近似在线自动战斗的技能循环收益）
   const off = Math.max(player.atk, player.mag * 1.6) * 1.3;
@@ -172,11 +178,12 @@ function simulateBattle(
     st.hp -= taken;
     st.kills += 1;
     if (e.isBoss) st.bossKills += 1;
-    // 经验：与在线一致 10 + 层数×3 + HP/20 + atk，boss 双倍
+    // 经验：与在线一致 10 + 层数×3 + HP/20 + atk，boss 双倍；地区加成（黎明要塞）额外放大
+    const expMult = mods?.expMult || 1;
     const base = 10 + layer * 3 + Math.ceil(e.hp / 20) + e.atk;
-    st.exp += e.isBoss ? base * 2 : base;
+    st.exp += Math.round((e.isBoss ? base * 2 : base) * expMult);
     // 掉落
-    const drops = rollDrops(e.id, layer, rng);
+    const drops = rollDrops(e.id, layer, rng, mods?.dropMult || 1);
     for (const d of drops) {
       const cat = getItemById(d.itemId);
       const type = d.type || cat?.type || "material";
@@ -217,8 +224,8 @@ function simulateBattle(
   }
 }
 
-function scaleEnemy(base: Record<string, number>, layer: number, eliteMult: number, bossHpMult: number, bossAtkMult: number, bossDefMult = 3) {
-  const layerMult = 1 + (layer - 1) * 0.08;
+function scaleEnemy(base: Record<string, number>, layer: number, eliteMult: number, bossHpMult: number, bossAtkMult: number, bossDefMult = 3, strengthMult = 1) {
+  const layerMult = (1 + (layer - 1) * 0.08) * strengthMult; // 地区加成（黎明要塞）整体放大强度
   return {
     hp: Math.round((base.hp ?? 30) * eliteMult * layerMult * bossHpMult),
     atk: Math.round((base.atk ?? 5) * eliteMult * layerMult * bossAtkMult),
@@ -267,10 +274,15 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
   let bossKilledLayer = false;
   let defeatsLayer = 0;
 
+  const mods = getRegionChaosMods(s.location);
+  const strengthMult = mods?.strengthMult || 1;
+
   for (let room = 1; room <= totalRooms; room++) {
     roomInLayer += 1;
     const isBossRoom = roomInLayer === ROOMS_PER_LAYER;
-    const theme = getThemeByLayer(layer);
+    // 强度随机：每个房间在 1..当前层 间随机抽取强度层级，不存在越打越难
+    const roomLayer = rollChaosLayer(layer, rng);
+    const theme = getThemeByLayer(roomLayer);
     const roll = rng();
     const defeatsBefore = st.defeats;
 
@@ -282,8 +294,8 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
         const bossKillsBefore = st.bossKills;
         // 离线 Boss 用较软倍率（×4 血 / ×2 攻 / ×1.5 防）：离线模拟不含技能连招与吃药，
         // 直接套用在线 ×8/×3/×3 会导致同级玩家永远打不死 Boss、层数卡死
-        const sc = scaleEnemy(boss.baseStats, layer, 1, 4, 2, 1.5);
-        simulateBattle(s.player, [{ id: boss.id, ...sc, isBoss: true }], layer, rng, st);
+        const sc = scaleEnemy(boss.baseStats, roomLayer, 1, 4, 2, 1.5, strengthMult);
+        simulateBattle(s.player, [{ id: boss.id, ...sc, isBoss: true }], roomLayer, rng, st, mods);
         if (st.bossKills > bossKillsBefore) bossKilledLayer = true;
       }
     } else if (roll < 0.68 && theme) {
@@ -295,17 +307,17 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
         const enemies = Array.from({ length: count }, () => {
           const tpl = pool[Math.floor(rng() * pool.length)];
           const elite = rng() < 0.12;
-          const sc = scaleEnemy(tpl.baseStats, layer, elite ? 1.5 : 1, 1, 1);
+          const sc = scaleEnemy(tpl.baseStats, roomLayer, elite ? 1.5 : 1, 1, 1, 3, strengthMult);
           return { id: tpl.id, ...sc, isBoss: false };
         });
-        simulateBattle(s.player, enemies, layer, rng, st);
+        simulateBattle(s.player, enemies, roomLayer, rng, st, mods);
       }
     } else if (roll < 0.78) {
       // 宝箱房：金币
-      st.gold += Math.round((20 + layer * 5) * (0.8 + rng() * 0.4));
+      st.gold += Math.round((20 + roomLayer * 5) * (0.8 + rng() * 0.4));
     } else if (roll < 0.83) {
       // 陷阱房
-      st.hp -= Math.round(10 + layer * 2);
+      st.hp -= Math.round(10 + roomLayer * 2);
       if (st.hp <= 0) { st.defeats += 1; st.hp = s.player.maxHp; }
     } else {
       // 安全房/平静：恢复

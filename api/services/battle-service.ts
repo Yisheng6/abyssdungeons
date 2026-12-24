@@ -22,6 +22,9 @@ interface BattleSession {
   dropTables: Array<{ enemyId: string; dropTable?: unknown[] }>;
   lastTickAt: number;
   createdAt: number;
+  /** 地区加成（黎明要塞）：经验与掉落倍率，仅混乱深渊模式生效 */
+  expMult?: number;
+  dropMult?: number;
 }
 
 const key = (username: string) => `battle:${username.toLowerCase()}`;
@@ -40,6 +43,7 @@ async function store(username: string, s: BattleSession): Promise<void> {
 export async function startBattle(username: string, init: {
   mode: string; layer: number; player: Combatant; enemies: Combatant[];
   dropTables: Array<{ enemyId: string; dropTable?: unknown[] }>;
+  expMult?: number; dropMult?: number;
 }): Promise<{ battleId: string }> {
   const session: BattleSession = {
     id: randomBytes(12).toString("hex"),
@@ -51,6 +55,8 @@ export async function startBattle(username: string, init: {
     dropTables: init.dropTables,
     lastTickAt: 0,
     createdAt: Date.now(),
+    expMult: init.expMult,
+    dropMult: init.dropMult,
   };
   await store(username, session);
   return { battleId: session.id };
@@ -96,7 +102,7 @@ export async function tickBattle(username: string, battleId: string, action: Com
   const turnSeed = (now + s.round) ^ randomBytes(4).readUInt32BE(0);
   const { logs, player, enemies, ended, victory, fled, drops } = resolveCombat(
     s.player, s.enemies, fixedAction, turnSeed,
-    { layer: s.layer, enemyDropTables: s.dropTables as never },
+    { layer: s.layer, enemyDropTables: s.dropTables as never, dropMult: s.dropMult },
   );
   if (potionLog) logs.unshift(potionLog);
   s.round += 1;
@@ -111,7 +117,7 @@ export async function tickBattle(username: string, battleId: string, action: Com
     expGain = Math.floor(s.enemies.reduce((sum, e) => {
       const base = Math.min(10 + lv * 3 + Math.ceil((e.maxHp || 30) / 20) + (e.atk || 5), cap);
       return sum + ((e.maxHp || 0) >= 500 ? base * 2 : base);
-    }, 0));
+    }, 0) * (s.expMult || 1));
   }
 
   // 战斗结算：胜利（或每周挑战结束）时由服务端把奖励直接写入存档

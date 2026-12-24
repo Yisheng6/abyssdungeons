@@ -138,8 +138,14 @@ export default function Explore() {
   }, [addLog, playerName])
 
   /** 离线探索控制条（挂在「返回城镇」按钮下方） */
+  const inDawnFort = useGameStore.getState().player?.location === 'dawn_fort'
   const offlineBar = (
     <div className="space-y-1">
+      {inDawnFort && (
+        <div className="rounded p-1.5 text-[10px] leading-4" style={{ backgroundColor: 'rgba(63,185,80,0.08)', color: '#3FB950', border: '1px solid rgba(63,185,80,0.25)' }}>
+          黎明要塞：怪物强度 ×1.3 · 经验 ×1.5 · 掉落 ×1.5
+        </div>
+      )}
       {offlineActive ? (
         <>
           <div className="rounded p-2 text-[11px] leading-4" style={{ backgroundColor: 'rgba(88,166,255,0.08)', color: 'var(--text-secondary)', border: '1px solid rgba(88,166,255,0.25)' }}>
@@ -194,7 +200,7 @@ export default function Explore() {
         }
         setLastEncounter({ type: enc.type, enemies: enc.enemies.map((e) => ({ id: e.id, name: e.name, hp: e.hp, maxHp: e.maxHp })) })
 
-        const won = await autoBattle(enc.enemies)
+        const won = await autoBattle(enc.enemies, (enc as { layer?: number }).layer)
 
         // 战利品：凭服务端凭证领取入库（防伪造掉落）
         if ((enc as { lootVoucher?: string }).lootVoucher) {
@@ -259,7 +265,7 @@ export default function Explore() {
   }, [addLog])
 
   // ─── 自动战斗（返回是否胜利）───
-  const autoBattle = useCallback(async (enemies: any[]): Promise<boolean> => {
+  const autoBattle = useCallback(async (enemies: any[], battleLayer?: number): Promise<boolean> => {
     if (isBattlingRef.current) return true // 防止并发战斗
     isBattlingRef.current = true
 
@@ -287,7 +293,7 @@ export default function Explore() {
       // 服务端战斗会话：状态托管在服务端，客户端只发出招选择
       const res = await runServerBattle({
         mode: 'explore',
-        layer: currentLayerRef.current,
+        layer: battleLayer ?? currentLayerRef.current,
         enemies: enemies.map((e, i) => ({
           id: e.id, uid: `${e.id}#${i}`, name: e.name, hp: e.hp, maxHp: e.maxHp,
           mp: e.mp ?? 0, maxMp: e.maxMp ?? 0,

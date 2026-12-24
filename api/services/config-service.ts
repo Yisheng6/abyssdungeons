@@ -24,6 +24,7 @@ const CONFIG_FILES = {
   raid: "raid.json",
   forge: "forge.json",
   arena: "arena.json",
+  regions: "regions.json",
 } as const;
 
 // ─── In-memory cache (process lifetime) ───
@@ -423,7 +424,7 @@ export function getGlobalDropPool(): DropItem[] {
 }
 
 /** Roll drops for a killed enemy. Returns array of dropped items. */
-export function rollDrops(enemyId: string, layer: number, rng: () => number = Math.random): Array<{
+export function rollDrops(enemyId: string, layer: number, rng: () => number = Math.random, dropMult = 1): Array<{
   itemId: string; name: string; type: string; quantity: number; quality: string;
 }> {
   const enemy = getEnemyById(enemyId);
@@ -431,12 +432,14 @@ export function rollDrops(enemyId: string, layer: number, rng: () => number = Ma
 
   const drops: Array<{ itemId: string; name: string; type: string; quantity: number; quality: string }> = [];
   const roll = (min: number, max: number) => Math.floor(min + rng() * (max - min + 1));
+  // 地区加成（如黎明要塞）放大掉落概率
+  const chanceMult = 0.5 * dropMult;
 
   // Personal drop table（掉落率减半）
   if (enemy.dropTable) {
     for (const drop of enemy.dropTable) {
       if (drop.minLayer && layer < drop.minLayer) continue;
-      if (rng() * 100 < drop.chance * 0.5) {
+      if (rng() * 100 < drop.chance * chanceMult) {
         drops.push({
           itemId: drop.itemId,
           name: drop.name,
@@ -452,7 +455,7 @@ export function rollDrops(enemyId: string, layer: number, rng: () => number = Ma
   const globalPool = getGlobalDropPool();
   for (const drop of globalPool) {
     if (drop.minLayer && layer < drop.minLayer) continue;
-    if (rng() * 100 < drop.chance * 0.5) {
+    if (rng() * 100 < drop.chance * chanceMult) {
       drops.push({
         itemId: drop.itemId,
         name: drop.name,
@@ -528,4 +531,20 @@ export function isFeatureEnabled(feature: string): boolean {
   const g = getGlobalConfig();
   const val = g.switches[feature];
   return val === true || (typeof val === "number" && val > 0);
+}
+
+// ─── 地区 ───
+export interface RegionChaosMods { strengthMult: number; expMult: number; dropMult: number }
+export interface RegionDef { id: string; name: string; desc: string; chaosMods: RegionChaosMods | null }
+
+export function getRegions(): RegionDef[] {
+  const d = getConfigSync("regions") as { regions?: RegionDef[] };
+  return d.regions || [];
+}
+
+/** 所在地区对混乱深渊的加成（深渊镇等无加成返回 null） */
+export function getRegionChaosMods(location: string | undefined | null): RegionChaosMods | null {
+  if (!location) return null;
+  const r = getRegions().find((x) => x.id === location);
+  return r?.chaosMods ?? null;
 }

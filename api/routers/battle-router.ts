@@ -77,12 +77,25 @@ export const battleRouter = createRouter({
         ...c, isPlayer: false,
         statuses: c.statuses?.map((s) => ({ ...s, kind: s.kind as never })),
       } as Combatant);
+      // 地区加成（黎明要塞）：仅混乱深渊，读取存档中的所在地
+      let expMult: number | undefined;
+      let dropMult: number | undefined;
+      if (input.mode === "explore") {
+        const { loadState } = await import("../services/char-state-service");
+        const { getRegionChaosMods } = await import("../services/config-service");
+        const rec = await loadState(username);
+        const mods = getRegionChaosMods((rec?.state?.player as Record<string, unknown> | undefined)?.location as string | undefined);
+        expMult = mods?.expMult;
+        dropMult = mods?.dropMult;
+      }
       const r = await startBattle(username, {
         mode: input.mode,
         layer: input.layer,
         player,
         enemies: input.enemies.map(cast),
         dropTables: input.dropTables || [],
+        expMult,
+        dropMult,
       });
       return r;
     }),
