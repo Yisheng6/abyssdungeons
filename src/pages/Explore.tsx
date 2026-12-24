@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
-import { Swords, Home, Compass, Play, Pause, Zap, Skull, Coins, Heart, Shield } from 'lucide-react'
+import { Swords, Home, Compass, Play, Pause, Zap, Skull, Coins, Heart, Shield, Moon } from 'lucide-react'
 import { useGameStore, shouldAutoDisassemble, getDisassembleGold, getPlayerMods, getExpNeed } from '@/stores/gameStore'
 import { trpc } from '@/providers/trpc'
 import { loadCatalogs, getItemInfo, getTierName } from '@/lib/catalog'
@@ -83,16 +83,72 @@ export default function Explore() {
     }
   }, [])
 
-  // 探索中每 20 秒上报心跳（离线后从最后心跳开始结算）
+  const playerName = localStorage.getItem('ad_user') || '冒险者'
+  // 离线探索会话状态（快照在开启时锁定）
+  const offlineQ = trpc.game.offlineStatus.useQuery({ playerName }, { refetchInterval: 30000 })
+  const offlineActive = offlineQ.data?.active === true
+  const [offlineMsg, setOfflineMsg] = useState('')
+
+  // 开启离线探索：记录当前属性快照，之后的装备/技能变更不影响本次挂机
+  const startOfflineExplore = useCallback(async () => {
+    const snap = buildSnapshot()
+    if (!snap) return
+    try {
+      const res = await offlineStartMut.mutateAsync(snap)
+      const st = (res as { settled?: { settled?: boolean; rooms?: number; kills?: number; exp?: number; gold?: number; diamonds?: number; bossKills?: number; seconds?: number; state?: unknown } | null }).settled
+      if (st && st.settled && (st.rooms || 0) > 0) {
+        if (st.state) applyServerState(st as never)
+        setOfflineMsg(`上次离线收益已结算：房间 ${st.rooms} · 经验 ${st.exp} · 金币 ${st.gold}${(st.diamonds || 0) > 0 ? ` · 钻石×${st.diamonds}` : ''}`)
+      } else {
+        setOfflineMsg('')
+      }
+      addLog(`═══ 离线探索已开启 ═══`)
+      addLog(`属性快照已锁定：Lv.${snap.player.level} · 攻 ${snap.player.atk} · 魔 ${snap.player.mag} · 防 ${snap.player.def}`)
+      addLog(`下线后将继续探索（最长 12 小时）；更换装备/技能不影响本次挂机`)
+      offlineQ.refetch()
+    } catch { /* 开启失败不阻塞 */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [buildSnapshot, addLog])
+
+  const stopOfflineExplore = useCallback(() => {
+    offlineStopMut.mutate({ playerName })
+    setOfflineMsg('')
+    addLog('═══ 离线探索已结束 ═══')
+    offlineQ.refetch()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addLog, playerName])
+
+  /** 离线探索控制条（挂在「返回城镇」按钮下方） */
+  const offlineBar = (
+    <div className="space-y-1">
+      {offlineActive ? (
+        <>
+          <div className="rounded p-2 text-[11px] leading-4" style={{ backgroundColor: 'rgba(88,166,255,0.08)', color: 'var(--text-secondary)', border: '1px solid rgba(88,166,255,0.25)' }}>
+            离线探索中 · 快照已锁定
+            {offlineQ.data?.snapshot && `（Lv.${offlineQ.data.snapshot.level} · 攻 ${offlineQ.data.snapshot.atk} · 魔 ${offlineQ.data.snapshot.mag} · 防 ${offlineQ.data.snapshot.def}）`}
+            <br />下线后将继续探索，最长 {offlineQ.data?.maxHours ?? 12} 小时
+          </div>
+          <button className="game-btn-secondary w-full text-xs" onClick={stopOfflineExplore}>结束离线探索</button>
+        </>
+      ) : (
+        <button className="game-btn-secondary w-full text-xs" onClick={() => void startOfflineExplore()}>
+          <Moon size={14} className="inline mr-1" /> 离线探索
+        </button>
+      )}
+      {offlineMsg && <div className="text-[10px]" style={{ color: 'var(--accent)' }}>{offlineMsg}</div>}
+    </div>
+  )
+
+  // 离线探索会话存活心跳：每 20 秒一次（只刷新时间，不回传属性，快照保持锁定）
   useEffect(() => {
-    if (!isRunning) return
+    if (!offlineActive) return
     const timer = setInterval(() => {
       const snap = buildSnapshot()
       if (snap) offlineHeartbeatMut.mutate(snap)
     }, 20000)
     return () => clearInterval(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isRunning])
+  }, [offlineActive])
 
   // 加载物品/技能目录（技能MP消耗、掉落解析用）
   useEffect(() => { loadCatalogs() }, [])
@@ -314,22 +370,6 @@ export default function Explore() {
     }
     addLog(`角色：${gs.player.name} (Lv.${gs.player.level})`)
     addLog(`HP: ${gs.player.hp}/${gs.player.maxHp} MP: ${gs.player.mp}/${gs.player.maxMp}`)
-    // 注册离线挂机会话（之后每 20s 心跳一次）；服务端会先结算上次下线的离线收益
-    const snap = buildSnapshot()
-    if (snap) {
-      try {
-        const res = await offlineStartMut.mutateAsync(snap)
-        const st = (res as { settled?: { settled?: boolean; rooms?: number; kills?: number; exp?: number; gold?: number; diamonds?: number; bossKills?: number; seconds?: number; state?: unknown } | null }).settled
-        if (st && st.settled && (st.rooms || 0) > 0) {
-          const hrs = Math.floor((st.seconds || 0) / 3600)
-          addLog(`═══ 离线探索结算（${hrs > 0 ? `${hrs} 小时` : '片刻'}）═══`)
-          addLog(`探索房间 ${st.rooms} · 击杀 ${st.kills}${(st.bossKills || 0) > 0 ? `（含 Boss×${st.bossKills}）` : ''}`)
-          addLog(`获得经验 ${st.exp} · 金币 ${st.gold}${(st.diamonds || 0) > 0 ? ` · 钻石 ×${st.diamonds}` : ''}`)
-          if (st.state) applyServerState(st as never)
-        }
-      } catch { /* 离线结算失败不阻塞探索 */ }
-      addLog(`离线挂机已开启：下线后将继续探索，最长 12 小时`)
-    }
     exploreLoop()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addLog, exploreLoop])
@@ -338,9 +378,7 @@ export default function Explore() {
     setIsRunning(false)
     isRunningRef.current = false
     useGameStore.getState().setAutoExploring(false)
-    // 主动停止探索 → 结束离线挂机会话（不结算）
-    const name = localStorage.getItem('ad_user') || '冒险者'
-    offlineStopMut.mutate({ playerName: name })
+    // 在线停止探索不影响离线探索会话（独立开关）
     addLog('═══ 探索结束 ═══')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addLog])
@@ -398,6 +436,7 @@ export default function Explore() {
             <Play size={18} className="mr-2 inline" /> 开始自动探索
           </button>
           <button className="game-btn-secondary w-full" onClick={() => navigate('/')}>返回城镇</button>
+          {offlineBar}
 
           <div className="rounded p-2 text-xs" style={{ backgroundColor: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
             提示：探索中会自动遭遇怪物——普通怪物、精英（15%）、Boss（1%，第 100 波保底）。击杀 Boss 后深入下一层。你可以随时停止探索。
@@ -486,6 +525,7 @@ export default function Explore() {
           <button className="game-btn-secondary w-full text-xs" onClick={() => { stopExploring(); store.resetDungeon(); navigate('/') }}>
             <Home size={14} className="inline mr-1" /> 返回城镇
           </button>
+          {offlineBar}
         </div>
       </aside>
 

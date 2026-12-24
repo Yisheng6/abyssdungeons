@@ -338,7 +338,8 @@ export const gameRouter = createRouter({
   offlineHeartbeat: publicQuery
     .input(z.object({ playerName: z.string(), player: offlinePlayerSchema, layer: z.number(), token: z.string().optional() }))
     .mutation(async ({ input }) => {
-      offlineHeartbeat(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
+      // 心跳只刷新存活时间；快照在「离线探索」开启时锁定，装备/技能变更不影响挂机模拟
+      offlineHeartbeat(input.playerName);
       return { ok: true };
     }),
 

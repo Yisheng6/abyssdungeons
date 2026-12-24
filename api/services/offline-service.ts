@@ -96,29 +96,22 @@ function saveSessions(): void {
 }
 
 // ─── 会话操作 ───
+/** 开启离线探索：记录开启瞬间的属性快照（装备/技能后续变更不影响本次挂机） */
 export function offlineStart(playerName: string, player: OfflinePlayerSnapshot, layer: number): void {
   loadSessions();
   const now = Date.now();
-  const old = sessions.get(playerName);
-  // 旧会话仍在线（心跳未超时，如切页面/刷新重开）：保留起始时间与心跳，仅更新快照，
-  // 避免覆盖掉上次下线后的离线时间窗（离线收益由 offlineSettle 按 lastHeartbeat 结算）
-  if (old && now - old.lastHeartbeat < HEARTBEAT_TIMEOUT_MS) {
-    sessions.set(playerName, { ...old, player, layer, lastHeartbeat: now });
-  } else {
-    sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
-  }
+  // 显式开启 = 全新会话与全新快照（旧离线窗口由路由层先行结算）
+  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
   saveSessions();
 }
 
-export function offlineHeartbeat(playerName: string, player: OfflinePlayerSnapshot, layer: number): void {
+/** 心跳：只刷新存活时间，绝不覆盖快照——挂机收益按开启时的属性模拟 */
+export function offlineHeartbeat(playerName: string, _player?: unknown, _layer?: number): void {
   loadSessions();
   const s = sessions.get(playerName);
-  if (!s) {
-    offlineStart(playerName, player, layer);
-    return;
-  }
-  s.player = player;
-  s.layer = layer;
+  if (!s) return; // 未开启离线探索时不自动建会话
+  // 会话已过期（玩家上次下线，离线收益待回城结算）：不刷新心跳，避免冲掉离线窗口
+  if (Date.now() - s.lastHeartbeat >= HEARTBEAT_TIMEOUT_MS) return;
   s.lastHeartbeat = Date.now();
   saveSessions();
 }
@@ -128,11 +121,17 @@ export function offlineStop(playerName: string): void {
   if (sessions.delete(playerName)) saveSessions();
 }
 
-export function offlineStatus(playerName: string): { active: boolean; elapsedMs: number; layer: number } {
+export function offlineStatus(playerName: string): {
+  active: boolean; elapsedMs: number; layer: number;
+  snapshot?: { level: number; atk: number; def: number; mag: number; maxHp: number };
+} {
   loadSessions();
   const s = sessions.get(playerName);
   if (!s) return { active: false, elapsedMs: 0, layer: 1 };
-  return { active: true, elapsedMs: Date.now() - s.startTs, layer: s.layer };
+  return {
+    active: true, elapsedMs: Date.now() - s.startTs, layer: s.layer,
+    snapshot: { level: s.player.level, atk: s.player.atk, def: s.player.def, mag: s.player.mag, maxHp: s.player.maxHp },
+  };
 }
 
 // ─── 战斗模拟（快速公式法）───

@@ -66679,23 +66679,14 @@ function saveSessions() {
 function offlineStart(playerName, player, layer) {
   loadSessions();
   const now = Date.now();
-  const old = sessions.get(playerName);
-  if (old && now - old.lastHeartbeat < HEARTBEAT_TIMEOUT_MS) {
-    sessions.set(playerName, { ...old, player, layer, lastHeartbeat: now });
-  } else {
-    sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
-  }
+  sessions.set(playerName, { playerName, player, layer, startTs: now, lastHeartbeat: now });
   saveSessions();
 }
-function offlineHeartbeat(playerName, player, layer) {
+function offlineHeartbeat(playerName, _player, _layer) {
   loadSessions();
   const s = sessions.get(playerName);
-  if (!s) {
-    offlineStart(playerName, player, layer);
-    return;
-  }
-  s.player = player;
-  s.layer = layer;
+  if (!s) return;
+  if (Date.now() - s.lastHeartbeat >= HEARTBEAT_TIMEOUT_MS) return;
   s.lastHeartbeat = Date.now();
   saveSessions();
 }
@@ -66707,7 +66698,12 @@ function offlineStatus(playerName) {
   loadSessions();
   const s = sessions.get(playerName);
   if (!s) return { active: false, elapsedMs: 0, layer: 1 };
-  return { active: true, elapsedMs: Date.now() - s.startTs, layer: s.layer };
+  return {
+    active: true,
+    elapsedMs: Date.now() - s.startTs,
+    layer: s.layer,
+    snapshot: { level: s.player.level, atk: s.player.atk, def: s.player.def, mag: s.player.mag, maxHp: s.player.maxHp }
+  };
 }
 function simulateBattle(player, enemies, layer, rng, st) {
   const off = Math.max(player.atk, player.mag * 1.6) * 1.3;
@@ -67245,7 +67241,7 @@ var gameRouter = createRouter({
     return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled };
   }),
   offlineHeartbeat: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
-    offlineHeartbeat(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
+    offlineHeartbeat(input.playerName);
     return { ok: true };
   }),
   offlineStop: publicQuery.input(external_exports.object({ playerName: external_exports.string() })).mutation(({ input }) => {
