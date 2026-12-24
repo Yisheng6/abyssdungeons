@@ -600,7 +600,7 @@ export default function CharacterPanel() {
             const reqMat = rules?.classMaterialReq?.[player.classId]?.[idx] ?? matReq[idx]
             const matHave = reqMat ? store.countItemById(reqMat.id) : 0
             const okLv = player.level >= reqLv
-            const okLayer = (player.maxLayer || 1) >= reqLayer
+            const okLayer = (store.lawful?.best || 0) >= reqLayer
             const okGold = player.gold >= reqGold
             const okMat = !reqMat || matHave >= reqMat.count
             const canAdvance = !isMax && okLv && okLayer && okGold && okMat
@@ -620,7 +620,7 @@ export default function CharacterPanel() {
                       {t('{n}阶', { n: cur })} · {getTierName(player.classId, cur)}
                     </div>
                     <div className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {t('最深到达：第 {n} 层', { n: player.maxLayer || 1 })}
+                      {t('守序深渊：第 {n} 层', { n: store.lawful?.best || 0 })}
                     </div>
                   </div>
                 </div>
@@ -634,7 +634,7 @@ export default function CharacterPanel() {
                     <div className="space-y-2 text-xs">
                       {[
                         { ok: okLv, label: t('等级达到 Lv.{n}', { n: reqLv }), cur: t('当前 Lv.{n}', { n: player.level }) },
-                        { ok: okLayer, label: t('探索到达第 {n} 层', { n: reqLayer }), cur: t('当前第 {n} 层', { n: player.maxLayer || 1 }) },
+                        { ok: okLayer, label: t('守序深渊到达第 {n} 层', { n: reqLayer }), cur: t('当前第 {n} 层', { n: store.lawful?.best || 0 }) },
                         { ok: okGold, label: t('金币 ×{n}', { n: reqGold }), cur: t('当前 {n}', { n: player.gold }) },
                         ...(reqMat ? [{ ok: okMat, label: `${reqMat.name} ×${reqMat.count}`, cur: t('当前 {n}', { n: matHave }) }] : []),
                       ].map((c, i2) => (

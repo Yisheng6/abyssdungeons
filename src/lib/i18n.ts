@@ -236,6 +236,8 @@ const EN: Record<string, string> = {
   '{n}阶': 'Tier {n}',
   '本源增幅：晋升后，裸装全属性增加 {v}%': 'Origin Surge: all base attributes +{v}% after advancement',
   '最深到达：第 {n} 层': 'Deepest: floor {n}',
+  '守序深渊到达第 {n} 层': 'Reach floor {n} in Lawful Abyss',
+  '守序深渊：第 {n} 层': 'Lawful Abyss: floor {n}',
   '进阶至 {n}阶': 'Advance to Tier {n}',
   '等级达到 Lv.{n}': 'Reach Lv.{n}',
   '当前 Lv.{n}': 'Now Lv.{n}',

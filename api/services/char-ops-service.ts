@@ -454,7 +454,9 @@ export function opAdvanceTier(s: PersistedState): OpResult {
   const goldCost = rules.goldCost[idx] ?? 0;
   const matReq = CLASS_TIER_MATS[p.classId]?.[idx] ?? rules.materialReq[idx];
   if (p.level < lvReq) return fail(`等级不足（需要 Lv.${lvReq}）`);
-  if ((p.maxLayer || 1) < layerReq) return fail(`探索层数不足（需要到达第 ${layerReq} 层）`);
+  // 进阶层数条件看守序深渊进度（混乱深渊定位为挂机玩法，层数不参与进阶）
+  const lawfulBest = (s.lawful?.best || s.lawful?.layer || 0) as number;
+  if (lawfulBest < layerReq) return fail(`守序深渊层数不足（需要到达第 ${layerReq} 层，当前第 ${lawfulBest} 层）`);
   if ((p.gold || 0) < goldCost) return fail(`金币不足（需要 ${goldCost}）`);
   if (matReq) {
     const have = (s.inventory || []).filter((i) => i.id === matReq.id).reduce((n, i) => n + i.quantity, 0);

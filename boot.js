@@ -12644,7 +12644,8 @@ function opAdvanceTier(s) {
   const goldCost = rules.goldCost[idx] ?? 0;
   const matReq = CLASS_TIER_MATS[p.classId]?.[idx] ?? rules.materialReq[idx];
   if (p.level < lvReq) return fail(`\u7B49\u7EA7\u4E0D\u8DB3\uFF08\u9700\u8981 Lv.${lvReq}\uFF09`);
-  if ((p.maxLayer || 1) < layerReq) return fail(`\u63A2\u7D22\u5C42\u6570\u4E0D\u8DB3\uFF08\u9700\u8981\u5230\u8FBE\u7B2C ${layerReq} \u5C42\uFF09`);
+  const lawfulBest = s.lawful?.best || s.lawful?.layer || 0;
+  if (lawfulBest < layerReq) return fail(`\u5B88\u5E8F\u6DF1\u6E0A\u5C42\u6570\u4E0D\u8DB3\uFF08\u9700\u8981\u5230\u8FBE\u7B2C ${layerReq} \u5C42\uFF0C\u5F53\u524D\u7B2C ${lawfulBest} \u5C42\uFF09`);
   if ((p.gold || 0) < goldCost) return fail(`\u91D1\u5E01\u4E0D\u8DB3\uFF08\u9700\u8981 ${goldCost}\uFF09`);
   if (matReq) {
     const have = (s.inventory || []).filter((i) => i.id === matReq.id).reduce((n, i) => n + i.quantity, 0);

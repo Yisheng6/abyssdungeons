@@ -898,7 +898,9 @@ export const useGameStore = create<GameState>()(
         const goldCost = TIER_RULES.goldCost[idx] ?? 0
         const matReq = CLASS_TIER_MATS[p.classId]?.[idx] ?? TIER_RULES.materialReq[idx]
         if (p.level < lvReq) return { success: false, message: `等级不足（需要 Lv.${lvReq}）` }
-        if ((p.maxLayer || 1) < layerReq) return { success: false, message: `探索层数不足（需要到达第 ${layerReq} 层）` }
+        // 进阶层数条件看守序深渊进度（混乱深渊为挂机玩法）
+        const lawfulBest = get().lawful?.best || 0
+        if (lawfulBest < layerReq) return { success: false, message: `守序深渊层数不足（需要到达第 ${layerReq} 层）` }
         if (p.gold < goldCost) return { success: false, message: `金币不足（需要 ${goldCost}）` }
         if (matReq) {
           const have = s.countItemById(matReq.id)
