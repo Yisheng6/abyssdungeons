@@ -89,6 +89,25 @@ export default function Explore() {
   const offlineActive = offlineQ.data?.active === true
   const [offlineMsg, setOfflineMsg] = useState('')
 
+  // 离线探索会话存活心跳：每 20 秒一次（只刷新时间，不回传属性，快照保持锁定）
+  useEffect(() => {
+    if (!offlineActive) return
+    const timer = setInterval(() => {
+      const snap = buildSnapshot()
+      if (snap) offlineHeartbeatMut.mutate(snap)
+    }, 20000)
+    return () => clearInterval(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offlineActive])
+
+  // 加载物品/技能目录（技能MP消耗、掉落解析用）
+  useEffect(() => { loadCatalogs() }, [])
+
+  const addLog = useCallback((msg: string) => {
+    // 最新日志排在最上面，最多保留100条
+    setLogs((prev) => [`[${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}] ${msg}`, ...prev].slice(0, 100))
+  }, [])
+
   // 开启离线探索：记录当前属性快照，之后的装备/技能变更不影响本次挂机
   const startOfflineExplore = useCallback(async () => {
     const snap = buildSnapshot()
@@ -138,25 +157,6 @@ export default function Explore() {
       {offlineMsg && <div className="text-[10px]" style={{ color: 'var(--accent)' }}>{offlineMsg}</div>}
     </div>
   )
-
-  // 离线探索会话存活心跳：每 20 秒一次（只刷新时间，不回传属性，快照保持锁定）
-  useEffect(() => {
-    if (!offlineActive) return
-    const timer = setInterval(() => {
-      const snap = buildSnapshot()
-      if (snap) offlineHeartbeatMut.mutate(snap)
-    }, 20000)
-    return () => clearInterval(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offlineActive])
-
-  // 加载物品/技能目录（技能MP消耗、掉落解析用）
-  useEffect(() => { loadCatalogs() }, [])
-
-  const addLog = useCallback((msg: string) => {
-    // 最新日志排在最上面，最多保留100条
-    setLogs((prev) => [`[${new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}] ${msg}`, ...prev].slice(0, 100))
-  }, [])
 
   // ─── 探索主循环：一波接一波的随机遇敌 ───
   const exploreLoop = useCallback(async () => {
