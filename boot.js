@@ -67226,6 +67226,7 @@ var gameRouter = createRouter({
   // ─── 离线挂机探索 ───
   offlineStart: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
     let settled = null;
+    let offlineLayer = null;
     if (input.token) {
       try {
         const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
@@ -67233,12 +67234,16 @@ var gameRouter = createRouter({
         if (username.toLowerCase() === input.playerName.toLowerCase()) {
           const r = offlineSettle(input.playerName);
           if (r.settled && r.rooms > 0) settled = await applyOfflineRewards(username, r);
+          const { loadState: loadState2 } = await Promise.resolve().then(() => (init_char_state_service(), char_state_service_exports));
+          const rec = await loadState2(username);
+          const p = rec?.state?.player;
+          offlineLayer = p?.offlineLayer || p?.maxLayer || input.layer;
         }
       } catch {
       }
     }
-    offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
-    return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled };
+    offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), offlineLayer ?? input.layer);
+    return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled, layer: offlineLayer ?? input.layer };
   }),
   offlineHeartbeat: publicQuery.input(external_exports.object({ playerName: external_exports.string(), player: offlinePlayerSchema, layer: external_exports.number(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
     offlineHeartbeat(input.playerName);
@@ -67303,7 +67308,7 @@ async function applyOfflineRewards(username, r) {
       }
     }
     p.gold += disGold;
-    if (r.finalLayer > (p.maxLayer || 1)) p.maxLayer = r.finalLayer;
+    if (r.finalLayer > (p.offlineLayer || 0)) p.offlineLayer = r.finalLayer;
     const ts = ensureTaskState2(s);
     ts.daily.rooms += r.rooms;
     ts.totals.rooms += r.rooms;

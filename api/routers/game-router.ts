@@ -321,6 +321,7 @@ export const gameRouter = createRouter({
       // 开新会话前：若旧会话心跳已超时（玩家上次下线），先结算离线收益——
       // 否则浏览器恢复到探索页自动续战时会话被覆盖，离线时间窗永久丢失
       let settled: unknown = null;
+      let offlineLayer: number | null = null;
       if (input.token) {
         try {
           const { requireAccount } = await import("../services/auth-service");
@@ -328,11 +329,17 @@ export const gameRouter = createRouter({
           if (username.toLowerCase() === input.playerName.toLowerCase()) {
             const r = offlineSettle(input.playerName);
             if (r.settled && r.rooms > 0) settled = await applyOfflineRewards(username, r);
+            // 离线挂机是独立战斗线：用自己的层数进度（offlineLayer），与在线探索互不干扰。
+            // 首次开启时从当前最深抵达（maxLayer）起步，之后独立推进。
+            const { loadState } = await import("../services/char-state-service");
+            const rec = await loadState(username);
+            const p = rec?.state?.player as Record<string, unknown> | undefined;
+            offlineLayer = (p?.offlineLayer as number) || (p?.maxLayer as number) || input.layer;
           }
         } catch { /* 结算失败不阻塞开新会话 */ }
       }
-      offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), input.layer);
-      return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled };
+      offlineStart(input.playerName, await serverSnapshot(input.playerName, input.player, input.token), offlineLayer ?? input.layer);
+      return { ok: true, maxHours: OFFLINE_BASE_HOURS, settled, layer: offlineLayer ?? input.layer };
     }),
 
   offlineHeartbeat: publicQuery
@@ -403,7 +410,8 @@ async function applyOfflineRewards(username: string, r: ReturnType<typeof offlin
       }
     }
     p.gold += disGold;
-    if (r.finalLayer > (p.maxLayer || 1)) p.maxLayer = r.finalLayer;
+    // 离线挂机是独立战斗线：只推进自己的 offlineLayer，不影响在线探索的 maxLayer
+    if (r.finalLayer > ((p.offlineLayer as number) || 0)) p.offlineLayer = r.finalLayer;
     const ts = ensureTaskState(s);
     ts.daily.rooms += r.rooms; ts.totals.rooms += r.rooms;
     ts.daily.kills += r.kills; ts.totals.kills += r.kills;

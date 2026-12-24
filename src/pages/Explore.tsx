@@ -123,7 +123,7 @@ export default function Explore() {
       }
       addLog(`═══ 离线探索已开启 ═══`)
       addLog(`属性快照已锁定：Lv.${snap.player.level} · 攻 ${snap.player.atk} · 魔 ${snap.player.mag} · 防 ${snap.player.def}`)
-      addLog(`下线后将继续探索（最长 12 小时）；更换装备/技能不影响本次挂机`)
+      addLog(`独立战斗线：与在线战斗互不影响（最长 12 小时）；换装/换技能不影响本次挂机`)
       offlineQ.refetch()
     } catch { /* 开启失败不阻塞 */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -145,7 +145,7 @@ export default function Explore() {
           <div className="rounded p-2 text-[11px] leading-4" style={{ backgroundColor: 'rgba(88,166,255,0.08)', color: 'var(--text-secondary)', border: '1px solid rgba(88,166,255,0.25)' }}>
             离线探索中 · 快照已锁定
             {offlineQ.data?.snapshot && `（Lv.${offlineQ.data.snapshot.level} · 攻 ${offlineQ.data.snapshot.atk} · 魔 ${offlineQ.data.snapshot.mag} · 防 ${offlineQ.data.snapshot.def}）`}
-            <br />下线后将继续探索，最长 {offlineQ.data?.maxHours ?? 12} 小时
+            <br />独立战斗线：下线后自动推进（最长 {offlineQ.data?.maxHours ?? 12} 小时），可同时在线战斗
           </div>
           <button className="game-btn-secondary w-full text-xs" onClick={stopOfflineExplore}>结束离线探索</button>
         </>
