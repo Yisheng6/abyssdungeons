@@ -165,15 +165,30 @@ export default function Explore() {
   )
 
   // ─── 探索主循环：一波接一波的随机遇敌 ───
+  // 混乱深渊是后台挂机线：其他玩法（秘境/周挑战/守序）战斗进行中时静默等待，结束后自动继续
+  const waitIfOtherBattle = useCallback(async () => {
+    while (isRunningRef.current) {
+      const g = useGameStore.getState()
+      if (g.inCombat && g.battleMode && g.battleMode !== 'explore') {
+        await new Promise((r) => setTimeout(r, 2000))
+        continue
+      }
+      break
+    }
+  }, [])
+
   const exploreLoop = useCallback(async () => {
     while (isRunningRef.current && useGameStore.getState().isAutoExploring) {
-      // 战斗被切换到其他玩法：停止探索循环
-      if (battleHijacked('explore')) break
+      // 其他战斗占用中：挂机线静默等待（不弹确认、不中断）
+      await waitIfOtherBattle()
+      if (!isRunningRef.current || !useGameStore.getState().isAutoExploring) break
       // 朝深处探索的行进间隔
       setMoving(true)
       addLog('正在朝深处探索……')
       await new Promise((r) => setTimeout(r, 2000))
       setMoving(false)
+      if (!isRunningRef.current || !useGameStore.getState().isAutoExploring) break
+      await waitIfOtherBattle()
       if (!isRunningRef.current || !useGameStore.getState().isAutoExploring) break
 
       try {
@@ -273,6 +288,9 @@ export default function Explore() {
     const gs = useGameStore.getState()
     // 探索已被停止/战斗被切换走：不再登记归属，避免回抢新战斗
     if (!gs.isAutoExploring) { isBattlingRef.current = false; return false }
+    // 其他战斗占用中：等待其结束（挂机线静默让位）
+    await waitIfOtherBattle()
+    if (!useGameStore.getState().isAutoExploring) { isBattlingRef.current = false; return false }
     gs.setInCombat(true)
     gs.setBattleMode('explore')
     const snap = snapshotBattleStats() // 本场战斗属性快照：战斗中换装不影响本场
@@ -304,7 +322,9 @@ export default function Explore() {
           aiType: e.aiType, dropTable: e.dropTable,
         })),
         snap,
-        isAborted: () => !isRunningRef.current || battleHijacked('explore'),
+        isAborted: () => !isRunningRef.current
+          // 其他玩法抢占了战斗通道：当前波次立即中止让位（挂机线不打断别人）
+          || (useGameStore.getState().battleMode !== null && useGameStore.getState().battleMode !== 'explore'),
         onLog: addLog,
       })
 

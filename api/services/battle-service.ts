@@ -27,17 +27,32 @@ interface BattleSession {
   dropMult?: number;
 }
 
-const key = (username: string) => `battle:${username.toLowerCase()}`;
+// 战斗会话按玩法分 key：混乱深渊（explore）是后台挂机线，
+// 可与守序深渊/每日秘境/每周挑战等其他战斗并行，互不覆盖
+const MODES = ["explore", "lawful", "rift", "weekly", "combat"] as const;
+const key = (username: string, mode: string) => `battle:${username.toLowerCase()}:${mode}`;
 
-async function load(username: string): Promise<BattleSession | null> {
+async function load(username: string, mode?: string): Promise<BattleSession | null> {
   try {
-    const raw = await getRedis().get(key(username));
-    return raw ? (JSON.parse(raw) as BattleSession) : null;
+    if (mode) {
+      const raw = await getRedis().get(key(username, mode));
+      return raw ? (JSON.parse(raw) as BattleSession) : null;
+    }
+    // 未指定模式时遍历所有玩法找会话（tick 按 battleId 定位）
+    for (const m of MODES) {
+      const raw = await getRedis().get(key(username, m));
+      if (raw) return JSON.parse(raw) as BattleSession;
+    }
+    return null;
   } catch { return null; }
 }
 
 async function store(username: string, s: BattleSession): Promise<void> {
-  await getRedis().setex(key(username), SESSION_TTL, JSON.stringify(s));
+  await getRedis().setex(key(username, s.mode), SESSION_TTL, JSON.stringify(s));
+}
+
+async function del(username: string, mode: string): Promise<void> {
+  try { await getRedis().del(key(username, mode)); } catch { /* silent */ }
 }
 
 export async function startBattle(username: string, init: {
@@ -76,7 +91,7 @@ export async function tickBattle(username: string, battleId: string, action: Com
   const now = Date.now();
   if (now - s.lastTickAt < TICK_MIN_INTERVAL) return { ok: false, code: "TOO_FAST" };
   if (s.round >= MAX_ROUNDS) {
-    await getRedis().del(key(username));
+    await del(username, s.mode);
     return { ok: false, code: "MAX_ROUNDS" };
   }
 
@@ -132,7 +147,7 @@ export async function tickBattle(username: string, battleId: string, action: Com
   }
 
   if (ended) {
-    await getRedis().del(key(username));
+    await del(username, s.mode);
   } else {
     await store(username, s);
   }
@@ -146,5 +161,5 @@ export async function tickBattle(username: string, battleId: string, action: Com
 }
 
 export async function abandonBattle(username: string): Promise<void> {
-  try { await getRedis().del(key(username)); } catch { /* silent */ }
+  for (const m of MODES) await del(username, m);
 }

@@ -54537,7 +54537,7 @@ var require_uws = __commonJS({
     var debug_1 = __importDefault(require_src());
     var debug = (0, debug_1.default)("socket.io:adapter-uws");
     var SEPARATOR = "";
-    var { addAll, del, broadcast } = socket_io_adapter_1.Adapter.prototype;
+    var { addAll, del: del2, broadcast } = socket_io_adapter_1.Adapter.prototype;
     function patchAdapter(app2) {
       socket_io_adapter_1.Adapter.prototype.addAll = function(id, rooms) {
         const isNew = !this.sids.has(id);
@@ -54560,7 +54560,7 @@ var require_uws = __commonJS({
         }
       };
       socket_io_adapter_1.Adapter.prototype.del = function(id, room) {
-        del.call(this, id, room);
+        del2.call(this, id, room);
         const socket = this.nsp.sockets.get(id) || this.nsp._preConnectSockets.get(id);
         if (socket && socket.conn.transport.name === "websocket") {
           const sessionId = socket.conn.id;
@@ -54612,7 +54612,7 @@ var require_uws = __commonJS({
     }
     function restoreAdapter() {
       socket_io_adapter_1.Adapter.prototype.addAll = addAll;
-      socket_io_adapter_1.Adapter.prototype.del = del;
+      socket_io_adapter_1.Adapter.prototype.del = del2;
       socket_io_adapter_1.Adapter.prototype.broadcast = broadcast;
     }
     var toArrayBuffer = (buffer) => {
@@ -67883,17 +67883,31 @@ async function settleBattle(username, session, drops, opts) {
 var SESSION_TTL = 1800;
 var TICK_MIN_INTERVAL = 800;
 var MAX_ROUNDS = 90;
-var key2 = (username) => `battle:${username.toLowerCase()}`;
-async function load(username) {
+var MODES = ["explore", "lawful", "rift", "weekly", "combat"];
+var key2 = (username, mode) => `battle:${username.toLowerCase()}:${mode}`;
+async function load(username, mode) {
   try {
-    const raw2 = await getRedis().get(key2(username));
-    return raw2 ? JSON.parse(raw2) : null;
+    if (mode) {
+      const raw2 = await getRedis().get(key2(username, mode));
+      return raw2 ? JSON.parse(raw2) : null;
+    }
+    for (const m of MODES) {
+      const raw2 = await getRedis().get(key2(username, m));
+      if (raw2) return JSON.parse(raw2);
+    }
+    return null;
   } catch {
     return null;
   }
 }
 async function store(username, s) {
-  await getRedis().setex(key2(username), SESSION_TTL, JSON.stringify(s));
+  await getRedis().setex(key2(username, s.mode), SESSION_TTL, JSON.stringify(s));
+}
+async function del(username, mode) {
+  try {
+    await getRedis().del(key2(username, mode));
+  } catch {
+  }
 }
 async function startBattle(username, init) {
   const session = {
@@ -67918,7 +67932,7 @@ async function tickBattle(username, battleId, action) {
   const now = Date.now();
   if (now - s.lastTickAt < TICK_MIN_INTERVAL) return { ok: false, code: "TOO_FAST" };
   if (s.round >= MAX_ROUNDS) {
-    await getRedis().del(key2(username));
+    await del(username, s.mode);
     return { ok: false, code: "MAX_ROUNDS" };
   }
   let potionLog = null;
@@ -67969,7 +67983,7 @@ async function tickBattle(username, battleId, action) {
     }
   }
   if (ended) {
-    await getRedis().del(key2(username));
+    await del(username, s.mode);
   } else {
     await store(username, s);
   }
@@ -67988,10 +68002,7 @@ async function tickBattle(username, battleId, action) {
   };
 }
 async function abandonBattle(username) {
-  try {
-    await getRedis().del(key2(username));
-  } catch {
-  }
+  for (const m of MODES) await del(username, m);
 }
 
 // api/services/build-lock-service.ts
