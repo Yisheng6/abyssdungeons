@@ -17,6 +17,7 @@ import {
   getThemeByLayer,
   rollDrops,
   getItemById,
+  getSkillById,
   getRegionChaosMods,
   type RegionChaosMods,
 } from "./config-service";
@@ -39,6 +40,8 @@ export interface OfflinePlayerSnapshot {
   level: number; hp: number; maxHp: number; mp: number; maxMp: number;
   atk: number; def: number; mag: number; mdef: number;
   agi: number; luk: number; con: number; wil: number;
+  /** 开启时的技能配置（离线挂机按此结算技能熟练度） */
+  skills?: string[];
 }
 
 interface OfflineSession {
@@ -71,7 +74,21 @@ export interface OfflineSettleResult {
   startLayer: number;
   finalLayer: number;
   items: OfflineSettleItem[];
+  /** 开启时的技能配置（供结算方累计技能熟练度） */
+  skills?: string[];
   message?: string;
+}
+
+/** 离线挂机技能熟练度折算：每个装备的主动技能按击杀数累计施放（每次结算封顶 1200） */
+export function offlineMasteryCasts(skills: string[] | undefined, kills: number): Record<string, number> {
+  const casts: Record<string, number> = {};
+  if (!skills || kills <= 0) return casts;
+  for (const sid of skills) {
+    const sd = getSkillById(sid) as { type?: string } | undefined;
+    if (!sd || sd.type === "passive") continue;
+    casts[sid] = (casts[sid] || 0) + Math.min(kills, 1200);
+  }
+  return casts;
 }
 
 // ─── 会话存储（文件持久化）───
@@ -255,7 +272,8 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
   const capped = rawMs > OFFLINE_MAX_MS;
   const totalRooms = Math.floor(effMs / 1000 / ROOM_SECONDS);
 
-  // 清理会话（结算一次性）
+  // 清理会话（结算一次性）；技能配置带出用于熟练度结算
+  const skills = s.player.skills || [];
   sessions.delete(playerName);
   saveSessions();
 
@@ -349,5 +367,6 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
     startLayer,
     finalLayer,
     items: [...st.itemMap.values()].slice(0, 80),
+    skills,
   };
 }

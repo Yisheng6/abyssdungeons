@@ -96,6 +96,7 @@ interface OfflineSummary {
     setId?: string; setTier?: number; value?: number
   }>
   disassembledGold: number; keptCount: number
+  masteryUps?: Array<{ skillId: string; name: string; level: number }>
 }
 
 function formatDuration(sec: number): string {
@@ -171,6 +172,13 @@ export default function Town() {
                 </div>
               )}
             </div>
+            {(offlineResult.masteryUps?.length || 0) > 0 && (
+              <div className="mb-3 space-y-0.5 text-[11px]" style={{ color: '#A371F7' }}>
+                {offlineResult.masteryUps!.map((m, i) => (
+                  <div key={i}>「{m.name}」熟练度提升至 Lv.{m.level}</div>
+                ))}
+              </div>
+            )}
             <button onClick={() => setOfflineResult(null)}
               className="w-full rounded-lg py-2 text-sm font-bold"
               style={{ backgroundColor: 'var(--accent)', color: 'var(--bg-primary)' }}>

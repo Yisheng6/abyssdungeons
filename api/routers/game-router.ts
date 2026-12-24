@@ -14,7 +14,7 @@ import { genLawfulRooms, LAWFUL_MAX_LAYER, isBossLayer } from "../services/lawfu
 import { genRiftStage, getDailyModifiers, RIFT_STAGES } from "../services/daily-service";
 import { resolveCombat } from "../services/combat-service";
 import {
-  offlineStart, offlineHeartbeat, offlineStop, offlineStatus, offlineSettle,
+  offlineStart, offlineHeartbeat, offlineStop, offlineStatus, offlineSettle, offlineMasteryCasts,
   OFFLINE_BASE_HOURS,
 } from "../services/offline-service";
 
@@ -23,6 +23,7 @@ const offlinePlayerSchema = z.object({
   mp: z.number(), maxMp: z.number(),
   atk: z.number(), def: z.number(), mag: z.number(), mdef: z.number(),
   agi: z.number(), luk: z.number(), con: z.number(), wil: z.number(),
+  skills: z.array(z.string()).optional(),
 });
 
 type OfflinePlayer = z.infer<typeof offlinePlayerSchema>;
@@ -42,6 +43,7 @@ async function serverSnapshot(playerName: string, fallback: OfflinePlayer, token
       level: snap.level, hp: sp.hp, maxHp: sp.maxHp, mp: sp.mp, maxMp: sp.maxMp,
       atk: sp.atk, def: sp.def, mag: sp.mag, mdef: sp.mdef,
       agi: sp.agi, luk: sp.luk, con: sp.con ?? 0, wil: sp.wil ?? 0,
+      skills: (snap.player as unknown as { skills?: string[] }).skills || [],
     };
   } catch {
     return fallback;
@@ -474,6 +476,9 @@ async function applyOfflineRewards(username: string, r: ReturnType<typeof offlin
     p.gold += disGold;
     // 离线挂机是独立战斗线：只推进自己的 offlineLayer，不影响在线探索的 maxLayer
     if (r.finalLayer > ((p.offlineLayer as number) || 0)) p.offlineLayer = r.finalLayer;
+    // 技能熟练度：离线挂机按开启时的技能配置与击杀数折算施放次数
+    const { applyMastery } = await import("../services/battle-settle-service");
+    const masteryUps = applyMastery(p, offlineMasteryCasts(r.skills, r.kills), r.finalLayer);
     const ts = ensureTaskState(s);
     ts.daily.rooms += r.rooms; ts.totals.rooms += r.rooms;
     ts.daily.kills += r.kills; ts.totals.kills += r.kills;
@@ -482,7 +487,7 @@ async function applyOfflineRewards(username: string, r: ReturnType<typeof offlin
     const version = await writeState(username, s);
     const { logOp } = await import("../services/oplog-service");
     logOp(username, "offline_settle", true,
-      `离线结算：${r.rooms}房间 击杀${r.kills} 经验+${r.exp} 金币+${r.gold + disGold} 钻石+${r.diamonds} 第${r.startLayer}→${r.finalLayer}层`, version);
-    return { ...r, disassembledGold: disGold, keptCount: kept, state: s, version };
+      `离线结算：${r.rooms}房间 击杀${r.kills} 经验+${r.exp} 金币+${r.gold + disGold} 钻石+${r.diamonds} 第${r.startLayer}→${r.finalLayer}层${masteryUps.length ? ` 熟练度提升×${masteryUps.length}` : ""}`, version);
+    return { ...r, disassembledGold: disGold, keptCount: kept, masteryUps, state: s, version };
   } catch { return null; }
 }

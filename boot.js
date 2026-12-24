@@ -13126,6 +13126,124 @@ var init_char_ops_service = __esm({
   }
 });
 
+// api/services/daily-service.ts
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+function mulberry2(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0;
+    a = a + 1831565813 | 0;
+    let t2 = Math.imul(a ^ a >>> 15, 1 | a);
+    t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
+    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
+  };
+}
+function getDailyModifiers(date2) {
+  const rng = mulberry2(hashStr(`rift_mod_${date2}`));
+  const first = MODIFIER_POOL[Math.floor(rng() * MODIFIER_POOL.length)];
+  let second = MODIFIER_POOL[Math.floor(rng() * MODIFIER_POOL.length)];
+  while (second.id === first.id) second = MODIFIER_POOL[Math.floor(rng() * MODIFIER_POOL.length)];
+  return [first, second];
+}
+function getDailyRewardBonus(date2) {
+  return getDailyModifiers(date2).reduce((s, m) => s + m.rewardBonus, 0);
+}
+function scaleStats(base, pseudoLayer, atkMult, hpMult) {
+  const lm = 1 + (pseudoLayer - 1) * 0.1;
+  const s = (v) => Math.max(1, Math.round(v * lm * atkMult));
+  return {
+    hp: Math.max(1, Math.round((base.hp ?? 30) * lm * hpMult)),
+    maxHp: Math.max(1, Math.round((base.hp ?? 30) * lm * hpMult)),
+    mp: Math.round(base.mp ?? 20),
+    maxMp: Math.round(base.mp ?? 20),
+    atk: s(base.atk ?? 5),
+    def: s(base.def ?? 3),
+    mag: s(base.mag ?? 5),
+    mdef: s(base.mdef ?? 3),
+    agi: s(base.agi ?? 4),
+    luk: s(base.luk ?? 3)
+  };
+}
+function genRiftStage(date2, classId, level, stage) {
+  const rng = mulberry2(hashStr(`rift_${date2}_${classId}_${stage}`));
+  const mods = getDailyModifiers(date2);
+  const families = ["cave", "ice", "magma", "void", "tomb"];
+  const family = families[Math.floor(mulberry2(hashStr(`rift_fam_${date2}`))() * families.length)];
+  const flavor = RIFT_FLAVOR[Math.floor(rng() * RIFT_FLAVOR.length)];
+  const eAtk = mods.reduce((m, x) => m * (x.enemyAtkMult ?? 1), 1);
+  const eHp = mods.reduce((m, x) => m * (x.enemyHpMult ?? 1), 1);
+  const eAgi = mods.reduce((m, x) => m * (x.enemyAgiMult ?? 1), 1);
+  const pseudo = Math.max(1, Math.min(120, Math.round(level * 0.9) + stage * 5));
+  const isBoss = stage >= RIFT_STAGES;
+  const enemies = [];
+  if (isBoss) {
+    const stageMult = 1 + (stage - 1) * 0.2;
+    const stats = scaleStats({ hp: 240, mp: 60, atk: 13, def: 9, mag: 11, mdef: 9, agi: 6, luk: 4 }, pseudo, 2 * eAtk * stageMult, 4.5 * eHp * stageMult);
+    stats.agi = Math.max(1, Math.round(stats.agi * eAgi));
+    enemies.push({
+      id: `rift_guardian_${stage}`,
+      name: "\u79D8\u5883\u5B88\u536B\xB7\u6DF1\u6E0A\u955C\u50CF",
+      ...stats,
+      skills: ["slam", "enrage", "soul_drain"],
+      element: "void",
+      aiType: "berserk",
+      dropTable: [
+        { itemId: "gem_diamond", name: "\u94BB\u77F3", type: "currency", chance: 60, quantityMin: 1, quantityMax: 2, quality: "legendary" }
+      ]
+    });
+  } else {
+    const pool = getEnemiesByFamily(family);
+    const stageMult = 1 + (stage - 1) * 0.2;
+    const count = Math.min(3, 1 + Math.floor(stage / 2) + (rng() < 0.5 ? 1 : 0));
+    for (let i = 0; i < count && pool.length > 0; i++) {
+      const t2 = pool[Math.floor(rng() * pool.length)];
+      const stats = scaleStats(t2.baseStats, pseudo, eAtk * stageMult, eHp * stageMult);
+      stats.agi = Math.max(1, Math.round(stats.agi * eAgi));
+      enemies.push({
+        id: `rift_${t2.id}_${stage}_${i}`,
+        name: `\u79D8\u5883\xB7${t2.name}`,
+        ...stats,
+        skills: t2.skills,
+        element: t2.element,
+        aiType: t2.aiType,
+        dropTable: t2.dropTable
+      });
+    }
+  }
+  return {
+    name: `${flavor} \xB7 \u7B2C ${stage} \u5883`,
+    desc: isBoss ? "\u79D8\u5883\u6DF1\u5904\u7684\u5B88\u536B\u82CF\u9192\u4E86\u3002" : "\u79D8\u5883\u4E2D\u7684\u9020\u7269\u963B\u6321\u7740\u4F60\u7684\u53BB\u8DEF\u3002",
+    isBoss,
+    enemies,
+    modifiers: mods
+  };
+}
+var RIFT_STAGES, MODIFIER_POOL, RIFT_FLAVOR;
+var init_daily_service = __esm({
+  "api/services/daily-service.ts"() {
+    init_config_service();
+    RIFT_STAGES = 5;
+    MODIFIER_POOL = [
+      { id: "frenzy", name: "\u72C2\u66B4", desc: "\u79D8\u5883\u602A\u7269\u653B\u51FB +25%\uFF0C\u5956\u52B1 +20%", enemyAtkMult: 1.25, rewardBonus: 20 },
+      { id: "thickskin", name: "\u539A\u76AE", desc: "\u79D8\u5883\u602A\u7269\u751F\u547D +35%\uFF0C\u5956\u52B1 +20%", enemyHpMult: 1.35, rewardBonus: 20 },
+      { id: "swift", name: "\u8FC5\u6377", desc: "\u79D8\u5883\u602A\u7269\u654F\u6377 +30%\uFF0C\u5956\u52B1 +15%", enemyAgiMult: 1.3, rewardBonus: 15 },
+      { id: "brutal", name: "\u6B8B\u66B4", desc: "\u79D8\u5883\u602A\u7269\u653B\u51FB +15%\u3001\u751F\u547D +15%\uFF0C\u5956\u52B1 +30%", enemyAtkMult: 1.15, enemyHpMult: 1.15, rewardBonus: 30 },
+      { id: "blessing", name: "\u795D\u798F", desc: "\u73A9\u5BB6\u653B\u51FB/\u9B54\u6CD5 +15%\uFF0C\u5956\u52B1\u4E0D\u53D8", playerMods: { atkPct: 15, magPct: 15 }, rewardBonus: 0 },
+      { id: "ironskin", name: "\u94C1\u58C1", desc: "\u73A9\u5BB6\u9632\u5FA1/\u9B54\u9632 +20%\uFF0C\u5956\u52B1\u4E0D\u53D8", playerMods: { defPct: 20, mdefPct: 20 }, rewardBonus: 0 },
+      { id: "vampiric", name: "\u8840\u5951", desc: "\u73A9\u5BB6\u751F\u547D\u5077\u53D6 +8%\uFF0C\u5956\u52B1 +10%", playerMods: { lifesteal: 8 }, rewardBonus: 10 },
+      { id: "greed", name: "\u8D2A\u5A6A", desc: "\u91D1\u5E01\u5956\u52B1 +50%", rewardBonus: 50 }
+    ];
+    RIFT_FLAVOR = ["\u56DE\u54CD\u56DE\u5ECA", "\u7834\u788E\u955C\u5385", "\u65F6\u5E8F\u88C2\u9699", "\u865A\u7A7A\u5EAD\u9662", "\u6C89\u7720\u5723\u6240"];
+  }
+});
+
 // api/services/auth-service.ts
 var auth_service_exports = {};
 __export(auth_service_exports, {
@@ -13275,6 +13393,249 @@ var init_oplog_service = __esm({
     init_redis_service();
     KEY = (u) => `oplog:${u.toLowerCase()}`;
     MAX_ENTRIES = 300;
+  }
+});
+
+// api/services/weekly-service.ts
+function currentWeekId(now = Date.now()) {
+  const tz = 8 * 36e5;
+  const t2 = new Date(now + tz);
+  const day2 = (t2.getUTCDay() + 6) % 7;
+  const monday = new Date(t2.getTime() - day2 * 864e5);
+  monday.setUTCHours(0, 0, 0, 0);
+  const endsAt = monday.getTime() + 7 * 864e5 - tz;
+  const jan4 = new Date(Date.UTC(t2.getUTCFullYear(), 0, 4));
+  const jan4Day = (jan4.getUTCDay() + 6) % 7;
+  const week1Monday = jan4.getTime() - jan4Day * 864e5;
+  const week2 = Math.floor((monday.getTime() - week1Monday) / (7 * 864e5)) + 1;
+  return { weekId: `${t2.getUTCFullYear()}w${week2}`, endsAt };
+}
+function getWeeklyBoss(now = Date.now()) {
+  const { weekId, endsAt } = currentWeekId(now);
+  const idx = Math.abs([...weekId].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7)) % WEEKLY_BOSSES.length;
+  const def = WEEKLY_BOSSES[idx];
+  const boss = {
+    id: def.id,
+    name: `${def.title}\xB7${def.name}`,
+    hp: 12558,
+    maxHp: 12558,
+    mp: 400,
+    maxMp: 400,
+    atk: 263,
+    def: 187,
+    mag: 219,
+    mdef: 187,
+    agi: 41,
+    luk: 20,
+    skills: def.skills,
+    element: def.element,
+    aiType: def.aiType
+  };
+  return { weekId, endsAt, boss };
+}
+var WEEKLY_BOSSES, weeklyCategory;
+var init_weekly_service = __esm({
+  "api/services/weekly-service.ts"() {
+    WEEKLY_BOSSES = [
+      { id: "wboss_cthulhu", name: "\u514B\u82CF\u9C81", title: "\u62C9\u83B1\u8036\u4E4B\u4E3B", element: "water", skills: ["toxic_splash", "mind_rend", "entropic_field"], aiType: "cunning" },
+      { id: "wboss_tsath", name: "\u6492\u6258\u53E4\u4E9A", title: "\u87FE\u4E4B\u795E", element: "earth", skills: ["slam", "poison_bite", "soul_drain"], aiType: "defensive" },
+      { id: "wboss_yig", name: "\u4F0A\u683C", title: "\u4F17\u86C7\u4E4B\u7236", element: "wind", skills: ["poison_bite", "web_trap", "void_scream"], aiType: "aggressive" },
+      { id: "wboss_atlach", name: "\u963F\u7279\u62C9\u514B", title: "\u86DB\u7F51\u7F16\u7EC7\u8005", element: "ice", skills: ["web_trap", "ice_lance", "mind_rend"], aiType: "cunning" }
+    ];
+    weeklyCategory = (weekId) => `weekly_boss_${weekId}`;
+  }
+});
+
+// api/services/battle-settle-service.ts
+var battle_settle_service_exports = {};
+__export(battle_settle_service_exports, {
+  applyMastery: () => applyMastery,
+  applyMasteryStandalone: () => applyMasteryStandalone,
+  settleBattle: () => settleBattle
+});
+function todayStr() {
+  const d = /* @__PURE__ */ new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function applyMastery(p, casts, layer) {
+  const ups = [];
+  if (!casts || Object.keys(casts).length === 0) return ups;
+  const cfg = getSkillMasteryConfig();
+  if ((layer || 0) + cfg.antiFarmGap < (p.level || 1)) return ups;
+  p.skillMastery = p.skillMastery || {};
+  for (const [skillId, raw2] of Object.entries(casts)) {
+    const sk = getSkillById(skillId);
+    if (!sk || sk.type === "passive") continue;
+    const n = Math.min(cfg.maxCastsPerBattle, Math.max(0, Math.floor(raw2 || 0)));
+    if (n <= 0) continue;
+    const m = p.skillMastery[skillId] || { level: 1, exp: 0 };
+    if (m.level >= cfg.maxLevel) continue;
+    m.exp += n;
+    while (m.level < cfg.maxLevel && m.exp >= (cfg.expCurve[m.level - 1] ?? Infinity)) {
+      m.exp -= cfg.expCurve[m.level - 1];
+      m.level += 1;
+      ups.push({ skillId, name: sk.name, level: m.level });
+    }
+    if (m.level >= cfg.maxLevel) m.exp = 0;
+    p.skillMastery[skillId] = m;
+  }
+  return ups;
+}
+async function applyMasteryStandalone(username, casts, layer) {
+  if (!casts || Object.keys(casts).length === 0) return [];
+  const rec = await loadState(username);
+  if (!rec?.state?.player) return [];
+  const ups = applyMastery(rec.state.player, casts, layer);
+  await writeState(username, rec.state);
+  return ups;
+}
+async function settleBattle(username, session, drops, opts) {
+  let settlePassHeal;
+  let weeklyDmg;
+  const rec = await loadState(username);
+  if (!rec || !rec.state.player) return null;
+  const s = rec.state;
+  const p = s.player;
+  const equipment = s.equipment || {};
+  const { utilityMods } = recomputePlayer(p, equipment, s.talents || {});
+  const ts = ensureTaskState(s);
+  const items = [];
+  let gold = 0, diamonds = 0;
+  const isBoss = session.enemies.some((e) => (e.maxHp || 0) >= 500);
+  const rewardMult = session.mode === "rift" ? 1 + getDailyRewardBonus(todayStr()) / 100 : 1;
+  if (opts.victory) {
+    const expGainTotal = Math.floor(opts.baseExp * rewardMult * (1 + (utilityMods.expGain || 0) / 100));
+    const levelUps = gainExp(p, expGainTotal);
+    var exp = expGainTotal;
+    var ups = levelUps;
+    const killHeal = (utilityMods.killHeal || 0) * session.enemies.length;
+    const killMp = (utilityMods.killMp || 0) * session.enemies.length;
+    if (killHeal > 0) p.hp = Math.min(p.maxHp, p.hp + killHeal);
+    if (killMp > 0) p.mp = Math.min(p.maxMp, p.mp + killMp);
+    if (session.mode === "lawful") {
+      gold += Math.floor((8 + session.layer * 4) * (isBoss ? 5 : 1) * (1 + (utilityMods.goldGain || 0) / 100));
+    } else if (session.mode === "rift") {
+      gold += Math.floor((10 + (p.level || 1) * 5) * (isBoss ? 5 : 1) * rewardMult * (1 + (utilityMods.goldGain || 0) / 100));
+      if (isBoss) {
+        diamonds += 3;
+        const gemIds = ["ruby", "sapphire", "emerald", "topaz", "onyx", "amethyst"];
+        const gid = `gem_${gemIds[Math.floor(Math.random() * gemIds.length)]}_2`;
+        const gdef = getItemById(gid);
+        if (gdef) {
+          s.inventory = addItemToInventory(s.inventory || [], {
+            uid: serverUid("rift_gem"),
+            id: gid,
+            name: gdef.name,
+            type: "material",
+            quality: gdef.quality,
+            quantity: 1,
+            desc: gdef.desc || "",
+            value: gdef.value
+          });
+          items.push({ name: gdef.name, quantity: 1, quality: gdef.quality, note: "\u79D8\u5883\u901A\u5173\u5956\u52B1" });
+        }
+      }
+    }
+    for (const drop of drops || []) {
+      const cat = getItemById(drop.itemId);
+      const type = drop.type || cat?.type || "material";
+      const dName = drop.name || cat?.name || drop.itemId;
+      if (type === "currency") {
+        if (drop.itemId === "gem_diamond") {
+          diamonds += drop.quantity;
+        } else {
+          const mult = 1 + (utilityMods.goldGain || 0) / 100;
+          gold += Math.floor(drop.quantity * (cat?.value ?? 1) * mult);
+        }
+        items.push({ name: dName, quantity: drop.quantity, quality: drop.quality || cat?.quality });
+        continue;
+      }
+      const item = {
+        uid: serverUid("drop"),
+        id: drop.itemId,
+        name: dName,
+        type,
+        slot: cat?.slot,
+        quality: drop.quality || cat?.quality || "common",
+        quantity: drop.quantity,
+        desc: cat?.desc || drop.name,
+        stats: drop.stats || cat?.stats,
+        affixes: drop.affixes,
+        setId: cat?.setId,
+        setTier: cat?.setTier,
+        value: cat?.value,
+        effect: cat?.effect,
+        learnSkillId: cat?.learnSkillId
+      };
+      s.inventory = addItemToInventory(s.inventory || [], item);
+      items.push({ name: dName, quantity: drop.quantity, quality: item.quality });
+    }
+    if (session.mode === "explore" && isBoss) {
+      const healHp = Math.floor((p.maxHp - Math.max(0, p.hp)) * 0.5);
+      const healMp = Math.floor((p.maxMp - Math.max(0, p.mp)) * 0.5);
+      p.hp = Math.min(p.maxHp, p.hp + healHp);
+      p.mp = Math.min(p.maxMp, p.mp + healMp);
+      settlePassHeal = { hp: healHp, mp: healMp };
+    }
+    ts.daily.kills += session.enemies.length;
+    ts.totals.kills += session.enemies.length;
+    if (isBoss) {
+      ts.daily.bossKills += 1;
+      ts.totals.bossKills += 1;
+    }
+  } else {
+    var exp = 0;
+    var ups = 0;
+  }
+  const masteryUps = opts.victory && session.mode === "explore" ? applyMastery(p, opts.masteryCasts, session.layer) : [];
+  for (const u of masteryUps) {
+    items.push({ name: `\u300C${u.name}\u300D\u719F\u7EC3\u5EA6\u63D0\u5347\u81F3 Lv.${u.level}`, quantity: 1, quality: "epic", note: "\u6280\u80FD\u5347\u7EA7" });
+  }
+  if (session.mode === "weekly") {
+    const damage = Math.max(0, Math.round(session.enemies.reduce((sum, e) => sum + ((e.maxHp || 0) - Math.max(0, e.hp || 0)), 0)));
+    if (damage > 0) {
+      weeklyDmg = damage;
+      const wExp = Math.floor(damage * 0.5);
+      const wGold = Math.floor(damage * 1.5);
+      ups += gainExp(p, wExp);
+      exp += wExp;
+      gold += wGold;
+      ts.daily.bossKills += 1;
+      ts.totals.bossKills += 1;
+      try {
+        const { weekId } = getWeeklyBoss();
+        await addLeaderboardScore(weeklyCategory(weekId), username, damage, { name: p.name || username });
+      } catch {
+      }
+    }
+  }
+  if (ups > 0 || opts.victory) applyRecompute(p, equipment, s.talents || {});
+  p.gold = (p.gold || 0) + gold;
+  p.diamonds = (p.diamonds || 0) + diamonds;
+  if (s.activeClassId) {
+    s.classSaves = { ...s.classSaves || {} };
+    s.classSaves[s.activeClassId] = { player: p, equipment };
+  }
+  const version2 = await writeState(username, s);
+  logOp(
+    username,
+    `battle_${session.mode}`,
+    opts.victory,
+    weeklyDmg ? `\u6BCF\u5468\u6311\u6218\uFF1A\u4F24\u5BB3${weeklyDmg} \u7ECF\u9A8C+${exp} \u91D1\u5E01+${gold}` : opts.victory ? `\u6218\u6597\u80DC\u5229\uFF1A\u7ECF\u9A8C+${exp} \u91D1\u5E01+${gold}${diamonds > 0 ? ` \u94BB\u77F3+${diamonds}` : ""} \u6389\u843D\xD7${items.length}${ups > 0 ? ` \u5347\u7EA7\xD7${ups}` : ""}` : "\u6218\u6597\u5931\u8D25",
+    version2
+  );
+  return { exp, gold, diamonds, levelUps: ups, items, masteryUps: masteryUps.length > 0 ? masteryUps : void 0, weeklyDamage: weeklyDmg, passHeal: settlePassHeal, state: s, version: version2 };
+}
+var init_battle_settle_service = __esm({
+  "api/services/battle-settle-service.ts"() {
+    init_char_state_service();
+    init_character_service();
+    init_config_service();
+    init_char_ops_service();
+    init_daily_service();
+    init_weekly_service();
+    init_redis_service();
+    init_oplog_service();
   }
 });
 
@@ -65903,118 +66264,8 @@ function genLawfulRooms(layer, classId, seed = Date.now()) {
   });
 }
 
-// api/services/daily-service.ts
-init_config_service();
-var RIFT_STAGES = 5;
-var MODIFIER_POOL = [
-  { id: "frenzy", name: "\u72C2\u66B4", desc: "\u79D8\u5883\u602A\u7269\u653B\u51FB +25%\uFF0C\u5956\u52B1 +20%", enemyAtkMult: 1.25, rewardBonus: 20 },
-  { id: "thickskin", name: "\u539A\u76AE", desc: "\u79D8\u5883\u602A\u7269\u751F\u547D +35%\uFF0C\u5956\u52B1 +20%", enemyHpMult: 1.35, rewardBonus: 20 },
-  { id: "swift", name: "\u8FC5\u6377", desc: "\u79D8\u5883\u602A\u7269\u654F\u6377 +30%\uFF0C\u5956\u52B1 +15%", enemyAgiMult: 1.3, rewardBonus: 15 },
-  { id: "brutal", name: "\u6B8B\u66B4", desc: "\u79D8\u5883\u602A\u7269\u653B\u51FB +15%\u3001\u751F\u547D +15%\uFF0C\u5956\u52B1 +30%", enemyAtkMult: 1.15, enemyHpMult: 1.15, rewardBonus: 30 },
-  { id: "blessing", name: "\u795D\u798F", desc: "\u73A9\u5BB6\u653B\u51FB/\u9B54\u6CD5 +15%\uFF0C\u5956\u52B1\u4E0D\u53D8", playerMods: { atkPct: 15, magPct: 15 }, rewardBonus: 0 },
-  { id: "ironskin", name: "\u94C1\u58C1", desc: "\u73A9\u5BB6\u9632\u5FA1/\u9B54\u9632 +20%\uFF0C\u5956\u52B1\u4E0D\u53D8", playerMods: { defPct: 20, mdefPct: 20 }, rewardBonus: 0 },
-  { id: "vampiric", name: "\u8840\u5951", desc: "\u73A9\u5BB6\u751F\u547D\u5077\u53D6 +8%\uFF0C\u5956\u52B1 +10%", playerMods: { lifesteal: 8 }, rewardBonus: 10 },
-  { id: "greed", name: "\u8D2A\u5A6A", desc: "\u91D1\u5E01\u5956\u52B1 +50%", rewardBonus: 50 }
-];
-var RIFT_FLAVOR = ["\u56DE\u54CD\u56DE\u5ECA", "\u7834\u788E\u955C\u5385", "\u65F6\u5E8F\u88C2\u9699", "\u865A\u7A7A\u5EAD\u9662", "\u6C89\u7720\u5723\u6240"];
-function hashStr(s) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return h >>> 0;
-}
-function mulberry2(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a |= 0;
-    a = a + 1831565813 | 0;
-    let t2 = Math.imul(a ^ a >>> 15, 1 | a);
-    t2 = t2 + Math.imul(t2 ^ t2 >>> 7, 61 | t2) ^ t2;
-    return ((t2 ^ t2 >>> 14) >>> 0) / 4294967296;
-  };
-}
-function getDailyModifiers(date2) {
-  const rng = mulberry2(hashStr(`rift_mod_${date2}`));
-  const first = MODIFIER_POOL[Math.floor(rng() * MODIFIER_POOL.length)];
-  let second = MODIFIER_POOL[Math.floor(rng() * MODIFIER_POOL.length)];
-  while (second.id === first.id) second = MODIFIER_POOL[Math.floor(rng() * MODIFIER_POOL.length)];
-  return [first, second];
-}
-function getDailyRewardBonus(date2) {
-  return getDailyModifiers(date2).reduce((s, m) => s + m.rewardBonus, 0);
-}
-function scaleStats(base, pseudoLayer, atkMult, hpMult) {
-  const lm = 1 + (pseudoLayer - 1) * 0.1;
-  const s = (v) => Math.max(1, Math.round(v * lm * atkMult));
-  return {
-    hp: Math.max(1, Math.round((base.hp ?? 30) * lm * hpMult)),
-    maxHp: Math.max(1, Math.round((base.hp ?? 30) * lm * hpMult)),
-    mp: Math.round(base.mp ?? 20),
-    maxMp: Math.round(base.mp ?? 20),
-    atk: s(base.atk ?? 5),
-    def: s(base.def ?? 3),
-    mag: s(base.mag ?? 5),
-    mdef: s(base.mdef ?? 3),
-    agi: s(base.agi ?? 4),
-    luk: s(base.luk ?? 3)
-  };
-}
-function genRiftStage(date2, classId, level, stage) {
-  const rng = mulberry2(hashStr(`rift_${date2}_${classId}_${stage}`));
-  const mods = getDailyModifiers(date2);
-  const families = ["cave", "ice", "magma", "void", "tomb"];
-  const family = families[Math.floor(mulberry2(hashStr(`rift_fam_${date2}`))() * families.length)];
-  const flavor = RIFT_FLAVOR[Math.floor(rng() * RIFT_FLAVOR.length)];
-  const eAtk = mods.reduce((m, x) => m * (x.enemyAtkMult ?? 1), 1);
-  const eHp = mods.reduce((m, x) => m * (x.enemyHpMult ?? 1), 1);
-  const eAgi = mods.reduce((m, x) => m * (x.enemyAgiMult ?? 1), 1);
-  const pseudo = Math.max(1, Math.min(120, Math.round(level * 0.9) + stage * 5));
-  const isBoss = stage >= RIFT_STAGES;
-  const enemies = [];
-  if (isBoss) {
-    const stageMult = 1 + (stage - 1) * 0.2;
-    const stats = scaleStats({ hp: 240, mp: 60, atk: 13, def: 9, mag: 11, mdef: 9, agi: 6, luk: 4 }, pseudo, 2 * eAtk * stageMult, 4.5 * eHp * stageMult);
-    stats.agi = Math.max(1, Math.round(stats.agi * eAgi));
-    enemies.push({
-      id: `rift_guardian_${stage}`,
-      name: "\u79D8\u5883\u5B88\u536B\xB7\u6DF1\u6E0A\u955C\u50CF",
-      ...stats,
-      skills: ["slam", "enrage", "soul_drain"],
-      element: "void",
-      aiType: "berserk",
-      dropTable: [
-        { itemId: "gem_diamond", name: "\u94BB\u77F3", type: "currency", chance: 60, quantityMin: 1, quantityMax: 2, quality: "legendary" }
-      ]
-    });
-  } else {
-    const pool = getEnemiesByFamily(family);
-    const stageMult = 1 + (stage - 1) * 0.2;
-    const count = Math.min(3, 1 + Math.floor(stage / 2) + (rng() < 0.5 ? 1 : 0));
-    for (let i = 0; i < count && pool.length > 0; i++) {
-      const t2 = pool[Math.floor(rng() * pool.length)];
-      const stats = scaleStats(t2.baseStats, pseudo, eAtk * stageMult, eHp * stageMult);
-      stats.agi = Math.max(1, Math.round(stats.agi * eAgi));
-      enemies.push({
-        id: `rift_${t2.id}_${stage}_${i}`,
-        name: `\u79D8\u5883\xB7${t2.name}`,
-        ...stats,
-        skills: t2.skills,
-        element: t2.element,
-        aiType: t2.aiType,
-        dropTable: t2.dropTable
-      });
-    }
-  }
-  return {
-    name: `${flavor} \xB7 \u7B2C ${stage} \u5883`,
-    desc: isBoss ? "\u79D8\u5883\u6DF1\u5904\u7684\u5B88\u536B\u82CF\u9192\u4E86\u3002" : "\u79D8\u5883\u4E2D\u7684\u9020\u7269\u963B\u6321\u7740\u4F60\u7684\u53BB\u8DEF\u3002",
-    isBoss,
-    enemies,
-    modifiers: mods
-  };
-}
+// api/routers/game-router.ts
+init_daily_service();
 
 // api/services/combat-service.ts
 init_config_service();
@@ -66792,6 +67043,16 @@ var ROOMS_PER_LAYER = 12;
 var HEARTBEAT_TIMEOUT_MS = 60 * 1e3;
 var DATA_DIR = join2(process.cwd(), "data");
 var STORE_FILE = join2(DATA_DIR, "offline-sessions.json");
+function offlineMasteryCasts(skills, kills) {
+  const casts = {};
+  if (!skills || kills <= 0) return casts;
+  for (const sid of skills) {
+    const sd = getSkillById(sid);
+    if (!sd || sd.type === "passive") continue;
+    casts[sid] = (casts[sid] || 0) + Math.min(kills, 1200);
+  }
+  return casts;
+}
 var sessions = /* @__PURE__ */ new Map();
 var loaded = false;
 function loadSessions() {
@@ -66937,6 +67198,7 @@ function offlineSettle(playerName) {
   const effMs = Math.min(rawMs, OFFLINE_MAX_MS);
   const capped = rawMs > OFFLINE_MAX_MS;
   const totalRooms = Math.floor(effMs / 1e3 / ROOM_SECONDS);
+  const skills = s.player.skills || [];
   sessions.delete(playerName);
   saveSessions();
   if (totalRooms <= 0) return { ...empty, seconds: Math.floor(effMs / 1e3), capped };
@@ -67020,7 +67282,8 @@ function offlineSettle(playerName) {
     diamonds: st.diamonds,
     startLayer,
     finalLayer,
-    items: [...st.itemMap.values()].slice(0, 80)
+    items: [...st.itemMap.values()].slice(0, 80),
+    skills
   };
 }
 
@@ -67038,7 +67301,8 @@ var offlinePlayerSchema = external_exports.object({
   agi: external_exports.number(),
   luk: external_exports.number(),
   con: external_exports.number(),
-  wil: external_exports.number()
+  wil: external_exports.number(),
+  skills: external_exports.array(external_exports.string()).optional()
 });
 async function serverSnapshot(playerName, fallback, token) {
   if (!token) return fallback;
@@ -67063,7 +67327,8 @@ async function serverSnapshot(playerName, fallback, token) {
       agi: sp.agi,
       luk: sp.luk,
       con: sp.con ?? 0,
-      wil: sp.wil ?? 0
+      wil: sp.wil ?? 0,
+      skills: snap.player.skills || []
     };
   } catch {
     return fallback;
@@ -67503,6 +67768,8 @@ async function applyOfflineRewards(username, r) {
     }
     p.gold += disGold;
     if (r.finalLayer > (p.offlineLayer || 0)) p.offlineLayer = r.finalLayer;
+    const { applyMastery: applyMastery2 } = await Promise.resolve().then(() => (init_battle_settle_service(), battle_settle_service_exports));
+    const masteryUps = applyMastery2(p, offlineMasteryCasts(r.skills, r.kills), r.finalLayer);
     const ts = ensureTaskState2(s);
     ts.daily.rooms += r.rooms;
     ts.totals.rooms += r.rooms;
@@ -67517,10 +67784,10 @@ async function applyOfflineRewards(username, r) {
       username,
       "offline_settle",
       true,
-      `\u79BB\u7EBF\u7ED3\u7B97\uFF1A${r.rooms}\u623F\u95F4 \u51FB\u6740${r.kills} \u7ECF\u9A8C+${r.exp} \u91D1\u5E01+${r.gold + disGold} \u94BB\u77F3+${r.diamonds} \u7B2C${r.startLayer}\u2192${r.finalLayer}\u5C42`,
+      `\u79BB\u7EBF\u7ED3\u7B97\uFF1A${r.rooms}\u623F\u95F4 \u51FB\u6740${r.kills} \u7ECF\u9A8C+${r.exp} \u91D1\u5E01+${r.gold + disGold} \u94BB\u77F3+${r.diamonds} \u7B2C${r.startLayer}\u2192${r.finalLayer}\u5C42${masteryUps.length ? ` \u719F\u7EC3\u5EA6\u63D0\u5347\xD7${masteryUps.length}` : ""}`,
       version2
     );
-    return { ...r, disassembledGold: disGold, keptCount: kept, state: s, version: version2 };
+    return { ...r, disassembledGold: disGold, keptCount: kept, masteryUps, state: s, version: version2 };
   } catch {
     return null;
   }
@@ -67650,228 +67917,7 @@ init_auth_service();
 init_redis_service();
 import { randomBytes as randomBytes4 } from "crypto";
 init_config_service();
-
-// api/services/battle-settle-service.ts
-init_char_state_service();
-init_character_service();
-init_config_service();
-init_char_ops_service();
-
-// api/services/weekly-service.ts
-var WEEKLY_BOSSES = [
-  { id: "wboss_cthulhu", name: "\u514B\u82CF\u9C81", title: "\u62C9\u83B1\u8036\u4E4B\u4E3B", element: "water", skills: ["toxic_splash", "mind_rend", "entropic_field"], aiType: "cunning" },
-  { id: "wboss_tsath", name: "\u6492\u6258\u53E4\u4E9A", title: "\u87FE\u4E4B\u795E", element: "earth", skills: ["slam", "poison_bite", "soul_drain"], aiType: "defensive" },
-  { id: "wboss_yig", name: "\u4F0A\u683C", title: "\u4F17\u86C7\u4E4B\u7236", element: "wind", skills: ["poison_bite", "web_trap", "void_scream"], aiType: "aggressive" },
-  { id: "wboss_atlach", name: "\u963F\u7279\u62C9\u514B", title: "\u86DB\u7F51\u7F16\u7EC7\u8005", element: "ice", skills: ["web_trap", "ice_lance", "mind_rend"], aiType: "cunning" }
-];
-function currentWeekId(now = Date.now()) {
-  const tz = 8 * 36e5;
-  const t2 = new Date(now + tz);
-  const day2 = (t2.getUTCDay() + 6) % 7;
-  const monday = new Date(t2.getTime() - day2 * 864e5);
-  monday.setUTCHours(0, 0, 0, 0);
-  const endsAt = monday.getTime() + 7 * 864e5 - tz;
-  const jan4 = new Date(Date.UTC(t2.getUTCFullYear(), 0, 4));
-  const jan4Day = (jan4.getUTCDay() + 6) % 7;
-  const week1Monday = jan4.getTime() - jan4Day * 864e5;
-  const week2 = Math.floor((monday.getTime() - week1Monday) / (7 * 864e5)) + 1;
-  return { weekId: `${t2.getUTCFullYear()}w${week2}`, endsAt };
-}
-function getWeeklyBoss(now = Date.now()) {
-  const { weekId, endsAt } = currentWeekId(now);
-  const idx = Math.abs([...weekId].reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7)) % WEEKLY_BOSSES.length;
-  const def = WEEKLY_BOSSES[idx];
-  const boss = {
-    id: def.id,
-    name: `${def.title}\xB7${def.name}`,
-    hp: 12558,
-    maxHp: 12558,
-    mp: 400,
-    maxMp: 400,
-    atk: 263,
-    def: 187,
-    mag: 219,
-    mdef: 187,
-    agi: 41,
-    luk: 20,
-    skills: def.skills,
-    element: def.element,
-    aiType: def.aiType
-  };
-  return { weekId, endsAt, boss };
-}
-var weeklyCategory = (weekId) => `weekly_boss_${weekId}`;
-
-// api/services/battle-settle-service.ts
-init_redis_service();
-init_oplog_service();
-function todayStr() {
-  const d = /* @__PURE__ */ new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-function applyMastery(p, casts, layer) {
-  const ups = [];
-  if (!casts || Object.keys(casts).length === 0) return ups;
-  const cfg = getSkillMasteryConfig();
-  if ((layer || 0) + cfg.antiFarmGap < (p.level || 1)) return ups;
-  p.skillMastery = p.skillMastery || {};
-  for (const [skillId, raw2] of Object.entries(casts)) {
-    const sk = getSkillById(skillId);
-    if (!sk || sk.type === "passive") continue;
-    const n = Math.min(cfg.maxCastsPerBattle, Math.max(0, Math.floor(raw2 || 0)));
-    if (n <= 0) continue;
-    const m = p.skillMastery[skillId] || { level: 1, exp: 0 };
-    if (m.level >= cfg.maxLevel) continue;
-    m.exp += n;
-    while (m.level < cfg.maxLevel && m.exp >= (cfg.expCurve[m.level - 1] ?? Infinity)) {
-      m.exp -= cfg.expCurve[m.level - 1];
-      m.level += 1;
-      ups.push({ skillId, name: sk.name, level: m.level });
-    }
-    if (m.level >= cfg.maxLevel) m.exp = 0;
-    p.skillMastery[skillId] = m;
-  }
-  return ups;
-}
-async function settleBattle(username, session, drops, opts) {
-  let settlePassHeal;
-  let weeklyDmg;
-  const rec = await loadState(username);
-  if (!rec || !rec.state.player) return null;
-  const s = rec.state;
-  const p = s.player;
-  const equipment = s.equipment || {};
-  const { utilityMods } = recomputePlayer(p, equipment, s.talents || {});
-  const ts = ensureTaskState(s);
-  const items = [];
-  let gold = 0, diamonds = 0;
-  const isBoss = session.enemies.some((e) => (e.maxHp || 0) >= 500);
-  const rewardMult = session.mode === "rift" ? 1 + getDailyRewardBonus(todayStr()) / 100 : 1;
-  if (opts.victory) {
-    const expGainTotal = Math.floor(opts.baseExp * rewardMult * (1 + (utilityMods.expGain || 0) / 100));
-    const levelUps = gainExp(p, expGainTotal);
-    var exp = expGainTotal;
-    var ups = levelUps;
-    const killHeal = (utilityMods.killHeal || 0) * session.enemies.length;
-    const killMp = (utilityMods.killMp || 0) * session.enemies.length;
-    if (killHeal > 0) p.hp = Math.min(p.maxHp, p.hp + killHeal);
-    if (killMp > 0) p.mp = Math.min(p.maxMp, p.mp + killMp);
-    if (session.mode === "lawful") {
-      gold += Math.floor((8 + session.layer * 4) * (isBoss ? 5 : 1) * (1 + (utilityMods.goldGain || 0) / 100));
-    } else if (session.mode === "rift") {
-      gold += Math.floor((10 + (p.level || 1) * 5) * (isBoss ? 5 : 1) * rewardMult * (1 + (utilityMods.goldGain || 0) / 100));
-      if (isBoss) {
-        diamonds += 3;
-        const gemIds = ["ruby", "sapphire", "emerald", "topaz", "onyx", "amethyst"];
-        const gid = `gem_${gemIds[Math.floor(Math.random() * gemIds.length)]}_2`;
-        const gdef = getItemById(gid);
-        if (gdef) {
-          s.inventory = addItemToInventory(s.inventory || [], {
-            uid: serverUid("rift_gem"),
-            id: gid,
-            name: gdef.name,
-            type: "material",
-            quality: gdef.quality,
-            quantity: 1,
-            desc: gdef.desc || "",
-            value: gdef.value
-          });
-          items.push({ name: gdef.name, quantity: 1, quality: gdef.quality, note: "\u79D8\u5883\u901A\u5173\u5956\u52B1" });
-        }
-      }
-    }
-    for (const drop of drops || []) {
-      const cat = getItemById(drop.itemId);
-      const type = drop.type || cat?.type || "material";
-      const dName = drop.name || cat?.name || drop.itemId;
-      if (type === "currency") {
-        if (drop.itemId === "gem_diamond") {
-          diamonds += drop.quantity;
-        } else {
-          const mult = 1 + (utilityMods.goldGain || 0) / 100;
-          gold += Math.floor(drop.quantity * (cat?.value ?? 1) * mult);
-        }
-        items.push({ name: dName, quantity: drop.quantity, quality: drop.quality || cat?.quality });
-        continue;
-      }
-      const item = {
-        uid: serverUid("drop"),
-        id: drop.itemId,
-        name: dName,
-        type,
-        slot: cat?.slot,
-        quality: drop.quality || cat?.quality || "common",
-        quantity: drop.quantity,
-        desc: cat?.desc || drop.name,
-        stats: drop.stats || cat?.stats,
-        affixes: drop.affixes,
-        setId: cat?.setId,
-        setTier: cat?.setTier,
-        value: cat?.value,
-        effect: cat?.effect,
-        learnSkillId: cat?.learnSkillId
-      };
-      s.inventory = addItemToInventory(s.inventory || [], item);
-      items.push({ name: dName, quantity: drop.quantity, quality: item.quality });
-    }
-    if (session.mode === "explore" && isBoss) {
-      const healHp = Math.floor((p.maxHp - Math.max(0, p.hp)) * 0.5);
-      const healMp = Math.floor((p.maxMp - Math.max(0, p.mp)) * 0.5);
-      p.hp = Math.min(p.maxHp, p.hp + healHp);
-      p.mp = Math.min(p.maxMp, p.mp + healMp);
-      settlePassHeal = { hp: healHp, mp: healMp };
-    }
-    ts.daily.kills += session.enemies.length;
-    ts.totals.kills += session.enemies.length;
-    if (isBoss) {
-      ts.daily.bossKills += 1;
-      ts.totals.bossKills += 1;
-    }
-  } else {
-    var exp = 0;
-    var ups = 0;
-  }
-  const masteryUps = opts.victory && session.mode === "explore" ? applyMastery(p, opts.masteryCasts, session.layer) : [];
-  for (const u of masteryUps) {
-    items.push({ name: `\u300C${u.name}\u300D\u719F\u7EC3\u5EA6\u63D0\u5347\u81F3 Lv.${u.level}`, quantity: 1, quality: "epic", note: "\u6280\u80FD\u5347\u7EA7" });
-  }
-  if (session.mode === "weekly") {
-    const damage = Math.max(0, Math.round(session.enemies.reduce((sum, e) => sum + ((e.maxHp || 0) - Math.max(0, e.hp || 0)), 0)));
-    if (damage > 0) {
-      weeklyDmg = damage;
-      const wExp = Math.floor(damage * 0.5);
-      const wGold = Math.floor(damage * 1.5);
-      ups += gainExp(p, wExp);
-      exp += wExp;
-      gold += wGold;
-      ts.daily.bossKills += 1;
-      ts.totals.bossKills += 1;
-      try {
-        const { weekId } = getWeeklyBoss();
-        await addLeaderboardScore(weeklyCategory(weekId), username, damage, { name: p.name || username });
-      } catch {
-      }
-    }
-  }
-  if (ups > 0 || opts.victory) applyRecompute(p, equipment, s.talents || {});
-  p.gold = (p.gold || 0) + gold;
-  p.diamonds = (p.diamonds || 0) + diamonds;
-  if (s.activeClassId) {
-    s.classSaves = { ...s.classSaves || {} };
-    s.classSaves[s.activeClassId] = { player: p, equipment };
-  }
-  const version2 = await writeState(username, s);
-  logOp(
-    username,
-    `battle_${session.mode}`,
-    opts.victory,
-    weeklyDmg ? `\u6BCF\u5468\u6311\u6218\uFF1A\u4F24\u5BB3${weeklyDmg} \u7ECF\u9A8C+${exp} \u91D1\u5E01+${gold}` : opts.victory ? `\u6218\u6597\u80DC\u5229\uFF1A\u7ECF\u9A8C+${exp} \u91D1\u5E01+${gold}${diamonds > 0 ? ` \u94BB\u77F3+${diamonds}` : ""} \u6389\u843D\xD7${items.length}${ups > 0 ? ` \u5347\u7EA7\xD7${ups}` : ""}` : "\u6218\u6597\u5931\u8D25",
-    version2
-  );
-  return { exp, gold, diamonds, levelUps: ups, items, masteryUps: masteryUps.length > 0 ? masteryUps : void 0, weeklyDamage: weeklyDmg, passHeal: settlePassHeal, state: s, version: version2 };
-}
-
-// api/services/battle-service.ts
+init_battle_settle_service();
 var SESSION_TTL = 1800;
 var TICK_MIN_INTERVAL = 800;
 var MAX_ROUNDS = 90;
@@ -68022,6 +68068,7 @@ async function getBuildSnapshot(username, fresh) {
 }
 
 // api/routers/battle-router.ts
+init_daily_service();
 var statusSchema = external_exports.object({ id: external_exports.string(), name: external_exports.string(), kind: external_exports.string(), turns: external_exports.number() });
 var combatantSchema = external_exports.object({
   id: external_exports.string(),
@@ -68256,6 +68303,7 @@ var chatRouter = createRouter({
 
 // api/routers/weekly-router.ts
 init_auth_service();
+init_weekly_service();
 init_redis_service();
 var weeklyRouter = createRouter({
   // 本周 Boss 信息
@@ -68759,6 +68807,7 @@ init_auth_service();
 init_redis_service();
 import { randomBytes as randomBytes5 } from "crypto";
 init_config_service();
+init_battle_settle_service();
 init_char_state_service();
 var ROOM_TTL = 1800;
 var MAX_LOGS = 200;

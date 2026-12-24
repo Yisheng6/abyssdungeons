@@ -96,4 +96,33 @@ describe("离线探索快照", () => {
     expect(svc.offlineSettle("u1").settled).toBe(false);
     expect(svc.offlineStatus("u1").active).toBe(false);
   });
+
+  it("结算结果带出开启时的技能配置（供熟练度结算）", async () => {
+    const staleHb = Date.now() - 2 * 3600 * 1000;
+    const withSkills = { ...strong, skills: ["fireball", "frostbolt"] };
+    const svc = await loadServiceWithFile([
+      { playerName: "u1", player: withSkills, layer: 5, startTs: staleHb, lastHeartbeat: staleHb },
+    ]);
+    const r = svc.offlineSettle("u1");
+    expect(r.settled).toBe(true);
+    expect(r.skills).toEqual(["fireball", "frostbolt"]);
+  });
+
+  it("offlineMasteryCasts：主动技能按击杀数折算（封顶 1200），被动技能剔除", async () => {
+    const { offlineMasteryCasts } = await import("../api/services/offline-service");
+    const casts = offlineMasteryCasts(["fireball"], 5000);
+    expect(casts.fireball).toBe(1200);
+    const none = offlineMasteryCasts([], 100);
+    expect(Object.keys(none)).toHaveLength(0);
+    const zero = offlineMasteryCasts(["fireball"], 0);
+    expect(Object.keys(zero)).toHaveLength(0);
+    // 被动技能（若配置中存在）不计
+    const { getConfigSync } = await import("../api/services/config-service");
+    const data = getConfigSync("skills") as { skills?: Array<{ id: string; type?: string }> };
+    const passive = (data.skills || []).find((s) => s.type === "passive");
+    if (passive) {
+      const casts2 = offlineMasteryCasts([passive.id], 100);
+      expect(casts2[passive.id]).toBeUndefined();
+    }
+  });
 });

@@ -18,6 +18,12 @@ const LOOT_QUALITY_COLORS: Record<string, string> = {
   epic: '#A371F7', legendary: '#F0A832', mythic: '#FF7B72', eternal: '#7EE7F5',
 }
 
+function formatDuration(sec: number): string {
+  const h = Math.floor(sec / 3600)
+  const m = Math.floor((sec % 3600) / 60)
+  return h > 0 ? `${h} 小时 ${m} 分钟` : `${m} 分钟`
+}
+
 export default function Explore() {
   const navigate = useNavigate()
   const store = useGameStore()
@@ -65,6 +71,16 @@ export default function Explore() {
   const offlineStartMut = trpc.game.offlineStart.useMutation()
   const offlineHeartbeatMut = trpc.game.offlineHeartbeat.useMutation()
   const offlineStopMut = trpc.game.offlineStop.useMutation()
+  const offlineSettleMut = trpc.game.offlineSettle.useMutation()
+  // 离线结算摘要（手动结束离线探索时弹出）
+  const [offlineResult, setOfflineResult] = useState<{
+    settled: boolean; seconds: number; capped: boolean; rooms: number; kills: number
+    defeats: number; bossKills: number; exp: number; gold: number; diamonds: number
+    disassembledGold?: number; keptCount?: number
+    items?: Array<{ name: string; quality: string; quantity: number }>
+    masteryUps?: Array<{ skillId: string; name: string; level: number }>
+    state?: unknown; version?: number
+  } | null>(null)
 
   // 离线挂机：角色快照
   const buildSnapshot = useCallback(() => {
@@ -77,6 +93,7 @@ export default function Explore() {
         level: p.level, hp: p.hp, maxHp: p.maxHp, mp: p.mp, maxMp: p.maxMp,
         atk: p.atk, def: p.def, mag: p.mag, mdef: p.mdef,
         agi: p.agi, luk: p.luk, con: p.con || 0, wil: p.wil || 0,
+        skills: p.skills || [],
       },
       layer: currentLayerRef.current,
       token: getToken(),
@@ -129,10 +146,24 @@ export default function Explore() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [buildSnapshot, addLog])
 
-  const stopOfflineExplore = useCallback(() => {
-    offlineStopMut.mutate({ playerName })
+  // 结束离线探索：先结算（有离线收益则弹出结算面板），没有则直接关闭会话
+  const stopOfflineExplore = useCallback(async () => {
     setOfflineMsg('')
-    addLog('═══ 离线探索已结束 ═══')
+    try {
+      const r = await offlineSettleMut.mutateAsync({ playerName, token: getToken() }) as {
+        settled?: boolean; rooms?: number; state?: unknown; version?: number
+      } & NonNullable<Parameters<typeof setOfflineResult>[0]>
+      if (r.settled && (r.rooms || 0) > 0) {
+        if (r.state) applyServerState({ state: r.state, version: r.version } as never)
+        setOfflineResult(r)
+        addLog('═══ 离线探索已结束，收益已结算 ═══')
+      } else {
+        offlineStopMut.mutate({ playerName })
+        addLog('═══ 离线探索已结束 ═══')
+      }
+    } catch {
+      offlineStopMut.mutate({ playerName })
+    }
     offlineQ.refetch()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addLog, playerName])
@@ -161,6 +192,42 @@ export default function Explore() {
         </button>
       )}
       {offlineMsg && <div className="text-[10px]" style={{ color: 'var(--accent)' }}>{offlineMsg}</div>}
+      {/* 离线结算弹窗：手动结束离线探索时弹出 */}
+      {offlineResult && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}>
+          <div className="game-card w-full max-w-md space-y-3 p-5">
+            <h3 className="text-center text-base font-bold" style={{ color: 'var(--accent)' }}>离线探索结算</h3>
+            <p className="text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+              离线期间角色在地牢中继续战斗了 {formatDuration(offlineResult.seconds)}
+              {offlineResult.capped && '（已达 12 小时上限）'}
+            </p>
+            <div className="grid grid-cols-2 gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>探索房间：<span style={{ color: 'var(--text-primary)' }}>{offlineResult.rooms}</span></div>
+              <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>击杀怪物：<span style={{ color: 'var(--text-primary)' }}>{offlineResult.kills}{offlineResult.bossKills > 0 ? `（含 Boss×${offlineResult.bossKills}）` : ''}</span></div>
+              <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>获得经验：<span style={{ color: '#3FB950' }}>+{offlineResult.exp}</span></div>
+              <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>获得金币：<span style={{ color: '#C9A84C' }}>+{offlineResult.gold + (offlineResult.disassembledGold || 0)}</span></div>
+              {offlineResult.diamonds > 0 && (
+                <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>钻石：<span style={{ color: '#58A6FF' }}>+{offlineResult.diamonds}</span></div>
+              )}
+              {(offlineResult.keptCount || 0) > 0 && (
+                <div className="rounded p-1.5" style={{ backgroundColor: 'var(--bg-hover)' }}>战利品入包：<span style={{ color: 'var(--text-primary)' }}>{offlineResult.keptCount} 件</span></div>
+              )}
+            </div>
+            {(offlineResult.masteryUps?.length || 0) > 0 && (
+              <div className="space-y-0.5 text-[11px]" style={{ color: '#A371F7' }}>
+                {offlineResult.masteryUps!.map((m, i) => (
+                  <div key={i}>「{m.name}」熟练度提升至 Lv.{m.level}</div>
+                ))}
+              </div>
+            )}
+            <button onClick={() => setOfflineResult(null)}
+              className="w-full rounded-lg py-2 text-sm font-bold"
+              style={{ backgroundColor: 'var(--accent)', color: 'var(--bg-primary)' }}>
+              收下收益
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 
