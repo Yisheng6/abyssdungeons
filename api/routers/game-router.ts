@@ -355,6 +355,8 @@ export const gameRouter = createRouter({
       if (!rec?.state?.player) throw new Error("角色不存在");
       const s = rec.state as Record<string, any>;
       if (s.player.location === region.id) return { ok: true, location: region.id, state: s, version: rec.version };
+      // 离线探索进行中禁止远行（挂机按开启时地区结算，中途换图会产生歧义）
+      if (offlineStatus(username).active) throw new Error("离线探索进行中，无法远行（请先结束离线探索）");
       // 旅行冷却（配表 regions.travelCooldownSec）
       const cdSec = (getConfigSync("regions") as { travelCooldownSec?: number }).travelCooldownSec ?? 600;
       const last = (s.player.lastTravelAt as number) || 0;

@@ -67399,6 +67399,7 @@ var gameRouter = createRouter({
     if (!rec?.state?.player) throw new Error("\u89D2\u8272\u4E0D\u5B58\u5728");
     const s = rec.state;
     if (s.player.location === region.id) return { ok: true, location: region.id, state: s, version: rec.version };
+    if (offlineStatus(username).active) throw new Error("\u79BB\u7EBF\u63A2\u7D22\u8FDB\u884C\u4E2D\uFF0C\u65E0\u6CD5\u8FDC\u884C\uFF08\u8BF7\u5148\u7ED3\u675F\u79BB\u7EBF\u63A2\u7D22\uFF09");
     const cdSec = getConfigSync("regions").travelCooldownSec ?? 600;
     const last = s.player.lastTravelAt || 0;
     const remainMs = last + cdSec * 1e3 - Date.now();

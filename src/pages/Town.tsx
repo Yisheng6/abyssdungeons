@@ -16,6 +16,8 @@ const CLASS_NAMES: Record<string, string> = {
 function RegionTravel({ player }: { player: { location?: string; lastTravelAt?: number } | null }) {
   const token = getToken()
   const regionsQ = trpc.game.regions.useQuery()
+  const offlineQ = trpc.game.offlineStatus.useQuery({ playerName: localStorage.getItem('ad_user') || '冒险者' }, { refetchInterval: 30000 })
+  const offlineActive = offlineQ.data?.active === true
   const [errMsg, setErrMsg] = useState('')
   const [now, setNow] = useState(Date.now())
   const travelMut = trpc.game.travel.useMutation({
@@ -42,7 +44,10 @@ function RegionTravel({ player }: { player: { location?: string; lastTravelAt?: 
         <PixIcon name="temple" size={16} />
         <span className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>远行</span>
         <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>所在地区只影响混乱深渊</span>
-        {inCd && (
+        {offlineActive && (
+          <span className="ml-auto text-[11px]" style={{ color: '#58A6FF' }}>离线探索中 · 无法远行</span>
+        )}
+        {!offlineActive && inCd && (
           <span className="ml-auto text-[11px] font-mono" style={{ color: 'var(--text-muted)' }}>
             远行冷却 {cdText}
           </span>
@@ -55,13 +60,13 @@ function RegionTravel({ player }: { player: { location?: string; lastTravelAt?: 
           const mods = r.chaosMods
           return (
             <button key={r.id}
-              disabled={active || inCd || travelMut.isPending}
+              disabled={active || inCd || offlineActive || travelMut.isPending}
               onClick={() => travelMut.mutate({ token, location: r.id })}
               className="rounded-lg border p-3 text-left transition-all"
               style={{
                 borderColor: active ? 'var(--accent)' : 'var(--border-color)',
                 backgroundColor: active ? 'rgba(201,168,76,0.10)' : 'var(--bg-hover)',
-                opacity: active ? 1 : (inCd ? 0.5 : 0.85), cursor: active || inCd ? 'default' : 'pointer',
+                opacity: active ? 1 : (inCd || offlineActive ? 0.5 : 0.85), cursor: active || inCd || offlineActive ? 'default' : 'pointer',
               }}>
               <div className="flex items-center justify-between">
                 <span className="text-sm font-bold" style={{ color: active ? 'var(--accent)' : 'var(--text-primary)' }}>{r.name}</span>
