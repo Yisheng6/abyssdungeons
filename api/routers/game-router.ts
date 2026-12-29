@@ -429,9 +429,9 @@ export const gameRouter = createRouter({
     })),
 
   offlineSettle: publicQuery
-    .input(z.object({ playerName: z.string(), token: z.string().optional() }))
+    .input(z.object({ playerName: z.string(), token: z.string().optional(), requireCap: z.boolean().optional() }))
     .mutation(async ({ input }) => {
-      const r = offlineSettle(input.playerName);
+      const r = offlineSettle(input.playerName, input.requireCap === true);
       if (!r.settled || r.rooms <= 0 || !input.token) return r;
       // 奖励由服务端直接写入存档（服务器是唯一存档写入方）
       try {

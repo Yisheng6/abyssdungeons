@@ -128,11 +128,12 @@ export default function Town() {
   // 预加载物品/技能目录（套装加成计算等依赖）
   useEffect(() => { loadCatalogs() }, [])
 
-  // 离线挂机结算：上线时领取离线期间的探索收益（服务端已写入存档）
+  // 离线挂机结算：仅挂满 12 小时上限后上线才自动结算弹出；
+  // 未满上限的会话保留，由玩家在混乱深渊手动「结束离线探索」时结算
   useEffect(() => {
     const name = localStorage.getItem('ad_user')
     if (!name) return
-    offlineSettleMut.mutateAsync({ playerName: name, token: getToken() }).then((r) => {
+    offlineSettleMut.mutateAsync({ playerName: name, token: getToken(), requireCap: true }).then((r) => {
       if (!r.settled || r.rooms <= 0) return
       // 应用服务端写入后的最新存档
       if ('state' in r && r.state) applyServerState(r as never)

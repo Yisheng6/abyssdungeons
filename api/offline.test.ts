@@ -97,6 +97,32 @@ describe("离线探索快照", () => {
     expect(svc.offlineStatus("u1").active).toBe(false);
   });
 
+  it("requireCap：未满 12 小时上限不自动结算，会话保留", async () => {
+    const staleHb = Date.now() - 3 * 3600 * 1000; // 离线 3 小时，未满上限
+    const svc = await loadServiceWithFile([
+      { playerName: "u1", player: strong, layer: 5, startTs: staleHb, lastHeartbeat: staleHb },
+    ]);
+    const r = svc.offlineSettle("u1", true);
+    expect(r.settled).toBe(false);
+    expect(r.message).toBe("below_cap");
+    expect(svc.offlineStatus("u1").active).toBe(true); // 会话保留，等手动结束
+    // 手动结束（不带 requireCap）可正常结算
+    const r2 = svc.offlineSettle("u1", false);
+    expect(r2.settled).toBe(true);
+    expect(r2.rooms).toBeGreaterThan(0);
+  });
+
+  it("requireCap：挂满 12 小时上限则自动结算", async () => {
+    const staleHb = Date.now() - 13 * 3600 * 1000; // 离线 13 小时，超上限
+    const svc = await loadServiceWithFile([
+      { playerName: "u1", player: strong, layer: 5, startTs: staleHb, lastHeartbeat: staleHb },
+    ]);
+    const r = svc.offlineSettle("u1", true);
+    expect(r.settled).toBe(true);
+    expect(r.capped).toBe(true);
+    expect(svc.offlineStatus("u1").active).toBe(false);
+  });
+
   it("结算结果带出开启时的技能配置（供熟练度结算）", async () => {
     const staleHb = Date.now() - 2 * 3600 * 1000;
     const withSkills = { ...strong, skills: ["fireball", "frostbolt"] };

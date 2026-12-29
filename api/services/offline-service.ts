@@ -251,7 +251,7 @@ function scaleEnemy(base: Record<string, number>, layer: number, eliteMult: numb
 }
 
 // ─── 结算 ───
-export function offlineSettle(playerName: string): OfflineSettleResult {
+export function offlineSettle(playerName: string, requireCap = false): OfflineSettleResult {
   loadSessions();
   const empty: OfflineSettleResult = {
     settled: false, seconds: 0, capped: false, rooms: 0, kills: 0, defeats: 0,
@@ -268,6 +268,10 @@ export function offlineSettle(playerName: string): OfflineSettleResult {
 
   // 离线区间：从最后一次心跳算起
   const rawMs = now - s.lastHeartbeat;
+  // 自动结算只限挂满上限的情况；未满则保留会话，等玩家手动结束或挂满
+  if (requireCap && rawMs <= OFFLINE_MAX_MS) {
+    return { ...empty, message: "below_cap" };
+  }
   const effMs = Math.min(rawMs, OFFLINE_MAX_MS);
   const capped = rawMs > OFFLINE_MAX_MS;
   const totalRooms = Math.floor(effMs / 1000 / ROOM_SECONDS);

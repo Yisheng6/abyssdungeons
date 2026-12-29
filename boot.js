@@ -67171,7 +67171,7 @@ function scaleEnemy(base, layer, eliteMult, bossHpMult, bossAtkMult, bossDefMult
     def: Math.round((base.def ?? 3) * eliteMult * layerMult * bossDefMult)
   };
 }
-function offlineSettle(playerName) {
+function offlineSettle(playerName, requireCap = false) {
   loadSessions();
   const empty = {
     settled: false,
@@ -67195,6 +67195,9 @@ function offlineSettle(playerName) {
     return { ...empty, message: "exploring" };
   }
   const rawMs = now - s.lastHeartbeat;
+  if (requireCap && rawMs <= OFFLINE_MAX_MS) {
+    return { ...empty, message: "below_cap" };
+  }
   const effMs = Math.min(rawMs, OFFLINE_MAX_MS);
   const capped = rawMs > OFFLINE_MAX_MS;
   const totalRooms = Math.floor(effMs / 1e3 / ROOM_SECONDS);
@@ -67716,8 +67719,8 @@ var gameRouter = createRouter({
     ...offlineStatus(input.playerName),
     maxHours: OFFLINE_BASE_HOURS
   })),
-  offlineSettle: publicQuery.input(external_exports.object({ playerName: external_exports.string(), token: external_exports.string().optional() })).mutation(async ({ input }) => {
-    const r = offlineSettle(input.playerName);
+  offlineSettle: publicQuery.input(external_exports.object({ playerName: external_exports.string(), token: external_exports.string().optional(), requireCap: external_exports.boolean().optional() })).mutation(async ({ input }) => {
+    const r = offlineSettle(input.playerName, input.requireCap === true);
     if (!r.settled || r.rooms <= 0 || !input.token) return r;
     try {
       const { requireAccount: requireAccount2 } = await Promise.resolve().then(() => (init_auth_service(), auth_service_exports));
